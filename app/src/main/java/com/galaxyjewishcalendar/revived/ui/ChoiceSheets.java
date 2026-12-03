@@ -38,7 +38,7 @@ public final class ChoiceSheets {
         b.removeAllViews();
         TextView t = Widgets.text(ctx, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
         t.setText(title);
-        t.setAccessibilityHeading(true);
+        Ui.heading(t);
         t.setPadding(0, Ui.dpi(ctx, 6), 0, Ui.dpi(ctx, 8));
         b.addView(t);
         for (Item it : items) {
@@ -55,8 +55,8 @@ public final class ChoiceSheets {
                 h.addView(badge);
                 TextView name = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Widgets.bold());
                 name.setText(it.title);
-                name.setPadding(Ui.dpi(ctx, 8), 0, 0, 0);
-                name.setAccessibilityHeading(true);
+                name.setPaddingRelative(Ui.dpi(ctx, 8), 0, 0, 0);
+                Ui.heading(name);
                 h.addView(name);
                 b.addView(h);
             } else {
@@ -80,7 +80,7 @@ public final class ChoiceSheets {
         b.removeAllViews();
         TextView t = Widgets.text(ctx, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
         t.setText(title);
-        t.setAccessibilityHeading(true);
+        Ui.heading(t);
         b.addView(t);
         if (message != null && !message.isEmpty()) {
             Widgets.gap(ctx, b, 14);

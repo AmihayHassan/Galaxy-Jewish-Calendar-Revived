@@ -30,6 +30,7 @@ public final class PlaceProvider {
     private final Context ctx;
     private final Prefs prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private LocationListener pending;
 
     public PlaceProvider(Context c, Prefs prefs) {
         ctx = c.getApplicationContext();
@@ -67,21 +68,28 @@ public final class PlaceProvider {
         Location best = null;
         for (String provider : lm.getProviders(true)) {
             Location l;
-            try { l = lm.getLastKnownLocation(provider); } catch (SecurityException e) { return; }
+            try { l = lm.getLastKnownLocation(provider); } catch (SecurityException | IllegalArgumentException e) { continue; }
             if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
         }
         if (best != null) accept(best, onPlace);
+        if (pending != null) { try { lm.removeUpdates(pending); } catch (SecurityException ignored) { /* nothing to remove */ } pending = null; }
+        LocationListener once = new LocationListener() {
+            @Override public void onLocationChanged(Location l) {
+                try { lm.removeUpdates(this); } catch (SecurityException ignored) { /* already gone */ }
+                if (pending == this) pending = null;
+                accept(l, onPlace);
+            }
+            @Override public void onStatusChanged(String p, int s, Bundle e) { }
+            @Override public void onProviderEnabled(String p) { }
+            @Override public void onProviderDisabled(String p) { }
+        };
+        pending = once;
         for (String provider : new String[] {LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER}) {
             if (!lm.isProviderEnabled(provider)) continue;
-            try {
-                lm.requestSingleUpdate(provider, new LocationListener() {
-                    @Override public void onLocationChanged(Location l) { accept(l, onPlace); }
-                    @Override public void onStatusChanged(String p, int s, Bundle e) { }
-                    @Override public void onProviderEnabled(String p) { }
-                    @Override public void onProviderDisabled(String p) { }
-                }, Looper.getMainLooper());
-            } catch (SecurityException | IllegalArgumentException ignored) { /* provider not usable now */ }
+            try { lm.requestLocationUpdates(provider, 0, 0, once, Looper.getMainLooper()); } catch (SecurityException | IllegalArgumentException ignored) { /* provider not usable now */ }
         }
+        // give up after 30 s so nothing keeps listening (battery)
+        main.postDelayed(() -> { if (pending == once) { try { lm.removeUpdates(once); } catch (SecurityException ignored) { /* gone */ } pending = null; } }, 30000);
     }
 
     private void accept(Location l, Consumer<GeoLocation> onPlace) {

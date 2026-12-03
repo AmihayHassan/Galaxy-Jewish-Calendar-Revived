@@ -70,6 +70,7 @@ public final class Sheet extends FrameLayout {
     public void setOnDismiss(Runnable r) { onDismiss = r; }
 
     public void show() {
+        if (isShowing()) return; // content was rebuilt in place
         closing = false;
         animate().cancel();
         panel.animate().cancel();

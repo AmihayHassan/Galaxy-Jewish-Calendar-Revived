@@ -84,7 +84,7 @@ public final class DatePickerSheet {
         LinearLayout head = row();
         TextView titleView = text(20, Colors.WHITE, Typeface.DEFAULT_BOLD);
         titleView.setText(title);
-        titleView.setAccessibilityHeading(true);
+        Ui.heading(titleView);
         head.addView(titleView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         TextView other = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
         other.setText(MonthModel.dayName(d) + " · " + (heb ? MonthModel.gregorianFull(d) : MonthModel.hebrewFull(d)));
@@ -316,7 +316,6 @@ public final class DatePickerSheet {
         e.setBackground(ringFill(Colors.BG, 0xFF3D424D, 14));
         e.setPadding(0, 0, 0, 0);
         e.setOnEditorActionListener((v, action, ev) -> { applyTyped(); return false; });
-        e.setOnFocusChangeListener((v, has) -> { if (!has && !refreshing) applyTyped(); });
         return e;
     }
 

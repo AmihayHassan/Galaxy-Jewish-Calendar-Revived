@@ -59,7 +59,7 @@ public final class Event {
     public LocalDateTime nextStartAfter(LocalDateTime after) {
         LocalTime t = LocalTime.of(startMin / 60, startMin % 60);
         LocalDate day = after.toLocalDate().isBefore(start) ? start : after.toLocalDate();
-        int span = repeat == Repeat.ONCE ? 1 : repeat == Repeat.GREG_YEARLY ? 366 * 8 + 2 : 400;
+        int span = repeat == Repeat.ONCE ? 1 : (repeat == Repeat.GREG_YEARLY || repeat == Repeat.HEB_YEARLY) ? 366 * 8 + 2 : 400;
         for (int i = 0; i < span; i++, day = day.plusDays(1)) {
             if (repeat == Repeat.ONCE) {
                 LocalDateTime s = LocalDateTime.of(start, t);

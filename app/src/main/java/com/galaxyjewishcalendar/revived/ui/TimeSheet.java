@@ -49,7 +49,7 @@ public final class TimeSheet {
         LinearLayout head = Widgets.row(ctx);
         TextView t = Widgets.text(ctx, 20, Colors.WHITE, android.graphics.Typeface.DEFAULT_BOLD);
         t.setText(title);
-        t.setAccessibilityHeading(true);
+        Ui.heading(t);
         head.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         TextView big = Widgets.text(ctx, 20, Colors.ACCENT, android.graphics.Typeface.DEFAULT_BOLD);
         big.setText(two(h) + ":" + two(m));
@@ -127,7 +127,6 @@ public final class TimeSheet {
         e.setImeOptions(EditorInfo.IME_ACTION_DONE);
         e.setBackground(Widgets.ring(ctx, Colors.BG, 0xFF6B7280, 14));
         e.setOnEditorActionListener((v, a, ev) -> { applyTyped(); return false; });
-        e.setOnFocusChangeListener((v, has) -> { if (!has && !refreshing) applyTyped(); });
         return e;
     }
 

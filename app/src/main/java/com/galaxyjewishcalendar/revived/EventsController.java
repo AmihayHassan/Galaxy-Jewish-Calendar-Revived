@@ -123,7 +123,8 @@ final class EventsController {
             askNotificationPermission(e);
             closeForm(null);
             returnToDay = null;
-            home.goTo(e.start);
+            if (isNew || e.repeat == Event.Repeat.ONCE) home.goTo(e.start);
+            else home.render(0);
             snack.show("האירוע נשמר", null);
         }
 
@@ -149,7 +150,7 @@ final class EventsController {
             Reminders.schedule(activity, e);
             home.render(0);
             if (day != null && sheet.isShowing()) day.refresh();
-        });
+        }, sheet.isShowing());
     }
 
     private void confirmDeleteAll(List<Event> events, LocalDate d) {
@@ -164,7 +165,7 @@ final class EventsController {
                 for (Event e : events) { store.restore(e); Reminders.schedule(activity, e); }
                 home.render(0);
                 if (sheet.isShowing()) day.refresh();
-            });
+            }, true);
         });
     }
 
@@ -220,7 +221,7 @@ final class EventsController {
         b.removeAllViews();
         TextView title = Widgets.text(activity, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
         title.setText("ייצוא אירועים");
-        title.setAccessibilityHeading(true);
+        Ui.heading(title);
         b.addView(title);
         Widgets.gap(activity, b, 8);
         TextView n = Widgets.text(activity, 15, Colors.MUTED, Typeface.DEFAULT);
@@ -306,7 +307,11 @@ final class EventsController {
             } else {
                 String text;
                 try (InputStream in = activity.getContentResolver().openInputStream(data.getData())) {
-                    text = new String(in.readNBytes(8 * 1024 * 1024), StandardCharsets.UTF_8);
+                    java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                    byte[] chunk = new byte[8192];
+                    int n;
+                    while ((n = in.read(chunk)) > 0 && buf.size() < 8 * 1024 * 1024) buf.write(chunk, 0, n);
+                    text = buf.toString("UTF-8");
                 }
                 importText(text);
             }

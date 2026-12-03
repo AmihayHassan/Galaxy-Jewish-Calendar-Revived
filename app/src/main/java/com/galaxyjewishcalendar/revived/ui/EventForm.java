@@ -73,8 +73,8 @@ public final class EventForm extends LinearLayout {
         close.setOnClickListener(v -> requestLeave());
         bar.addView(close);
         heading = Widgets.text(c, 22, Colors.WHITE, Widgets.medium());
-        heading.setPadding(Ui.dpi(c, 8), 0, 0, 0);
-        heading.setAccessibilityHeading(true);
+        heading.setPaddingRelative(Ui.dpi(c, 8), 0, 0, 0);
+        Ui.heading(heading);
         bar.addView(heading, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         deleteBtn = Widgets.text(c, 16, Widgets.DANGER, Widgets.bold());
         deleteBtn.setText("מחק");
@@ -135,10 +135,10 @@ public final class EventForm extends LinearLayout {
         LinearLayout opts = card(c);
         opts.setPadding(Ui.dpi(c, 16), 0, Ui.dpi(c, 16), 0);
         repeatValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
-        opts.addView(optionLine(R.drawable.ic_repeat, "חזרה", repeatValue, () -> { if (cb != null) cb.pickRepeat(working, i -> { working.repeat = Repeat.values()[i]; refresh(); }); }));
+        opts.addView(optionLine(R.drawable.ic_repeat, "חזרה", repeatValue, () -> { hideKeyboard(); if (cb != null) cb.pickRepeat(working, i -> { working.repeat = Repeat.values()[i]; refresh(); }); }));
         opts.addView(divider());
         reminderValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
-        opts.addView(optionLine(R.drawable.ic_bell, "תזכורת", reminderValue, () -> { if (cb != null) cb.pickReminder(working, i -> { working.reminder = i; refresh(); }); }));
+        opts.addView(optionLine(R.drawable.ic_bell, "תזכורת", reminderValue, () -> { hideKeyboard(); if (cb != null) cb.pickReminder(working, i -> { working.reminder = i; refresh(); }); }));
         body.addView(opts);
 
         LinearLayout foot = Widgets.column(c);
@@ -196,7 +196,7 @@ public final class EventForm extends LinearLayout {
         date.setMinHeight(Ui.dpi(ctx, 56));
         date.setClickable(true);
         date.setBackground(boxBg(false));
-        date.setOnClickListener(v -> { if (cb != null) cb.pickDate(isStart ? "תאריך התחלה" : "תאריך סיום", isStart ? working.start : working.end, d -> setDate(isStart, d)); });
+        date.setOnClickListener(v -> { hideKeyboard(); if (cb != null) cb.pickDate(isStart ? "תאריך התחלה" : "תאריך סיום", isStart ? working.start : working.end, d -> setDate(isStart, d)); });
         TextView time = Widgets.text(ctx, 24, Colors.WHITE, Typeface.DEFAULT_BOLD);
         time.setTextDirection(View.TEXT_DIRECTION_LTR);
         time.setGravity(Gravity.CENTER);
@@ -205,7 +205,7 @@ public final class EventForm extends LinearLayout {
         time.setClickable(true);
         time.setBackground(boxBg(false));
         time.setContentDescription(isStart ? "שעת התחלה" : "שעת סיום");
-        time.setOnClickListener(v -> { if (cb != null) cb.pickTime(isStart ? "שעת התחלה" : "שעת סיום", isStart ? working.startMin : working.endMin, m -> setTime(isStart, m)); });
+        time.setOnClickListener(v -> { hideKeyboard(); if (cb != null) cb.pickTime(isStart ? "שעת התחלה" : "שעת סיום", isStart ? working.startMin : working.endMin, m -> setTime(isStart, m)); });
         r.addView(date, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(Ui.dpi(ctx, 104), LayoutParams.WRAP_CONTENT);
         tp.setMarginStart(Ui.dpi(ctx, 8));
@@ -230,7 +230,7 @@ public final class EventForm extends LinearLayout {
         r.addView(Widgets.icon(ctx, iconRes, Colors.ACCENT, 24));
         TextView l = Widgets.text(ctx, 16, Colors.WHITE, Widgets.bold());
         l.setText(label);
-        l.setPadding(Ui.dpi(ctx, 12), 0, 0, 0);
+        l.setPaddingRelative(Ui.dpi(ctx, 12), 0, 0, 0);
         r.addView(l, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         r.addView(value);
         ImageView chev = Widgets.icon(ctx, R.drawable.ic_chev_left, Colors.DISABLED_TEXT, 28);

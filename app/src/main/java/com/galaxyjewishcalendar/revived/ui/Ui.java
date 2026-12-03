@@ -38,4 +38,9 @@ public final class Ui {
         GradientDrawable mask = round(c, Color.WHITE, radiusDp);
         return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), round(c, color, radiusDp), mask);
     }
+
+    /** Mark a view as a heading for TalkBack (API 28+; older phones simply skip it). */
+    public static void heading(android.view.View v) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) v.setAccessibilityHeading(true);
+    }
 }

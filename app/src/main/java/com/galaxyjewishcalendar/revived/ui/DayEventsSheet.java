@@ -57,7 +57,7 @@ public final class DayEventsSheet {
         TextView line = Widgets.text(ctx, 19, Colors.WHITE, Typeface.DEFAULT_BOLD);
         line.setText(MonthModel.dayName(day) + " · " + MonthModel.hebrewFull(day));
         line.setGravity(Gravity.CENTER);
-        line.setAccessibilityHeading(true);
+        Ui.heading(line);
         line.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         mid.addView(line);
         TextView greg = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);

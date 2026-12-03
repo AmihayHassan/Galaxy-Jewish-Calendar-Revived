@@ -50,8 +50,8 @@ public final class SettingsScreen extends LinearLayout {
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
         TextView title = text(20, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         title.setText("הגדרות");
-        title.setPadding(Ui.dpi(c, 8), 0, 0, 0);
-        title.setAccessibilityHeading(true);
+        title.setPaddingRelative(Ui.dpi(c, 8), 0, 0, 0);
+        Ui.heading(title);
         bar.addView(title);
 
         ScrollView scroll = new ScrollView(c);
@@ -90,7 +90,7 @@ public final class SettingsScreen extends LinearLayout {
     private void heading(String s) {
         TextView t = text(14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText(s);
-        t.setAccessibilityHeading(true);
+        Ui.heading(t);
         LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         lp.setMargins(Ui.dpi(ctx, 4), Ui.dpi(ctx, 16), Ui.dpi(ctx, 4), Ui.dpi(ctx, 8));
         column.addView(t, lp);
@@ -149,7 +149,7 @@ public final class SettingsScreen extends LinearLayout {
         g.setOrientation(VERTICAL);
         TextView t = text(17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText(title);
-        t.setAccessibilityHeading(true);
+        Ui.heading(t);
         t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 14), Ui.dpi(ctx, 16), Ui.dpi(ctx, subtitle == null ? 2 : 0));
         g.addView(t);
         if (subtitle != null) {

@@ -48,8 +48,8 @@ public final class TimesScreen extends LinearLayout {
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
         TextView title = text(20, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         title.setText("זמני היום");
-        title.setPadding(Ui.dpi(c, 8), 0, 0, 0);
-        title.setAccessibilityHeading(true);
+        title.setPaddingRelative(Ui.dpi(c, 8), 0, 0, 0);
+        Ui.heading(title);
         bar.addView(title);
 
         scroll = new ScrollView(c);
@@ -130,7 +130,7 @@ public final class TimesScreen extends LinearLayout {
             if (!r.section.isEmpty()) {
                 TextView s = text(14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
                 s.setText(r.section);
-                s.setAccessibilityHeading(true);
+                Ui.heading(s);
                 s.setPadding(Ui.dpi(ctx, 8), Ui.dpi(ctx, 14), Ui.dpi(ctx, 8), Ui.dpi(ctx, 4));
                 list.addView(s);
             }

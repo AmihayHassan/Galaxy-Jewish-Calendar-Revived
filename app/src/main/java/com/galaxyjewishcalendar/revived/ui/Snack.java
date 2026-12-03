@@ -37,16 +37,86 @@ public final class Snack extends FrameLayout {
         addView(bar, lp);
     }
 
+    // Swipe to dismiss, like a system notification: past a third of the width, or a fling. Intercepting here lets a drag that starts on the undo button work too.
+    private float downX;
+    private boolean tracking, dragging;
+    private android.view.VelocityTracker vt;
+
+    @Override public boolean onInterceptTouchEvent(android.view.MotionEvent ev) {
+        if (getVisibility() != VISIBLE) return false;
+        switch (ev.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                tracking = ev.getX() >= bar.getLeft() && ev.getX() <= bar.getRight() && ev.getY() >= bar.getTop() && ev.getY() <= bar.getBottom();
+                dragging = false;
+                downX = ev.getRawX();
+                if (tracking) { removeCallbacks(hide); if (vt != null) vt.recycle(); vt = android.view.VelocityTracker.obtain(); vt.addMovement(ev); }
+                return false;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if (!tracking) return false;
+                vt.addMovement(ev);
+                if (Math.abs(ev.getRawX() - downX) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) { dragging = true; return true; }
+                return false;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL:
+                if (tracking && !dragging) { tracking = false; postDelayed(hide, onUndo == null ? 3000 : 6000); }
+                return false;
+            default: return false;
+        }
+    }
+
+    @Override public boolean onTouchEvent(android.view.MotionEvent ev) {
+        if (!tracking) return false;
+        vt.addMovement(ev);
+        float dx = ev.getRawX() - downX;
+        if (!dragging && ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) return true; // take the gesture even off the buttons
+        if (!dragging && ev.getActionMasked() == android.view.MotionEvent.ACTION_MOVE && Math.abs(dx) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) dragging = true;
+        if (!dragging) {
+            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP || ev.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) { tracking = false; postDelayed(hide, onUndo == null ? 3000 : 6000); }
+            return true;
+        }
+        switch (ev.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_MOVE:
+                bar.setTranslationX(dx);
+                bar.setAlpha(1f - Math.min(1f, Math.abs(dx) / bar.getWidth()));
+                return true;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL: {
+                vt.computeCurrentVelocity(1000);
+                float vx = vt.getXVelocity();
+                tracking = dragging = false;
+                long ms = Motion.enabled(getContext()) ? 160 : 0;
+                if (Math.abs(dx) > bar.getWidth() / 3f || Math.abs(vx) > 1200) {
+                    float to = (dx != 0 ? Math.signum(dx) : Math.signum(vx)) * bar.getWidth();
+                    bar.animate().translationX(to).alpha(0f).setDuration(ms).withEndAction(this::hideNow).start();
+                } else {
+                    bar.animate().translationX(0f).alpha(1f).setDuration(ms).start();
+                    postDelayed(hide, onUndo == null ? 3000 : 6000);
+                }
+                return true;
+            }
+            default: return true;
+        }
+    }
+
     /** Show a message; {@code onUndo} null hides the undo button. */
-    public void show(String text, Runnable onUndo) {
+    public void show(String text, Runnable onUndo) { show(text, onUndo, false); }
+
+    /** {@code top}: show under the status bar instead, so a bottom sheet's buttons stay reachable. */
+    public void show(String text, Runnable onUndo, boolean top) {
         this.onUndo = onUndo;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
+        lp.gravity = top ? Gravity.TOP : Gravity.BOTTOM;
+        lp.setMargins(Ui.dpi(getContext(), 12), top ? Ui.dpi(getContext(), 56) : 0, Ui.dpi(getContext(), 12), top ? 0 : Ui.dpi(getContext(), 12));
+        bar.setLayoutParams(lp);
         message.setText(text);
         undo.setVisibility(onUndo == null ? View.GONE : View.VISIBLE);
         removeCallbacks(hide);
         setVisibility(VISIBLE);
+        bar.animate().cancel();
+        bar.setTranslationX(0f);
         bar.setAlpha(Motion.enabled(getContext()) ? 0f : 1f);
         if (Motion.enabled(getContext())) bar.animate().alpha(1f).setDuration(Motion.FADE).start();
-        postDelayed(hide, 6000);
+        postDelayed(hide, onUndo == null ? 3000 : 6000);
     }
 
     private void hideNow() {
