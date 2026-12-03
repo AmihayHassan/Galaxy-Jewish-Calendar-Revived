@@ -1,14 +1,19 @@
 package com.galaxyjewishcalendar.revived.ui;
 
-import android.animation.TimeInterpolator;
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
+import android.view.ViewConfiguration;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -47,8 +52,13 @@ public final class HomeScreen extends LinearLayout {
     private long lastNav;
 
     private final TextView modeHeb, modeGreg, todayBtn, monthBtn, yearBtn;
+    private final View thumb;
+    private final LinearLayout modeRow;
+    private ValueAnimator toggleAnim;
+    private int todayWanted = -1; // -1 = nothing shown yet (first render sets it without animation)
     private final TextView[] weekdays = new TextView[7];
-    private final MonthGrid grid;
+    private MonthGrid grid, peek; // peek = the neighbour month during a swipe; they swap roles when a swipe commits
+    private CellStyle style;
     private final TextView names, heb, greg, momentLabel, momentTime;
     private final LinearLayout momentRow, dateBlock;
     private final ImageView momentChevron;
@@ -72,13 +82,24 @@ public final class HomeScreen extends LinearLayout {
         LinearLayout start = new LinearLayout(c);
         start.setGravity(Gravity.CENTER_VERTICAL);
         bar.addView(start, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        LinearLayout sw = new LinearLayout(c);
+        FrameLayout sw = new FrameLayout(c);
         sw.setBackground(Ui.round(c, Colors.BG, 18));
         sw.setPadding(Ui.dpi(c, 3), Ui.dpi(c, 3), Ui.dpi(c, 3), Ui.dpi(c, 3));
         modeHeb = modePill("עברי", Mode.HEBREW);
         modeGreg = modePill("לועזי", Mode.GREGORIAN);
-        sw.addView(modeHeb);
-        sw.addView(modeGreg);
+        // both pills get the width of the wider bold label, so one thumb fits either and the label font change never rewraps
+        Paint bold = new Paint(modeHeb.getPaint());
+        bold.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        int pillW = (int) Math.ceil(Math.max(bold.measureText("עברי"), bold.measureText("לועזי"))) + 2 * Ui.dpi(c, 10);
+        thumb = new View(c);
+        thumb.setBackground(Ui.round(c, Colors.SELECTED, 15));
+        thumb.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        sw.addView(thumb, new FrameLayout.LayoutParams(pillW, LayoutParams.MATCH_PARENT));
+        modeRow = new LinearLayout(c);
+        modeRow.addView(modeHeb, new LinearLayout.LayoutParams(pillW, LayoutParams.WRAP_CONTENT));
+        modeRow.addView(modeGreg, new LinearLayout.LayoutParams(pillW, LayoutParams.WRAP_CONTENT));
+        sw.addView(modeRow, new FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        sw.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> syncToggle()); // thumb position comes from measured views, so RTL is right
         start.addView(sw);
 
         todayBtn = new TextView(c);
@@ -88,6 +109,9 @@ public final class HomeScreen extends LinearLayout {
         todayBtn.setGravity(Gravity.CENTER);
         todayBtn.setMinHeight(Ui.dpi(c, 36));
         todayBtn.setPadding(Ui.dpi(c, 13), 0, Ui.dpi(c, 13), 0);
+        todayBtn.setTextColor(Colors.ON_ACCENT);
+        todayBtn.setBackground(Ui.round(c, Colors.ACCENT, 18));
+        todayBtn.setContentDescription("חזרה להיום");
         todayBtn.setOnClickListener(v -> goToday());
         bar.addView(todayBtn, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dpi(c, 36)));
 
@@ -137,11 +161,17 @@ public final class HomeScreen extends LinearLayout {
         }
         body.addView(wd, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
+        FrameLayout gridHost = new FrameLayout(c); // clips the neighbour month while it slides in
         grid = new MonthGrid(c);
+        peek = new MonthGrid(c);
         grid.setOnDay(this::pickDay);
+        peek.setOnDay(this::pickDay);
+        peek.setVisibility(INVISIBLE); // INVISIBLE (not GONE) keeps it laid out; invisible views are skipped by touch and TalkBack
+        gridHost.addView(grid, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        gridHost.addView(peek, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         LayoutParams gp = new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
         gp.topMargin = Ui.dpi(c, 3);
-        body.addView(grid, gp);
+        body.addView(gridHost, gp);
 
         // ---- bottom card
         LinearLayout card = new LinearLayout(c);
@@ -297,7 +327,17 @@ public final class HomeScreen extends LinearLayout {
         if (m == mode) return;
         mode = m;
         anchor = MonthModel.monthStart(mode, selected);
-        render(0);
+        animateToggle();
+        if (gestureActive()) endGesture();
+        MonthModel model = model();
+        chrome(model);
+        // fade-through: the grid content changes completely, so fade out, swap data, fade in
+        grid.animate().cancel();
+        if (!Motion.enabled(ctx)) { grid.setAlpha(1); grid.setModel(model, style); return; }
+        grid.animate().alpha(0f).setDuration(Motion.GRID_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN).withEndAction(() -> {
+            grid.setModel(model(), style);
+            grid.animate().alpha(1f).setDuration(Motion.GRID_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+        }).start();
     }
 
     /** Jump to a day chosen elsewhere (date picker). */
@@ -313,17 +353,32 @@ public final class HomeScreen extends LinearLayout {
 
     private void shiftMonth(int dir) { land(MonthModel.shiftMonth(mode, anchor, dir), dir); }
 
-    // Sideways swipe changes the month. The screen is right to left, so a finger moving right is "forward" (like turning a Hebrew book).
-    private float downX, downY;
-    private boolean swiping;
+    // Sideways swipe: the grid follows the finger and the neighbour month slides in beside it. The screen is right to left,
+    // so a finger moving right is "forward" (like turning a Hebrew book): the next month comes in from the left.
+    private float downX, downY, startTx;
+    private boolean dragging;
+    private int peekDir; // which neighbour the peek grid shows: +1 next, -1 previous, 0 none; it sits at -peekDir * width from the grid
+    private ValueAnimator settler;
+    private VelocityTracker velocity;
 
-    @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+    private boolean gestureActive() { return dragging || settler != null || peekDir != 0; }
+
+    private void track(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && velocity != null) { velocity.recycle(); velocity = null; }
+        if (velocity == null) velocity = VelocityTracker.obtain();
+        velocity.addMovement(e);
+    }
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+        track(e);
         switch (e.getActionMasked()) {
-            case android.view.MotionEvent.ACTION_DOWN: downX = e.getRawX(); downY = e.getRawY(); swiping = false; break;
-            case android.view.MotionEvent.ACTION_MOVE: {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getRawX(); downY = e.getRawY(); dragging = false;
+                if (settler != null) { beginDrag(); return true; } // grabbed while settling
+                break;
+            case MotionEvent.ACTION_MOVE: {
                 float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
-                if (Math.abs(dx) > 2 * slop && Math.abs(dx) > 2 * Math.abs(dy)) { swiping = true; return true; }
+                if (Math.abs(dx) > ViewConfiguration.get(ctx).getScaledTouchSlop() && Math.abs(dx) > Math.abs(dy)) { beginDrag(); return true; }
                 break;
             }
             default: break;
@@ -331,15 +386,101 @@ public final class HomeScreen extends LinearLayout {
         return false;
     }
 
-    @Override public boolean onTouchEvent(android.view.MotionEvent e) {
-        if (!swiping) return super.onTouchEvent(e);
+    private void beginDrag() {
+        if (settler != null) { settler.removeAllListeners(); settler.removeAllUpdateListeners(); settler.cancel(); settler = null; }
+        grid.animate().cancel();
+        grid.setAlpha(1);
+        grid.setModel(model(), style); // a cancelled fade or slide may have left the grid half done
+        startTx = grid.getTranslationX();
+        dragging = true;
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        track(e);
+        if (!dragging) return super.onTouchEvent(e);
         int a = e.getActionMasked();
-        if (a == android.view.MotionEvent.ACTION_UP) {
-            float dx = e.getRawX() - downX;
-            if (Math.abs(dx) > Ui.dpi(getContext(), 60)) shiftMonth(dx > 0 ? 1 : -1);
-            swiping = false;
-        } else if (a == android.view.MotionEvent.ACTION_CANCEL) swiping = false;
+        if (a == MotionEvent.ACTION_MOVE) drag(startTx + e.getRawX() - downX);
+        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+            velocity.computeCurrentVelocity(1000);
+            release(velocity.getXVelocity(), a == MotionEvent.ACTION_UP);
+            velocity.recycle();
+            velocity = null;
+            dragging = false;
+        }
         return true;
+    }
+
+    private void drag(float tx) {
+        float w = grid.getWidth();
+        tx = Math.max(-w, Math.min(w, tx));
+        int side = tx > 0 ? 1 : tx < 0 ? -1 : 0;
+        if (side != 0 && side != peekDir) showPeek(side);
+        place(tx);
+    }
+
+    /** Grid at {@code tx}, the neighbour one width beyond it on the side the grid is moving away from. */
+    private void place(float tx) {
+        grid.setTranslationX(tx);
+        peek.setTranslationX(tx - peekDir * grid.getWidth());
+    }
+
+    private void showPeek(int dir) {
+        peekDir = dir;
+        LocalDate a = MonthModel.shiftMonth(mode, anchor, dir);
+        peek.setModel(MonthModel.build(mode, a, MonthModel.landOn(mode, a, selected), today), style);
+        peek.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        peek.setTranslationX(grid.getTranslationX() - dir * grid.getWidth()); // before it becomes visible
+        peek.setVisibility(VISIBLE);
+    }
+
+    private void release(float vx, boolean allowCommit) {
+        float tx = grid.getTranslationX(), w = grid.getWidth();
+        int dir = tx > 0 ? 1 : tx < 0 ? -1 : 0;
+        // distance counts from where this grab started (so grabbing a settling grid and letting go does not flip months)
+        boolean far = (tx - startTx) * dir > Motion.COMMIT_FRACTION * w, fast = vx * dir > Ui.dp(ctx, Motion.FLING_DP);
+        boolean commit = allowCommit && dir != 0 && dir == peekDir && (far || fast);
+        if (commit) {
+            tx -= dir * w; // the neighbour becomes the grid; start from where it is now
+            commit(dir);
+            place(tx);
+        }
+        float dist = Math.abs(tx);
+        long ms = !commit ? Motion.SNAP_BACK
+                : Math.max(Motion.SETTLE_MIN, Math.min(Motion.SETTLE_MAX, (long) (1000 * dist / Math.max(1f, vx * dir > 0 ? Math.abs(vx) : 0f))));
+        if (!Motion.enabled(ctx) || dist == 0) { endGesture(); return; }
+        ValueAnimator a = ValueAnimator.ofFloat(tx, 0f);
+        a.setDuration(ms);
+        a.setInterpolator(Motion.SETTLE);
+        a.addUpdateListener(v -> place((float) v.getAnimatedValue()));
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator x) { settler = null; endGesture(); }
+        });
+        settler = a;
+        a.start();
+    }
+
+    /** The swiped-to month becomes the current one: new state and chrome now, the grids just swap roles. */
+    private void commit(int dir) {
+        LocalDate a = MonthModel.shiftMonth(mode, anchor, dir);
+        selected = MonthModel.landOn(mode, a, selected);
+        anchor = a;
+        MonthGrid t = grid; grid = peek; peek = t;
+        peekDir = -dir; // the old month is now on the other side
+        grid.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        peek.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        chrome(model());
+    }
+
+    /** Everything back to rest: grid centred, neighbour hidden, no running settle. */
+    private void endGesture() {
+        if (settler != null) { settler.removeAllListeners(); settler.removeAllUpdateListeners(); settler.cancel(); settler = null; }
+        dragging = false;
+        peekDir = 0;
+        peek.setVisibility(INVISIBLE);
+        peek.setTranslationX(0);
+        grid.setTranslationX(0);
+        grid.setAlpha(1);
     }
 
     private void shiftYear(int dir) { land(MonthModel.shiftYear(mode, anchor, dir), 0); } // year jumps only crossfade
@@ -382,28 +523,31 @@ public final class HomeScreen extends LinearLayout {
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) { render(0); }
 
-    // ---------- drawing the state ----------
     /** Show the current state. {@code dir}: +1 next month, -1 previous, 0 no month slide. */
     public void render(int dir) {
-        MonthModel m = MonthModel.build(mode, anchor, selected, today);
+        if (gestureActive()) endGesture();
+        MonthModel m = model();
+        grid.setModel(m, style);
+        chrome(m);
+        if (dir != 0) slideIn(dir);
+    }
 
+    /** Model of the current month; also refreshes the cell style (it depends on the screen height). */
+    private MonthModel model() {
         float areaDp = getHeight() / ctx.getResources().getDisplayMetrics().density;
         float cell6 = areaDp > 0 ? Tier.cellHeightDp(areaDp) : 80f;
         int tier = Tier.of(cell6, lastTier);
         lastTier = tier;
-        grid.setModel(m, new CellStyle(tier, prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(cell6)));
+        style = new CellStyle(tier, prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(cell6));
+        return MonthModel.build(mode, anchor, selected, today);
+    }
 
+    /** Everything except the grid: titles, mode switch, today pill, bottom card. */
+    private void chrome(MonthModel m) {
         monthBtn.setText(m.monthTitle);
         yearBtn.setText(m.yearTitle);
-        stylePill(modeHeb, mode == Mode.HEBREW);
-        stylePill(modeGreg, mode == Mode.GREGORIAN);
-        boolean todayShown = isTodayShown();
-        todayBtn.setEnabled(!todayShown);
-        todayBtn.setContentDescription(todayShown ? "היום, כבר מסומן" : "חזרה להיום");
-        todayBtn.setTextColor(todayShown ? Colors.DISABLED_TEXT : Colors.ON_ACCENT);
-        GradientDrawable tb = Ui.round(ctx, todayShown ? 0x00000000 : Colors.ACCENT, 18);
-        tb.setStroke(Ui.dpi(ctx, 2), todayShown ? Colors.DISABLED_EDGE : Colors.ACCENT);
-        todayBtn.setBackground(tb);
+        syncToggle();
+        syncToday(!isTodayShown());
 
         // bottom card
         HolidayInfo info = HolidayInfo.of(selected.getYear(), selected.getMonthValue(), selected.getDayOfMonth());
@@ -421,7 +565,6 @@ public final class HomeScreen extends LinearLayout {
                 + (hasLine ? mo.label + " בשעה " + time + ". " : "") + "פתיחת זמני היום");
 
         renderNextEvent();
-        if (dir != 0) slideIn(dir);
     }
 
     /** Today: the first event that has not ended yet (else the last one); other days: the first. "+N" counts the rest. */
@@ -450,23 +593,75 @@ public final class HomeScreen extends LinearLayout {
                 + (evs.size() > 1 ? ". ועוד " + (evs.size() - 1) + " אירועים" : "") + ". לחיצה לפתיחת כל האירועים");
     }
 
-    private void stylePill(TextView t, boolean on) {
-        t.setBackground(on ? Ui.round(ctx, Colors.SELECTED, 15) : null);
-        t.setTextColor(on ? Colors.WHITE : Colors.GRAY);
-        t.setTypeface(Typeface.create("sans-serif-medium", on ? Typeface.BOLD : Typeface.NORMAL));
-        t.setSelected(on);
+    private void syncToggle() {
+        boolean heb = mode == Mode.HEBREW;
+        for (TextView t : new TextView[] {modeHeb, modeGreg}) {
+            boolean on = (t == modeHeb) == heb;
+            t.setTypeface(Typeface.create("sans-serif-medium", on ? Typeface.BOLD : Typeface.NORMAL));
+            t.setSelected(on);
+            if (toggleAnim == null) t.setTextColor(on ? Colors.WHITE : Colors.GRAY);
+        }
+        if (toggleAnim == null) thumb.setTranslationX(thumbX(heb ? modeHeb : modeGreg));
     }
 
-    /** Month change: new month bound first, then a short slide + fade; fast repeated taps skip the animation. */
+    private float thumbX(View pill) { return modeRow.getLeft() + pill.getLeft() - thumb.getLeft(); }
+
+    /** Slide the thumb to the selected pill and cross-fade the two label colours; restarts from the current look if tapped mid-way. */
+    private void animateToggle() {
+        boolean heb = mode == Mode.HEBREW;
+        TextView on = heb ? modeHeb : modeGreg, off = heb ? modeGreg : modeHeb;
+        if (toggleAnim != null) toggleAnim.cancel();
+        if (!Motion.enabled(ctx)) { toggleAnim = null; return; } // render() then sets the final look at once
+        float x0 = thumb.getTranslationX(), x1 = thumbX(on);
+        int on0 = on.getCurrentTextColor(), off0 = off.getCurrentTextColor();
+        ArgbEvaluator ev = new ArgbEvaluator();
+        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+        a.setDuration(Motion.TOGGLE);
+        a.setInterpolator(Motion.FAST_OUT_SLOW_IN);
+        a.addUpdateListener(v -> {
+            float f = (float) v.getAnimatedValue();
+            thumb.setTranslationX(x0 + (x1 - x0) * f);
+            on.setTextColor((int) ev.evaluate(f, on0, Colors.WHITE));
+            off.setTextColor((int) ev.evaluate(f, off0, Colors.GRAY));
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator x) {
+                if (toggleAnim == a) { toggleAnim = null; syncToggle(); }
+            }
+        });
+        toggleAnim = a;
+        a.start();
+    }
+
+    /** The "היום" pill exists only when it can act: fades in when today is not shown, out when it is. */
+    private void syncToday(boolean want) {
+        int w = want ? 1 : 0;
+        if (w == todayWanted) return;
+        boolean first = todayWanted < 0;
+        todayWanted = w;
+        todayBtn.animate().cancel(); // a reversal continues from the current alpha
+        if (first || !Motion.enabled(ctx)) {
+            todayBtn.setAlpha(w);
+            todayBtn.setVisibility(want ? VISIBLE : INVISIBLE);
+        } else if (want) {
+            todayBtn.setVisibility(VISIBLE);
+            todayBtn.animate().alpha(1f).setDuration(Motion.TODAY_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+        } else {
+            // INVISIBLE (not GONE) keeps the layout space and drops touch and TalkBack focus
+            todayBtn.animate().alpha(0f).setDuration(Motion.TODAY_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
+                    .withEndAction(() -> todayBtn.setVisibility(INVISIBLE)).start();
+        }
+    }
+
+    /** Month change by button: new month bound first, then a short slide + fade; fast repeated taps skip the animation. */
     private void slideIn(int dir) {
         long now = SystemClock.uptimeMillis();
         boolean quick = now - lastNav < 250;
         lastNav = now;
         grid.animate().cancel();
         if (!Motion.enabled(ctx) || quick) { grid.setTranslationX(0); grid.setAlpha(1); return; }
-        TimeInterpolator out = new DecelerateInterpolator();
         grid.setTranslationX(-dir * grid.getWidth() * Motion.SHIFT_MONTH); // RTL: next month comes in from the left
         grid.setAlpha(0f);
-        grid.animate().translationX(0).alpha(1f).setDuration(Motion.MONTH).setInterpolator(out).start();
+        grid.animate().translationX(0).alpha(1f).setDuration(Motion.MONTH).setInterpolator(Motion.SETTLE).start();
     }
 }

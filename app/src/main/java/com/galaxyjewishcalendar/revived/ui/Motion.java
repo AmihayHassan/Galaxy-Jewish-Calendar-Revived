@@ -1,8 +1,11 @@
 package com.galaxyjewishcalendar.revived.ui;
 
+import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.provider.Settings;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 
 /**
  * The one gate for every animation. Motion is off when the system "remove animations" setting is on (animator duration
@@ -12,8 +15,16 @@ public final class Motion {
     private Motion() {}
 
     // Durations in ms (expert panel: nothing above 250). Tuned on the real phone later.
-    public static final long FADE_FAST = 100, FADE = 120, MONTH = 180, SHEET_OPEN = 200, SHEET_CLOSE = 150, SCREEN = 200, SCREEN_BACK = 160;
+    public static final long FADE_FAST = 100, FADE = 120, MONTH = 150, SHEET_OPEN = 200, SHEET_CLOSE = 150, SCREEN = 200, SCREEN_BACK = 160;
     public static final float SHIFT_SCREEN = 0.20f, SHIFT_MONTH = 0.25f;
+
+    // Home screen: month-swipe settle (by release speed, clamped), snap back, today pill, mode toggle, grid fade-through.
+    public static final long SETTLE_MIN = 120, SETTLE_MAX = 220, SNAP_BACK = 150, TODAY_IN = 120, TODAY_OUT = 90, TOGGLE = 140, GRID_OUT = 70, GRID_IN = 90;
+    public static final float COMMIT_FRACTION = 0.25f, FLING_DP = 500;
+    public static final TimeInterpolator SETTLE = new DecelerateInterpolator(1.5f), // no overshoot
+            FAST_OUT_SLOW_IN = new PathInterpolator(0.4f, 0f, 0.2f, 1f),
+            LINEAR_OUT_SLOW_IN = new PathInterpolator(0f, 0f, 0.2f, 1f),
+            FAST_OUT_LINEAR_IN = new PathInterpolator(0.4f, 0f, 1f, 1f);
 
     public static boolean enabled(Context c) {
         if (android.os.Build.VERSION.SDK_INT >= 26) return ValueAnimator.areAnimatorsEnabled();
