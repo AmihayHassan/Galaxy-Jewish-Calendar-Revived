@@ -53,11 +53,9 @@ def set_time(row_label, hh, mm):
 
 
 def clear_snack():
-    """A message bar swallows taps under it; close it with its own button instead of waiting for it to expire."""
-    for n in screen(1):
-        if n.desc == "סגור הודעה":
-            tap_xy(n.cx, n.cy)
-            return
+    """A message bar swallows taps under it. Wait for it to go (3 s) instead of tapping its close button: a dump takes 2 s, so the bar may be gone by then and the tap would hit what is under it."""
+    if any(n.desc == "סגור הודעה" for n in screen(1)):
+        wait("סגור הודעה", gone=True, timeout=8)
 
 
 def new_event(title, repeat=None, reminder=None, save=True):
@@ -89,8 +87,7 @@ def new_event(title, repeat=None, reminder=None, save=True):
 
 def open_day():
     if any(n.desc == "היום הקודם" for n in screen(1)):
-        return  # already open (a tap meant for a closing message bar can land on the next-event row)
-    clear_snack()
+        return  # already open
     tap("אירועי היום", exact=True)
     time.sleep(0.9)
 
@@ -196,8 +193,6 @@ def t07_go_to_date():
 def t08_create_event_and_next_row():
     start(clear=True)
     new_event("E2Etest")
-    wait("האירוע נשמר", timeout=3)
-    time.sleep(0.3)
     ok(has("האירוע הבא: E2Etest"), "next-event row not shown on home")
     open_day()
     ok(has("E2Etest"), "event missing from the day sheet")
@@ -237,7 +232,7 @@ def t11_edit_event():
     new_event("E2Etest")
     time.sleep(0.3)
     open_day()
-    tap("E2Etest")
+    tap("לחיצה לעריכה")  # the whole row, not the title text inside it
     wait("עריכת אירוע")
     clear_field("כותרת", "Edited", index=1)  # [0] is the label above the field
     hide_keyboard()
