@@ -13,7 +13,6 @@ import com.galaxyjewishcalendar.revived.ui.Motion;
 import com.galaxyjewishcalendar.revived.ui.SettingsScreen;
 import java.time.LocalDate;
 import com.galaxyjewishcalendar.revived.ui.TimesScreen;
-import android.app.AlertDialog;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 
@@ -69,6 +68,10 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         place.refresh(home::setPlace);
     }
 
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        if (!events.onActivityResult(request, result, data)) super.onActivityResult(request, result, data);
+    }
+
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == com.galaxyjewishcalendar.revived.place.PlaceProvider.REQUEST_CODE) place.refresh(home::setPlace);
@@ -102,10 +105,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     @Override public java.util.List<com.galaxyjewishcalendar.revived.events.Event> eventsOn(LocalDate d) { return events == null ? java.util.Collections.emptyList() : events.eventsOn(d); }
     @Override public void openEvents() { events.openDay(home.selectedDate()); }
     @Override public void openMenu() {
-        // temporary plain menu; the designed popover comes with the sheets
-        new AlertDialog.Builder(this).setItems(new CharSequence[] {"מעבר לתאריך", "הגדרות"}, (d, which) -> {
-            if (which == 0) openPicker(); else openSettings();
-        }).show();
+        events.openMenu(this::openPicker, this::openSettings);
     }
 
     private void openSettings() {
