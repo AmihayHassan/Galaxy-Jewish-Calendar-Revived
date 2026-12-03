@@ -1,10 +1,22 @@
+**English** | [עברית](README.he.md)
+
 # לוח שנה עברי · Galaxy Jewish Calendar Revived
 
-A simple Hebrew calendar for Android: Hebrew and Gregorian months, holidays, Shabbat and holiday entry/exit times, daily zmanim (Or HaChaim method), and your own events with reminders. Everything is computed on the phone with [KosherJava](https://github.com/KosherJava/zmanim); no internet, no account, no ads.
+A simple Hebrew calendar for Android: Hebrew and Gregorian months, holidays, Shabbat and holiday entry/exit times, daily zmanim (Or HaChaim method), and your own events with reminders. Everything is computed on the phone with [KosherJava](https://github.com/KosherJava/zmanim); no internet, no account, no ads. The app itself is in Hebrew.
 
-לוח שנה עברי פשוט לאנדרואיד: חודש עברי ולועזי, חגים, כניסת וצאת שבת וחג, זמני היום (שיטת אור החיים), ואירועים אישיים עם תזכורות. הכל מחושב במכשיר, בלי אינטרנט ובלי פרסומות.
+The design is inspired by the Jewish calendar of the old Galaxy devices.
 
-> **Unofficial.** This is an independent, from-scratch open-source project. It is not affiliated with, endorsed by or derived from the code of Samsung or any Samsung app. "Galaxy" is only a reference to the phones many of us use. No Samsung code, icons or strings are included.
+> **Unofficial.** This is an independent, from-scratch open-source project. It is not affiliated with, endorsed by or derived from the code of Samsung or any Samsung app. "Galaxy" is only a reference to the phones many of us use, and to the look that inspired this app. No Samsung code, icons or strings are included.
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="19%" alt="Month view">
+  <img src="docs/screenshots/day.png" width="19%" alt="Day sheet with events">
+  <img src="docs/screenshots/times.png" width="19%" alt="Times of day">
+  <img src="docs/screenshots/event.png" width="19%" alt="Event form">
+  <img src="docs/screenshots/settings.png" width="19%" alt="Settings with live preview">
+</p>
+
+*Month, day events, times of day (Jerusalem), event form, settings with a live preview.*
 
 **Status:** work in progress. The app builds and its logic is covered by unit tests, but it has not been tried on many devices yet. Expect rough edges and please report them.
 
@@ -19,9 +31,13 @@ A simple Hebrew calendar for Android: Hebrew and Gregorian months, holidays, Sha
 - Export and import events as `.ics` (works with Google Calendar and others). Hebrew repeats are exported as separate dated events for a time you choose, because other calendars have no Hebrew repeat.
 - Dark theme, large touch targets, high contrast, TalkBack labels, follows the system font and respects the system "remove animations" setting.
 
+## Install
+
+Download the APK from the [Releases](../../releases) page and open it on the phone (Android 8 or newer; you may need to allow installing from your browser or file manager). Releases are built by GitHub Actions from a version tag and come with a `SHA256SUMS.txt` file. The first release is not out yet; until then, build it yourself (below).
+
 ## Privacy
 
-The only permission that matters is location, used on the phone to pick the place for the times and the elevation. It is saved on the phone and never sent anywhere. Notifications are used for event reminders. Events stay in a private database on the phone.
+The only permission that matters is location (to pick the place for the times and the elevation). The place is updated every time you open the app or come back to it, so after travelling, for example from Tel Aviv to Jerusalem, the times follow you once you open the app and the phone has a fix (the app does not track you in the background). If no location can be found, the last saved place is kept; before any location was ever found, Jerusalem is used. The place is saved on the phone and the app sends nothing anywhere. One caveat: to show the city name the app asks the phone's built-in geocoder, which on most phones contacts the system's location service over the internet; without it the place is simply called "המיקום שלי" ("my location"). Notifications are used for event reminders. Events stay in a private database on the phone.
 
 ## Build
 
