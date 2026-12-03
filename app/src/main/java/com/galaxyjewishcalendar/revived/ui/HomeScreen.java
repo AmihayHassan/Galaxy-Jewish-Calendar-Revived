@@ -39,6 +39,8 @@ public final class HomeScreen extends LinearLayout {
         void openPicker();
         /** Events of that day, earliest first. */
         java.util.List<com.galaxyjewishcalendar.revived.events.Event> eventsOn(LocalDate d);
+        /** Every event, for the dots on the month grid (read once per month, not once per day). */
+        java.util.List<com.galaxyjewishcalendar.revived.events.Event> allEvents();
     }
 
     private final Context ctx;
@@ -428,7 +430,7 @@ public final class HomeScreen extends LinearLayout {
     private void showPeek(int dir) {
         peekDir = dir;
         LocalDate a = MonthModel.shiftMonth(mode, anchor, dir);
-        peek.setModel(MonthModel.build(mode, a, MonthModel.landOn(mode, a, selected), today), style);
+        peek.setModel(withEventDots(MonthModel.build(mode, a, MonthModel.landOn(mode, a, selected), today)), style);
         peek.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         peek.setTranslationX(grid.getTranslationX() - dir * grid.getWidth()); // before it becomes visible
         peek.setVisibility(VISIBLE);
@@ -539,7 +541,15 @@ public final class HomeScreen extends LinearLayout {
         int tier = Tier.of(cell6, lastTier);
         lastTier = tier;
         style = new CellStyle(tier, prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(cell6));
-        return MonthModel.build(mode, anchor, selected, today);
+        return withEventDots(MonthModel.build(mode, anchor, selected, today));
+    }
+
+    /** Marks the days that have at least one event (the small corner dot). */
+    private MonthModel withEventDots(MonthModel m) {
+        java.util.List<com.galaxyjewishcalendar.revived.events.Event> all = host == null ? java.util.Collections.emptyList() : host.allEvents();
+        if (all.isEmpty()) return m;
+        for (MonthModel.Cell c : m.cells) for (com.galaxyjewishcalendar.revived.events.Event e : all) if (e.occursOn(c.date)) { c.hasEvents = true; break; }
+        return m;
     }
 
     /** Everything except the grid: titles, mode switch, today pill, bottom card. */

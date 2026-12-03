@@ -117,6 +117,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         else if (times.getVisibility() == View.VISIBLE) closeTimes();
         else super.onBackPressed();
     }
+    @Override public java.util.List<com.galaxyjewishcalendar.revived.events.Event> allEvents() { return events == null ? java.util.Collections.emptyList() : events.allEvents(); }
     @Override public java.util.List<com.galaxyjewishcalendar.revived.events.Event> eventsOn(LocalDate d) { return events == null ? java.util.Collections.emptyList() : events.eventsOn(d); }
     @Override public void openEvents() { events.openDay(home.selectedDate()); }
     @Override public void openMenu() {

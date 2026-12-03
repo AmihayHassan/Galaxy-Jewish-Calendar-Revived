@@ -74,6 +74,8 @@ final class EventsController {
     // ---------- entry points ----------
     java.util.List<Event> eventsOn(LocalDate d) { return store.on(d); }
 
+    java.util.List<Event> allEvents() { return store.all(); }
+
     void openDay(LocalDate d) { day.show(d); }
 
     void openNew(LocalDate d) { openForm(null, d, false); }

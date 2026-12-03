@@ -58,7 +58,7 @@ public final class CellView extends View {
         this.cell = cell;
         this.style = style;
         this.twoLines = twoLines;
-        String desc = cell.description + (cell.today ? ", היום" : "") + (cell.selected ? ", נבחר" : "");
+        String desc = cell.description + (cell.today ? ", היום" : "") + (cell.selected ? ", נבחר" : "") + (cell.hasEvents ? ", יש אירועים" : "");
         setContentDescription(desc);
         float big = style.tier == Tier.C || style.tier == Tier.D ? 23 : 25;
         main.setTextSize(Ui.sp(getContext(), big));
@@ -89,6 +89,11 @@ public final class CellView extends View {
             float in = ring.getStrokeWidth() / 2;
             rect.set(in, in, w - in, h - in);
             canvas.drawRoundRect(rect, r - in, r - in, ring);
+        }
+
+        if (cell.hasEvents) { // small dot in the top corner, like the design: this day has events
+            dot.setColor(Colors.ACCENT);
+            canvas.drawCircle(Ui.dp(c, 9), Ui.dp(c, 9), Ui.dp(c, 3), dot);
         }
 
         if (style.showSub) {

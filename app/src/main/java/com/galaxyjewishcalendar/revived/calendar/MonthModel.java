@@ -25,6 +25,8 @@ public final class MonthModel {
         public final String label, kind;
         /** Full text for TalkBack: weekday, both dates, holidays. */
         public final String description;
+        /** Set by the screen after building the model: at least one event happens on this day (drawn as a small dot in the corner). */
+        public boolean hasEvents;
 
         Cell(LocalDate date, boolean inMonth, boolean today, boolean selected, int column, String main, String sub,
              String label, String kind, String description) {
