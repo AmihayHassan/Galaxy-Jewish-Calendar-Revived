@@ -33,4 +33,19 @@ public final class Prefs {
     }
 
     public static int clampCandle(int minutes) { return Math.min(CANDLE_MAX, Math.max(CANDLE_MIN, minutes)); }
+
+    /** Last known place (saved so the times are right even before a new location arrives). Null when none was ever found. */
+    public double[] savedPlace() {
+        if (!p.contains("lat")) return null;
+        return new double[] {Double.longBitsToDouble(p.getLong("lat", 0)), Double.longBitsToDouble(p.getLong("lon", 0)), p.getFloat("elev", 0f)};
+    }
+    public String savedPlaceName() { return p.getString("placeName", ""); }
+    public void savePlace(double lat, double lon, double elevation, String name) {
+        p.edit().putLong("lat", Double.doubleToLongBits(lat)).putLong("lon", Double.doubleToLongBits(lon)).putFloat("elev", (float) elevation)
+                .putString("placeName", name).apply();
+    }
+
+    /** The location permission is asked once; after that the user decides in the system settings. */
+    public boolean askedLocation() { return p.getBoolean("askedLocation", false); }
+    public void setAskedLocation() { p.edit().putBoolean("askedLocation", true).apply(); }
 }

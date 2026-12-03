@@ -24,6 +24,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     private SettingsScreen settings;
     private Prefs prefs;
     private EventsController events;
+    private com.galaxyjewishcalendar.revived.place.PlaceProvider place;
     private FrameLayout root;
 
     @Override
@@ -48,6 +49,9 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         settings.setOnBack(this::closeSettings);
         settings.setOnChange(() -> home.render(0));
         root.addView(settings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        place = new com.galaxyjewishcalendar.revived.place.PlaceProvider(this, prefs);
+        home.setPlace(place.current());
+        if (!place.hasPermission() && !prefs.askedLocation()) { prefs.setAskedLocation(); place.requestPermission(this); }
         events = new EventsController(this, root, home);
         com.galaxyjewishcalendar.revived.events.Reminders.ensureChannel(this);
         com.galaxyjewishcalendar.revived.events.Reminders.scheduleAll(this);
@@ -62,6 +66,12 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     @Override protected void onResume() {
         super.onResume();
         home.refreshToday();
+        place.refresh(home::setPlace);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == com.galaxyjewishcalendar.revived.place.PlaceProvider.REQUEST_CODE) place.refresh(home::setPlace);
     }
 
     private void soon(String what) { Toast.makeText(this, what + " - בשלב הבא", Toast.LENGTH_SHORT).show(); }
@@ -89,7 +99,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         else if (times.getVisibility() == View.VISIBLE) closeTimes();
         else super.onBackPressed();
     }
-    @Override public java.util.List<com.galaxyjewishcalendar.revived.events.Event> eventsOn(LocalDate d) { return events.eventsOn(d); }
+    @Override public java.util.List<com.galaxyjewishcalendar.revived.events.Event> eventsOn(LocalDate d) { return events == null ? java.util.Collections.emptyList() : events.eventsOn(d); }
     @Override public void openEvents() { events.openDay(home.selectedDate()); }
     @Override public void openMenu() {
         // temporary plain menu; the designed popover comes with the sheets
