@@ -1,0 +1,32 @@
+package com.galaxyjewishcalendar.revived.ui;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.util.TypedValue;
+
+/** Small unit helpers. Text is always in sp (follows the user's font size), shapes in dp. */
+public final class Ui {
+    private Ui() {}
+
+    public static float dp(Context c, float v) { return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()); }
+    public static float sp(Context c, float v) { return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, c.getResources().getDisplayMetrics()); }
+    public static int dpi(Context c, float v) { return Math.round(dp(c, v)); }
+
+    /** Rounded rectangle background. */
+    public static GradientDrawable round(Context c, int color, float radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(c, radiusDp));
+        return g;
+    }
+
+    /** Rounded background with the system press ripple on top. */
+    public static Drawable ripple(Context c, int color, float radiusDp) {
+        GradientDrawable mask = round(c, Color.WHITE, radiusDp);
+        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), round(c, color, radiusDp), mask);
+    }
+}

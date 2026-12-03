@@ -32,4 +32,7 @@ public final class Tier {
         }
         return t;
     }
+
+    /** Lift of the big date (dp) between 65 and 73 dp cells, so a two-line holiday still fits below it. */
+    public static float nudgeDp(float cellDp) { return cellDp >= 73f ? 0f : cellDp >= 65f ? Math.min(4f, 73f - cellDp) : 0f; }
 }
