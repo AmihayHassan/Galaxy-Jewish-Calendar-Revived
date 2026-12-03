@@ -564,11 +564,18 @@ def t31_settings_preview_follows_choices():
             tap(choice, exact=True)
             time.sleep(0.4)
             ok(has("תצוגה מקדימה של שבוע"), f"preview vanished after choosing {choice!r}")
+    def candle_line():
+        return [n.text for n in screen() if "בשישי הקרוב" in n.text]
+    line_before = candle_line()
+    swipe(636, 2200, 636, 700)   # the presets are below the fold
     tap("18 דקות")
-    time.sleep(0.4)
+    swipe(636, 800, 636, 2200)   # back up to read the line
+    line18 = candle_line()
+    swipe(636, 2200, 636, 700)
     tap("40 דקות")
-    time.sleep(0.4)
-    ok({n.text for n in screen() if "בשישי הקרוב" in n.text} != {n.text for n in screen() if n.text == ""}, "candle line missing")
+    swipe(636, 800, 636, 2200)
+    line40 = candle_line()
+    ok(line18 and line40 and line18 != line40, f"candle time did not change with the minutes: {line18} / {line40}")
     back()
     wait("חודש קדימה")
 
