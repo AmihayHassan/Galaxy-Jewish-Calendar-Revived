@@ -22,4 +22,22 @@ public final class Motion {
 
     /** Duration to use: the given one, or 0 (instant) when motion is off. */
     public static long duration(Context c, long ms) { return enabled(c) ? ms : 0; }
+
+    /** Show a screen layer: slides in a little from the start edge (right in RTL) while fading in. */
+    public static void slideIn(Context c, android.view.View v, int parentWidth) {
+        v.setVisibility(android.view.View.VISIBLE);
+        v.animate().cancel();
+        if (!enabled(c)) { v.setTranslationX(0); v.setAlpha(1); return; }
+        v.setTranslationX(parentWidth * SHIFT_SCREEN);
+        v.setAlpha(0f);
+        v.animate().translationX(0).alpha(1f).setDuration(SCREEN).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+
+    /** Hide a screen layer the same way in reverse. */
+    public static void slideOut(Context c, android.view.View v, int parentWidth) {
+        v.animate().cancel();
+        if (!enabled(c)) { v.setVisibility(android.view.View.GONE); return; }
+        v.animate().translationX(parentWidth * SHIFT_SCREEN).alpha(0f).setDuration(SCREEN_BACK)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator()).withEndAction(() -> v.setVisibility(android.view.View.GONE)).start();
+    }
 }

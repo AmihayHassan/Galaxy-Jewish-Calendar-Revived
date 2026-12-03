@@ -10,9 +10,7 @@ import android.widget.Toast;
 import com.galaxyjewishcalendar.revived.ui.Colors;
 import com.galaxyjewishcalendar.revived.ui.HomeScreen;
 import com.galaxyjewishcalendar.revived.ui.Motion;
-import com.galaxyjewishcalendar.revived.ui.DatePickerSheet;
 import com.galaxyjewishcalendar.revived.ui.SettingsScreen;
-import com.galaxyjewishcalendar.revived.ui.Sheet;
 import java.time.LocalDate;
 import com.galaxyjewishcalendar.revived.ui.TimesScreen;
 import android.app.AlertDialog;
@@ -25,8 +23,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     private TimesScreen times;
     private SettingsScreen settings;
     private Prefs prefs;
-    private Sheet sheet;
-    private DatePickerSheet picker;
+    private EventsController events;
     private FrameLayout root;
 
     @Override
@@ -51,9 +48,9 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         settings.setOnBack(this::closeSettings);
         settings.setOnChange(() -> home.render(0));
         root.addView(settings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        sheet = new Sheet(this);
-        picker = new DatePickerSheet(this, sheet);
-        root.addView(sheet, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        events = new EventsController(this, root, home);
+        com.galaxyjewishcalendar.revived.events.Reminders.ensureChannel(this);
+        com.galaxyjewishcalendar.revived.events.Reminders.scheduleAll(this);
         // edge to edge: keep content clear of the system bars
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
@@ -87,12 +84,12 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     }
 
     @Override public void onBackPressed() {
-        if (sheet.isShowing()) sheet.dismiss();
-        else if (settings.getVisibility() == View.VISIBLE) closeSettings();
+        if (events.onBack()) return;
+        if (settings.getVisibility() == View.VISIBLE) closeSettings();
         else if (times.getVisibility() == View.VISIBLE) closeTimes();
         else super.onBackPressed();
     }
-    @Override public void openEvents() { soon("אירועים"); }
+    @Override public void openEvents() { events.openDay(home.selectedDate()); }
     @Override public void openMenu() {
         // temporary plain menu; the designed popover comes with the sheets
         new AlertDialog.Builder(this).setItems(new CharSequence[] {"מעבר לתאריך", "הגדרות"}, (d, which) -> {
@@ -107,21 +104,10 @@ public class MainActivity extends Activity implements HomeScreen.Host {
 
     private void closeSettings() { slideOut(settings); }
 
-    private void slideIn(View v) {
-        v.setVisibility(View.VISIBLE);
-        v.animate().cancel();
-        if (!Motion.enabled(this)) { v.setTranslationX(0); v.setAlpha(1); return; }
-        v.setTranslationX(root.getWidth() * Motion.SHIFT_SCREEN); // RTL: forward moves in from the right edge
-        v.setAlpha(0f);
-        v.animate().translationX(0).alpha(1f).setDuration(Motion.SCREEN).setInterpolator(new DecelerateInterpolator()).start();
-    }
+    private void slideIn(View v) { Motion.slideIn(this, v, root.getWidth()); }
 
-    private void slideOut(View v) {
-        v.animate().cancel();
-        if (!Motion.enabled(this)) { v.setVisibility(View.GONE); return; }
-        v.animate().translationX(root.getWidth() * Motion.SHIFT_SCREEN).alpha(0f).setDuration(Motion.SCREEN_BACK)
-                .setInterpolator(new AccelerateInterpolator()).withEndAction(() -> v.setVisibility(View.GONE)).start();
-    }
-    @Override public void openNew() { soon("אירוע חדש"); }
-    @Override public void openPicker() { picker.show(home.mode(), home.selectedDate(), LocalDate.now(), home::goTo); }
+    private void slideOut(View v) { Motion.slideOut(this, v, root.getWidth()); }
+
+    @Override public void openNew() { events.openNew(home.selectedDate()); }
+    @Override public void openPicker() { events.openPicker(home.mode(), home.selectedDate(), LocalDate.now(), home::goTo); }
 }

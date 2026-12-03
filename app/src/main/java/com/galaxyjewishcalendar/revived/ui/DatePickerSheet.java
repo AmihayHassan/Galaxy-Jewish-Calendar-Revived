@@ -31,13 +31,17 @@ public final class DatePickerSheet {
     private Consumer<LocalDate> onPick;
     private EditText dayField, yearField;
     private boolean refreshing;
+    private String title = "מעבר לתאריך";
 
     public DatePickerSheet(Context c, Sheet sheet) {
         ctx = c;
         this.sheet = sheet;
     }
 
-    public void show(Mode mode, LocalDate date, LocalDate today, Consumer<LocalDate> onPick) {
+    public void show(Mode mode, LocalDate date, LocalDate today, Consumer<LocalDate> onPick) { show("מעבר לתאריך", mode, date, today, onPick); }
+
+    public void show(String title, Mode mode, LocalDate date, LocalDate today, Consumer<LocalDate> onPick) {
+        this.title = title;
         this.model = new DatePickerModel(mode, date);
         this.today = today;
         this.onPick = onPick;
@@ -78,10 +82,10 @@ public final class DatePickerSheet {
         LocalDate d = model.date();
 
         LinearLayout head = row();
-        TextView title = text(20, Colors.WHITE, Typeface.DEFAULT_BOLD);
-        title.setText("מעבר לתאריך");
-        title.setAccessibilityHeading(true);
-        head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        TextView titleView = text(20, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        titleView.setText(title);
+        titleView.setAccessibilityHeading(true);
+        head.addView(titleView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         TextView other = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
         other.setText(MonthModel.dayName(d) + " · " + (heb ? MonthModel.gregorianFull(d) : MonthModel.hebrewFull(d)));
         other.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);

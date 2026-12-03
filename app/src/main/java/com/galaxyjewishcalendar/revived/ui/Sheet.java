@@ -86,6 +86,7 @@ public final class Sheet extends FrameLayout {
         if (getVisibility() != VISIBLE || closing) return;
         closing = true;
         Runnable done = () -> {
+            if (!closing) return; // show() was called again while closing
             setVisibility(GONE);
             closing = false;
             body.removeAllViews();
