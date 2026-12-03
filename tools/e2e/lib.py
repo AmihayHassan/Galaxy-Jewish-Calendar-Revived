@@ -1,0 +1,151 @@
+"""Tiny adb + uiautomator driver. Finds views by text / content-description, so tests need no screenshots."""
+import os, re, subprocess, time, xml.etree.ElementTree as ET
+
+PKG = "com.galaxyjewishcalendar.revived"
+ADB = os.environ.get("ADB", os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"))
+OUT = os.path.join(os.path.dirname(__file__), "out")
+os.makedirs(OUT, exist_ok=True)
+
+
+def adb(*args, check=False, timeout=60):
+    r = subprocess.run([ADB, *args], capture_output=True, timeout=timeout)
+    if check and r.returncode:
+        raise RuntimeError(r.stderr.decode("utf8", "replace"))
+    return r.stdout.decode("utf8", "replace")
+
+
+def sh(cmd, **kw):
+    return adb("shell", cmd, **kw)
+
+
+class Fail(AssertionError):
+    pass
+
+
+class Node:
+    def __init__(self, e):
+        self.text = e.get("text", "")
+        self.desc = e.get("content-desc", "")
+        self.clickable = e.get("clickable") == "true"
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", e.get("bounds", "0,0,0,0")))
+        self.box = (x1, y1, x2, y2)
+        self.cx, self.cy = (x1 + x2) // 2, (y1 + y2) // 2
+
+    def matches(self, label, exact):
+        return any((s == label) if exact else (label in s) for s in (self.text, self.desc) if s)
+
+    def __repr__(self):
+        return f"{'*' if self.clickable else ' '} {self.text!r} | {self.desc!r} @{self.cx},{self.cy}"
+
+
+def screen():
+    """All nodes that carry text or a description."""
+    for _ in range(3):
+        raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        i, j = raw.find("<?xml"), raw.rfind("</hierarchy>")
+        if i >= 0 and j > i:
+            root = ET.fromstring(raw[i:j + len("</hierarchy>")])
+            return [n for n in map(Node, root.iter("node")) if n.text or n.desc]
+        time.sleep(0.5)
+    raise Fail("could not dump the screen")
+
+
+def find(label, exact=False):
+    return [n for n in screen() if n.matches(label, exact)]
+
+
+def has(label, exact=False):
+    return bool(find(label, exact))
+
+
+def wait(label, timeout=6, exact=False, gone=False):
+    end = time.time() + timeout
+    while True:
+        present = has(label, exact)
+        if present != gone:
+            return
+        if time.time() > end:
+            raise Fail(f"{'still showing' if gone else 'not showing'}: {label!r}")
+        time.sleep(0.4)
+
+
+def tap_xy(x, y):
+    sh(f"input tap {x} {y}")
+    time.sleep(0.5)
+
+
+def tap(label, exact=False, index=0, timeout=6):
+    """Tap the view whose text or description matches. Exact matches win over partial ones."""
+    end = time.time() + timeout
+    while True:
+        nodes = screen()
+        hits = [n for n in nodes if n.matches(label, True)] or [n for n in nodes if n.matches(label, exact)]
+        if hits and index < len(hits):
+            tap_xy(hits[index].cx, hits[index].cy)
+            return hits[index]
+        if time.time() > end:
+            raise Fail(f"nothing to tap: {label!r}")
+        time.sleep(0.4)
+
+
+def back():
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(0.6)
+
+
+def keyboard_shown():
+    return "mInputShown=true" in sh("dumpsys input_method")
+
+
+def hide_keyboard():
+    if keyboard_shown():
+        back()
+
+
+def type_text(s):
+    """ASCII only (adb limitation)."""
+    sh("input text " + s.replace(" ", "%s"))
+    time.sleep(0.4)
+
+
+def swipe(x1, y1, x2, y2, ms=200):
+    sh(f"input swipe {x1} {y1} {x2} {y2} {ms}")
+    time.sleep(0.6)
+
+
+def crashes():
+    out = adb("logcat", "-d", "-b", "crash")
+    return out if PKG in out else ""
+
+
+def start(clear=False, extra_wait=1.5):
+    sh(f"am force-stop {PKG}")
+    if clear:
+        sh(f"pm clear {PKG}")
+        for p in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"):
+            sh(f"pm grant {PKG} android.permission.{p}")
+    adb("logcat", "-c")
+    sh(f"am start -n {PKG}/.MainActivity")
+    time.sleep(extra_wait)
+    wait("זמני היום", timeout=10)
+
+
+def alive():
+    return bool(sh("pidof " + PKG).strip())
+
+
+def snap(name):
+    with open(os.path.join(OUT, name + ".png"), "wb") as f:
+        f.write(subprocess.run([ADB, "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    with open(os.path.join(OUT, name + ".txt"), "w", encoding="utf8") as f:
+        try:
+            f.write("\n".join(map(repr, screen())))
+        except Exception as e:  # noqa
+            f.write(f"(no dump: {e})")
+
+
+def today_cell():
+    c = [n for n in screen() if "היום, נבחר" in n.desc or ", היום" in n.desc]
+    if not c:
+        raise Fail("today cell not visible")
+    return c[0]

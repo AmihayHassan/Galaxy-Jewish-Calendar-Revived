@@ -313,6 +313,35 @@ public final class HomeScreen extends LinearLayout {
 
     private void shiftMonth(int dir) { land(MonthModel.shiftMonth(mode, anchor, dir), dir); }
 
+    // Sideways swipe changes the month. The screen is right to left, so a finger moving right is "forward" (like turning a Hebrew book).
+    private float downX, downY;
+    private boolean swiping;
+
+    @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN: downX = e.getRawX(); downY = e.getRawY(); swiping = false; break;
+            case android.view.MotionEvent.ACTION_MOVE: {
+                float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+                int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                if (Math.abs(dx) > 2 * slop && Math.abs(dx) > 2 * Math.abs(dy)) { swiping = true; return true; }
+                break;
+            }
+            default: break;
+        }
+        return false;
+    }
+
+    @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+        if (!swiping) return super.onTouchEvent(e);
+        int a = e.getActionMasked();
+        if (a == android.view.MotionEvent.ACTION_UP) {
+            float dx = e.getRawX() - downX;
+            if (Math.abs(dx) > Ui.dpi(getContext(), 60)) shiftMonth(dx > 0 ? 1 : -1);
+            swiping = false;
+        } else if (a == android.view.MotionEvent.ACTION_CANCEL) swiping = false;
+        return true;
+    }
+
     private void shiftYear(int dir) { land(MonthModel.shiftYear(mode, anchor, dir), 0); } // year jumps only crossfade
 
     private void land(LocalDate newAnchor, int dir) {

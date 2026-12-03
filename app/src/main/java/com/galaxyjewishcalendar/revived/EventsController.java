@@ -175,8 +175,8 @@ final class EventsController {
         b.removeAllViews();
         b.addView(menuRow(R.drawable.ic_events, "מעבר לתאריך", null, () -> { sheet.dismiss(); goToDate.run(); }));
         b.addView(menuRow(R.drawable.ic_settings, "הגדרות", null, () -> { sheet.dismiss(); settings.run(); }));
-        b.addView(menuRow(R.drawable.ic_export, "ייצוא אירועים", "קובץ .ics לגוגל קלנדר ולוחות שנה אחרים", () -> { sheet.dismiss(); startExport(); }));
-        b.addView(menuRow(R.drawable.ic_import, "ייבוא אירועים", "מקובץ .ics", () -> { sheet.dismiss(); startImport(); }));
+        b.addView(menuRow(R.drawable.ic_export, "ייצוא אירועים", "קובץ ‎.ics‎ לגוגל קלנדר ולוחות שנה אחרים", () -> { sheet.dismiss(); startExport(); }));
+        b.addView(menuRow(R.drawable.ic_import, "ייבוא אירועים", "מקובץ ‎.ics‎", () -> { sheet.dismiss(); startImport(); }));
         sheet.show();
     }
 

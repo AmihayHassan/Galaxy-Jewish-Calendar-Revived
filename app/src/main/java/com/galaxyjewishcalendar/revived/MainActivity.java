@@ -33,7 +33,18 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         getWindow().getDecorView().setBackgroundColor(Colors.BG);
 
-        root = new FrameLayout(this);
+        root = new FrameLayout(this) {
+            /** Screen readers should see only the top layer (and the snack), not the screens under it. */
+            @Override public void addChildrenForAccessibility(java.util.ArrayList<View> out) {
+                boolean top = false;
+                for (int i = getChildCount() - 1; i >= 0; i--) {
+                    View c = getChildAt(i);
+                    if (c.getVisibility() != VISIBLE) continue;
+                    if (c instanceof com.galaxyjewishcalendar.revived.ui.Snack) out.add(0, c);
+                    else if (!top) { out.add(0, c); top = true; }
+                }
+            }
+        };
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); // Hebrew app: always right to left
         prefs = new Prefs(this);
         home = new HomeScreen(this, prefs);
