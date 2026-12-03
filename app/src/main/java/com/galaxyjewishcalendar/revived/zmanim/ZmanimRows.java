@@ -1,0 +1,77 @@
+package com.galaxyjewishcalendar.revived.zmanim;
+
+import com.kosherjava.zmanim.util.GeoLocation;
+import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/** The rows of the "times of day" screen for one day, in order, as in the final design. */
+public final class ZmanimRows {
+    private ZmanimRows() {}
+
+    public static final class Row {
+        /** "H:mm" or "--:--" when the sun does not reach this angle. */
+        public final String time;
+        /** Minutes after midnight, or -1 when there is no time. */
+        public final int minutes;
+        public final String name, sub;
+        /** "", "sun", "mid", "set", "night", "night2" or "dark": the muted tint of key moments. */
+        public final String kind;
+        /** Heading shown above this row ("יום", "ערב") or an empty string. */
+        public final String section;
+
+        Row(String time, int minutes, String name, String sub, String kind, String section) {
+            this.time = time; this.minutes = minutes; this.name = name; this.sub = sub; this.kind = kind; this.section = section;
+        }
+    }
+
+    public static List<Row> of(LocalDate day, GeoLocation where) {
+        TimeZone tz = where.getTimeZone();
+        Calendar c = Calendar.getInstance(tz);
+        c.clear();
+        c.set(day.getYear(), day.getMonthValue() - 1, day.getDayOfMonth(), 12, 0);
+        OrHaChaimCalendar z = new OrHaChaimCalendar(where);
+        z.setCalendar(c);
+        SimpleDateFormat f = new SimpleDateFormat("H:mm", Locale.US);
+        f.setTimeZone(tz);
+        Calendar tmp = Calendar.getInstance(tz);
+
+        Date midnight = z.getChatzos() == null ? null : new Date(z.getChatzos().getTime() + 12L * 3600000L);
+        Object[][] spec = {
+            {z.getAlosHashachar(), "עלות השחר", "72 דקות זמניות לפני הנץ", "", ""},
+            {z.getMisheyakir(), "טלית ותפילין", "6 דקות זמניות אחרי עלות השחר", "", ""},
+            {z.getSunrise(), "הנץ החמה", "זריחה באופק", "sun", ""},
+            {z.getSofZmanShmaMGA(), "סוף זמן שמע", "מגן אברהם", "", ""},
+            {z.getSofZmanShmaGRA(), "סוף זמן שמע", "גר״א ובעל התניא", "", ""},
+            {z.getSofZmanTfilaMGA(), "סוף זמן תפילה", "מגן אברהם", "", ""},
+            {z.getSofZmanTfilaGRA(), "סוף זמן תפילה", "גר״א ובעל התניא", "", ""},
+            {z.getChatzos(), "חצות היום", "צהריים", "mid", "יום"},
+            {z.getMinchaGedola(), "מנחה גדולה", "30 דקות אחרי חצות, או זמנית אם מאוחר יותר", "", ""},
+            {z.getMinchaKetana(), "מנחה קטנה", "9.5 שעות זמניות", "", ""},
+            {z.getPlagHamincha(), "פלג המנחה", "1.25 שעות זמניות לפני צאת הכוכבים", "", ""},
+            {z.getSunset(), "שקיעה", "שקיעת החמה באופק", "set", "ערב"},
+            {z.getTzais(), "צאת הכוכבים", "13.5 דקות זמניות אחרי השקיעה", "night", ""},
+            {z.getTzais72(), "צאת הכוכבים · רבינו תם", "72 דקות זמניות אחרי השקיעה", "night2", ""},
+            {midnight, "חצות הלילה", "", "dark", ""},
+        };
+        List<Row> rows = new ArrayList<>();
+        for (Object[] s : spec) {
+            Date d = (Date) s[0];
+            String time = "--:--";
+            int minutes = -1;
+            if (d != null) {
+                time = f.format(d);
+                tmp.setTime(d);
+                minutes = tmp.get(Calendar.HOUR_OF_DAY) * 60 + tmp.get(Calendar.MINUTE);
+            }
+            rows.add(new Row(time, minutes, (String) s[1], (String) s[2], (String) s[3], (String) s[4]));
+        }
+        return Collections.unmodifiableList(rows);
+    }
+}

@@ -305,6 +305,12 @@ public final class HomeScreen extends LinearLayout {
         render(0);
     }
 
+    public LocalDate selectedDate() { return selected; }
+
+    public boolean isSelectedToday() { return selected.equals(today); }
+
+    public GeoLocation place() { return place; }
+
     public void setPlace(GeoLocation g) { place = g; render(0); }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) { render(0); }
