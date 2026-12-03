@@ -24,4 +24,13 @@ android {
             minifyEnabled false
         }
     }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    implementation 'com.kosherjava:zmanim:2.5.0' // LGPL-2.1
+    testImplementation 'junit:junit:4.13.2'
 }
