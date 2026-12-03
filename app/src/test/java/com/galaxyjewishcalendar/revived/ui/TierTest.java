@@ -22,7 +22,7 @@ public class TierTest {
     }
 
     @Test public void thePhoneUsesTierAOrB() {
-        // phone: about 840 dp area -> (840 - 397) / 6 = 73.8 dp per cell
-        assertEquals(Tier.A, Tier.of(Tier.cellHeightDp(840f), -1));
+        // tall phone: about 880 dp area -> (880 - 453) / 6 = 71 dp per cell
+        assertEquals(Tier.A, Tier.of(Tier.cellHeightDp(880f), -1));
     }
 }

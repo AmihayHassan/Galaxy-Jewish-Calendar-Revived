@@ -11,8 +11,8 @@ public final class Tier {
     private Tier() {}
 
     public static final int A = 3, B = 2, C = 1, D = 0;
-    /** Height in dp of everything except the 6 week rows (bars, card, weekday row), measured on the final design. */
-    static final float CHROME_DP = 397f;
+    /** Height in dp of everything except the 6 week rows (bars, card, weekday row): 397 measured on the final design + 56 for the reserved next-event slot. */
+    static final float CHROME_DP = 453f;
     static final float[] LOWER_BOUND = {Float.NEGATIVE_INFINITY, 48f, 56f, 65f}; // index = tier
     static final float HYSTERESIS_DP = 2f;
 

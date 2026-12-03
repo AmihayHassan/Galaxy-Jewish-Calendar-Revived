@@ -32,6 +32,8 @@ public final class HomeScreen extends LinearLayout {
         void openMenu();
         void openNew();
         void openPicker();
+        /** Events of that day, earliest first. */
+        java.util.List<com.galaxyjewishcalendar.revived.events.Event> eventsOn(LocalDate d);
     }
 
     private final Context ctx;
@@ -50,6 +52,8 @@ public final class HomeScreen extends LinearLayout {
     private final TextView names, heb, greg, momentLabel, momentTime;
     private final LinearLayout momentRow, dateBlock;
     private final ImageView momentChevron;
+    private final LinearLayout eventRow;
+    private final TextView eventTitle, eventTime, eventMore;
 
     public HomeScreen(Context c, Prefs prefs) {
         super(c);
@@ -196,6 +200,36 @@ public final class HomeScreen extends LinearLayout {
         plus.setClickable(true);
         plus.setOnClickListener(v -> host().openNew());
         row.addView(plus, new LinearLayout.LayoutParams(Ui.dpi(c, 56), Ui.dpi(c, 56)));
+
+        // next-event row: slot is always reserved (invisible without events) so the card never changes height
+        eventRow = new LinearLayout(c);
+        eventRow.setGravity(Gravity.CENTER_VERTICAL);
+        eventRow.setMinimumHeight(Ui.dpi(c, 48));
+        eventRow.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 6), Ui.dpi(c, 12), Ui.dpi(c, 6));
+        eventRow.setBackground(Ui.ripple(c, Colors.BAR, 12));
+        eventRow.setClickable(true);
+        eventRow.setOnClickListener(v -> host().openEvents());
+        View stripe = new View(c);
+        stripe.setBackground(Ui.round(c, 0xFF8DBBF5, 2));
+        eventRow.addView(stripe, new LinearLayout.LayoutParams(Ui.dpi(c, 4), LayoutParams.MATCH_PARENT));
+        eventTitle = text(15, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        eventTitle.setSingleLine(true);
+        eventTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        eventTitle.setPadding(Ui.dpi(c, 10), 0, Ui.dpi(c, 10), 0);
+        eventRow.addView(eventTitle, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        eventTime = text(14, Colors.MUTED, Typeface.DEFAULT);
+        eventTime.setTextDirection(View.TEXT_DIRECTION_LTR);
+        eventTime.setFontFeatureSettings("tnum");
+        eventRow.addView(eventTime);
+        eventMore = text(13, Colors.ON_ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        eventMore.setBackground(Ui.round(c, Colors.ACCENT, 11));
+        eventMore.setPadding(Ui.dpi(c, 9), Ui.dpi(c, 2), Ui.dpi(c, 9), Ui.dpi(c, 2));
+        LinearLayout.LayoutParams moreP = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        moreP.setMarginStart(Ui.dpi(c, 8));
+        eventRow.addView(eventMore, moreP);
+        LayoutParams ep = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        ep.topMargin = Ui.dpi(c, 8);
+        card.addView(eventRow, ep);
 
         render(0);
     }
@@ -360,7 +394,34 @@ public final class HomeScreen extends LinearLayout {
         dateBlock.setContentDescription(MonthModel.dayName(selected) + ", " + MonthModel.hebrewFull(selected) + ". "
                 + (hasLine ? mo.label + " בשעה " + time + ". " : "") + "פתיחת זמני היום");
 
+        renderNextEvent();
         if (dir != 0) slideIn(dir);
+    }
+
+    /** Today: the first event that has not ended yet (else the last one); other days: the first. "+N" counts the rest. */
+    private void renderNextEvent() {
+        java.util.List<com.galaxyjewishcalendar.revived.events.Event> evs = host == null ? java.util.Collections.emptyList() : host.eventsOn(selected);
+        if (evs.isEmpty()) { eventRow.setVisibility(INVISIBLE); eventRow.setClickable(false); return; }
+        int next = 0;
+        if (selected.equals(today)) {
+            java.time.LocalTime now = java.time.LocalTime.now();
+            int nowMin = now.getHour() * 60 + now.getMinute();
+            next = evs.size() - 1;
+            for (int i = 0; i < evs.size(); i++) {
+                com.galaxyjewishcalendar.revived.events.Event e = evs.get(i);
+                if ((e.repeat == com.galaxyjewishcalendar.revived.events.Event.Repeat.ONCE && e.end.isAfter(selected)) || e.endMin >= nowMin) { next = i; break; }
+            }
+        }
+        com.galaxyjewishcalendar.revived.events.Event e = evs.get(next);
+        String title = e.title.isEmpty() ? "ללא כותרת" : e.title;
+        eventRow.setVisibility(VISIBLE);
+        eventRow.setClickable(true);
+        eventTitle.setText(title);
+        eventTime.setText(com.galaxyjewishcalendar.revived.events.Event.hhmm(e.startMin));
+        eventMore.setVisibility(evs.size() > 1 ? VISIBLE : GONE);
+        eventMore.setText("+" + (evs.size() - 1));
+        eventRow.setContentDescription("האירוע הבא: " + title + ", " + com.galaxyjewishcalendar.revived.events.Event.hhmm(e.startMin)
+                + (evs.size() > 1 ? ". ועוד " + (evs.size() - 1) + " אירועים" : "") + ". לחיצה לפתיחת כל האירועים");
     }
 
     private void stylePill(TextView t, boolean on) {
