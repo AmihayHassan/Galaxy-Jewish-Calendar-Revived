@@ -10,7 +10,10 @@ import android.widget.Toast;
 import com.galaxyjewishcalendar.revived.ui.Colors;
 import com.galaxyjewishcalendar.revived.ui.HomeScreen;
 import com.galaxyjewishcalendar.revived.ui.Motion;
+import com.galaxyjewishcalendar.revived.ui.DatePickerSheet;
 import com.galaxyjewishcalendar.revived.ui.SettingsScreen;
+import com.galaxyjewishcalendar.revived.ui.Sheet;
+import java.time.LocalDate;
 import com.galaxyjewishcalendar.revived.ui.TimesScreen;
 import android.app.AlertDialog;
 import android.view.animation.AccelerateInterpolator;
@@ -22,6 +25,8 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     private TimesScreen times;
     private SettingsScreen settings;
     private Prefs prefs;
+    private Sheet sheet;
+    private DatePickerSheet picker;
     private FrameLayout root;
 
     @Override
@@ -46,6 +51,9 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         settings.setOnBack(this::closeSettings);
         settings.setOnChange(() -> home.render(0));
         root.addView(settings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        sheet = new Sheet(this);
+        picker = new DatePickerSheet(this, sheet);
+        root.addView(sheet, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         // edge to edge: keep content clear of the system bars
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
@@ -79,7 +87,8 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     }
 
     @Override public void onBackPressed() {
-        if (settings.getVisibility() == View.VISIBLE) closeSettings();
+        if (sheet.isShowing()) sheet.dismiss();
+        else if (settings.getVisibility() == View.VISIBLE) closeSettings();
         else if (times.getVisibility() == View.VISIBLE) closeTimes();
         else super.onBackPressed();
     }
@@ -114,5 +123,5 @@ public class MainActivity extends Activity implements HomeScreen.Host {
                 .setInterpolator(new AccelerateInterpolator()).withEndAction(() -> v.setVisibility(View.GONE)).start();
     }
     @Override public void openNew() { soon("אירוע חדש"); }
-    @Override public void openPicker() { soon("מעבר לתאריך"); }
+    @Override public void openPicker() { picker.show(home.mode(), home.selectedDate(), LocalDate.now(), home::goTo); }
 }

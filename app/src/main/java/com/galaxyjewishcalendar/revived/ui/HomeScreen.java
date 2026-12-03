@@ -266,6 +266,9 @@ public final class HomeScreen extends LinearLayout {
         render(0);
     }
 
+    /** Jump to a day chosen elsewhere (date picker). */
+    public void goTo(LocalDate d) { pickDay(d); }
+
     private void pickDay(LocalDate d) {
         selected = d;
         LocalDate a = MonthModel.monthStart(mode, d);

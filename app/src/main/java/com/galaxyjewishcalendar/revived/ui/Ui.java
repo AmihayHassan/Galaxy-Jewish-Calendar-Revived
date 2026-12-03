@@ -24,6 +24,15 @@ public final class Ui {
         return g;
     }
 
+    /** Rectangle rounded at the top corners only (bottom sheet). */
+    public static GradientDrawable topRound(Context c, int color, float radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        float r = dp(c, radiusDp);
+        g.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
+        return g;
+    }
+
     /** Rounded background with the system press ripple on top. */
     public static Drawable ripple(Context c, int color, float radiusDp) {
         GradientDrawable mask = round(c, Color.WHITE, radiusDp);
