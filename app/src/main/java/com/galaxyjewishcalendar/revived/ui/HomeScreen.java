@@ -352,10 +352,7 @@ public final class HomeScreen extends LinearLayout {
 
     private void goToday() {
         if (isTodayShown()) return;
-        int dir = MonthModel.monthStart(mode, today).isAfter(anchor) ? 1 : -1;
-        selected = today;
-        anchor = MonthModel.monthStart(mode, today);
-        render(dir);
+        pickDay(today); // slides only when the month changes
     }
 
     private boolean isTodayShown() { return selected.equals(today) && anchor.equals(MonthModel.monthStart(mode, today)); }

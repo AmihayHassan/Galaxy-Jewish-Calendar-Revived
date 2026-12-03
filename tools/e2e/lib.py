@@ -163,7 +163,7 @@ def crashes():
     return out if PKG in out else ""
 
 
-def start(clear=False, extra_wait=0.6):
+def start(clear=False, extra_wait=0.6, extra=""):
     touch()
     sh("input keyevent KEYCODE_WAKEUP")
     sh(f"am force-stop {PKG}")
@@ -172,7 +172,7 @@ def start(clear=False, extra_wait=0.6):
         for p in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"):
             sh(f"pm grant {PKG} android.permission.{p}")
     adb("logcat", "-c")
-    sh(f"am start -n {PKG}/.MainActivity")
+    sh(f"am start -n {PKG}/.MainActivity {extra}")
     time.sleep(extra_wait)
     wait("זמני היום", timeout=10)
 

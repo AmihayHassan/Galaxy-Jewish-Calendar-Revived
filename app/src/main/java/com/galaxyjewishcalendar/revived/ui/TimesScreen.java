@@ -109,6 +109,9 @@ public final class TimesScreen extends LinearLayout {
         }
     }
 
+    /** Only set by debug builds (screenshots, tests): pretend it is this time of day. */
+    public LocalTime fakeNow;
+
     public void show(LocalDate day, GeoLocation where, boolean isToday) {
         dayLine.setText(MonthModel.dayName(day) + " · " + MonthModel.hebrewFull(day));
         gregLine.setText(MonthModel.gregorianFull(day));
@@ -117,7 +120,7 @@ public final class TimesScreen extends LinearLayout {
 
         list.removeAllViews();
         List<ZmanimRows.Row> rows = ZmanimRows.of(day, where);
-        LocalTime now = LocalTime.now();
+        LocalTime now = fakeNow != null ? fakeNow : LocalTime.now();
         int nowMin = now.getHour() * 60 + now.getMinute();
         boolean placed = false;
         View nowView = null;

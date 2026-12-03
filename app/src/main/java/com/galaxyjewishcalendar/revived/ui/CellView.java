@@ -79,7 +79,7 @@ public final class CellView extends View {
     @Override protected void onDraw(Canvas canvas) {
         if (cell == null || style == null) return;
         Context c = getContext();
-        float w = getWidth(), h = getHeight(), r = Ui.dp(c, 10);
+        float w = getWidth(), h = getHeight(), r = Ui.dp(c, 7);
 
         bg.setColor(cell.selected ? Colors.SELECTED : cell.today ? Colors.TODAY : Colors.CARD);
         rect.set(0, 0, w, h);

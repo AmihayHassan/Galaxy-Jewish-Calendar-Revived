@@ -31,6 +31,7 @@ public final class SettingsScreen extends LinearLayout {
     private int tier = Tier.A;
     private MonthModel.Mode mode = MonthModel.Mode.HEBREW;
     private GeoLocation place;
+    private LocalDate selected = LocalDate.now();
 
     public SettingsScreen(Context c, Prefs prefs) {
         super(c);
@@ -73,7 +74,8 @@ public final class SettingsScreen extends LinearLayout {
     public void setOnChange(Runnable r) { onChange = r; }
 
     /** Rebuild for the current screen tier and calendar mode (the other-date switch names the other calendar). */
-    public void show(int tier, MonthModel.Mode mode, GeoLocation place) {
+    public void show(int tier, MonthModel.Mode mode, GeoLocation place, LocalDate selected) {
+        this.selected = selected;
         this.tier = tier;
         this.mode = mode;
         this.place = place;
@@ -114,21 +116,9 @@ public final class SettingsScreen extends LinearLayout {
     private void preview() {
         heading("תצוגה מקדימה");
         LinearLayout card = card();
-        LocalDate today = LocalDate.now();
-        LocalDate a = MonthModel.monthStart(mode, today);
-        MonthModel model = null;
-        int row = -1;
-        for (int k = 0; k < 4 && row < 0; k++) { // first week from today on that has a holiday, so names and dots show
-            MonthModel m = MonthModel.build(mode, a, today, today);
-            for (int r = 0; r < m.rows && row < 0; r++) {
-                for (int c = 0; c < 7; c++) {
-                    MonthModel.Cell cell = m.cells.get(r * 7 + c);
-                    if (!cell.label.isEmpty() && !cell.date.isBefore(today)) { model = m; row = r; break; }
-                }
-            }
-            a = MonthModel.shiftMonth(mode, a, 1);
-        }
-        if (row < 0) { model = MonthModel.build(mode, MonthModel.monthStart(mode, today), today, today); row = 0; }
+        MonthModel model = MonthModel.build(mode, MonthModel.monthStart(mode, selected), selected, LocalDate.now());
+        int row = 0; // the week of the day picked on the home screen
+        for (int i = 0; i < model.cells.size(); i++) if (model.cells.get(i).date.equals(selected)) row = i / 7;
         CellStyle style = new CellStyle(tier, prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(76f));
         LinearLayout strip = new LinearLayout(ctx);
         strip.setPadding(Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8));
@@ -150,7 +140,7 @@ public final class SettingsScreen extends LinearLayout {
         strip.setContentDescription("תצוגה מקדימה של שבוע בלוח לפי ההגדרות");
         strip.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         card.addView(strip);
-        card.addView(caption("כך ייראה השבוע בלוח, לפי ההגדרות שלמטה"));
+        card.addView(caption("כך ייראה השבוע של היום שנבחר, לפי ההגדרות שלמטה"));
     }
 
     /** The coming Friday's candle time with the minutes chosen below. */

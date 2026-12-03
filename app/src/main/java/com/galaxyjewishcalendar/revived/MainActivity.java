@@ -52,6 +52,10 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         root.addView(home, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         times = new TimesScreen(this);
         times.setVisibility(View.GONE);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent().hasExtra("fakeNowMin")) {
+            int m = getIntent().getIntExtra("fakeNowMin", 0);
+            times.fakeNow = java.time.LocalTime.of(m / 60 % 24, m % 60);
+        }
         times.setOnBack(this::closeTimes);
         root.addView(times, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         settings = new SettingsScreen(this, prefs);
@@ -120,7 +124,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     }
 
     private void openSettings() {
-        settings.show(home.tier(), home.mode(), place.current());
+        settings.show(home.tier(), home.mode(), place.current(), home.selectedDate());
         slideIn(settings);
     }
 
