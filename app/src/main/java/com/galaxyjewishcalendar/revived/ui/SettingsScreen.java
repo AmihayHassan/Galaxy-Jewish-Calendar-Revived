@@ -1,0 +1,293 @@
+package com.galaxyjewishcalendar.revived.ui;
+
+import android.content.Context;
+import android.graphics.Typeface;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import com.galaxyjewishcalendar.revived.Prefs;
+import com.galaxyjewishcalendar.revived.R;
+import com.galaxyjewishcalendar.revived.calendar.MonthModel;
+
+/**
+ * Settings: calendar display, holiday names, candle lighting minutes. Changes apply at once. Options that cannot work on a
+ * small screen are hidden with a short caption in their place (the saved choice is never overwritten).
+ * The icon choice comes with the icon phase.
+ */
+public final class SettingsScreen extends LinearLayout {
+    private final Context ctx;
+    private final Prefs prefs;
+    private final LinearLayout column;
+    private Runnable onBack, onChange;
+    private int tier = Tier.A;
+    private MonthModel.Mode mode = MonthModel.Mode.HEBREW;
+
+    public SettingsScreen(Context c, Prefs prefs) {
+        super(c);
+        ctx = c;
+        this.prefs = prefs;
+        setOrientation(VERTICAL);
+        setBackgroundColor(Colors.BG);
+
+        LinearLayout bar = new LinearLayout(c);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Colors.BAR);
+        bar.setPadding(Ui.dpi(c, 4), 0, Ui.dpi(c, 12), 0);
+        addView(bar, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(c, 56)));
+        ImageView back = new ImageView(c);
+        back.setImageResource(R.drawable.ic_chev_right);
+        back.setColorFilter(Colors.WHITE);
+        back.setScaleType(ImageView.ScaleType.CENTER);
+        back.setContentDescription("חזרה");
+        back.setBackground(Ui.ripple(c, 0x00000000, 24));
+        back.setClickable(true);
+        back.setOnClickListener(v -> { if (onBack != null) onBack.run(); });
+        bar.addView(back, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
+        TextView title = text(20, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setText("הגדרות");
+        title.setPadding(Ui.dpi(c, 8), 0, 0, 0);
+        title.setAccessibilityHeading(true);
+        bar.addView(title);
+
+        ScrollView scroll = new ScrollView(c);
+        scroll.setVerticalScrollBarEnabled(false);
+        addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        column = new LinearLayout(c);
+        column.setOrientation(VERTICAL);
+        column.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 32));
+        scroll.addView(column, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+    }
+
+    public void setOnBack(Runnable r) { onBack = r; }
+
+    public void setOnChange(Runnable r) { onChange = r; }
+
+    /** Rebuild for the current screen tier and calendar mode (the other-date switch names the other calendar). */
+    public void show(int tier, MonthModel.Mode mode) {
+        this.tier = tier;
+        this.mode = mode;
+        build();
+    }
+
+    private void changed() {
+        if (onChange != null) onChange.run();
+        build();
+    }
+
+    private TextView text(float sp, int color, Typeface face) {
+        TextView t = new TextView(ctx);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        t.setTypeface(face);
+        return t;
+    }
+
+    private void heading(String s) {
+        TextView t = text(14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setText(s);
+        t.setAccessibilityHeading(true);
+        LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        lp.setMargins(Ui.dpi(ctx, 4), Ui.dpi(ctx, 16), Ui.dpi(ctx, 4), Ui.dpi(ctx, 8));
+        column.addView(t, lp);
+    }
+
+    private LinearLayout card() {
+        LinearLayout l = new LinearLayout(ctx);
+        l.setOrientation(VERTICAL);
+        l.setBackground(Ui.round(ctx, Colors.CARD, 16));
+        column.addView(l, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        return l;
+    }
+
+    private void build() {
+        column.removeAllViews();
+        heading("תצוגת הלוח");
+        LinearLayout card = card();
+
+        if (tier != Tier.D) {
+            String other = mode == MonthModel.Mode.HEBREW ? "הצג גם את התאריך הלועזי" : "הצג גם את התאריך העברי";
+            card.addView(switchRow(other, "מופיע בקטן בתוך כל יום", prefs.showOtherDate(), v -> {
+                prefs.setShowOtherDate(!prefs.showOtherDate());
+                changed();
+            }));
+        } else {
+            card.addView(caption("במסך בגודל הזה לא נכנסים התאריך הנוסף ושמות החגים. אפשר להשתמש בנקודה או להסתיר."));
+        }
+
+        card.addView(divider());
+        LinearLayout hol = group(card, "שמות חגים בלוח", null);
+        String style = prefs.holidayStyle();
+        boolean small = tier == Tier.C || tier == Tier.D;
+        if (small && style.equals(Prefs.HOL_NAME)) style = Prefs.HOL_DOT; // shown as "dot" here; the saved choice stays "name"
+        hol.addView(radio("לא להציג", "את שם החג תראה למטה כשתלחץ על היום", style.equals(Prefs.HOL_NONE), () -> { prefs.setHolidayStyle(Prefs.HOL_NONE); changed(); }));
+        hol.addView(radio("נקודה", "נקודה קטנה בתוך היום. את השם תראה למטה", style.equals(Prefs.HOL_DOT), () -> { prefs.setHolidayStyle(Prefs.HOL_DOT); changed(); }));
+        if (!small) hol.addView(radio("שם החג", "השם כתוב בתוך היום", style.equals(Prefs.HOL_NAME), () -> { prefs.setHolidayStyle(Prefs.HOL_NAME); changed(); }));
+        else if (tier == Tier.C) hol.addView(caption("שמות מלאים של חגים לא נכנסים במסך בגודל הזה, ולכן מוצגת נקודה."));
+
+        card.addView(divider());
+        LinearLayout candle = group(card, "הדלקת נרות בערב שבת", "כמה דקות לפני השקיעה");
+        int cur = prefs.candleMinutes();
+        boolean custom = prefs.candleCustom();
+        int[] presets = {18, 20, 22, 30, 40};
+        String[] help = {"ברירת מחדל", "נהוג בתל אביב", "כמו בלוחות מודפסים רבים", "נהוג בחיפה", "נהוג בירושלים"};
+        for (int i = 0; i < presets.length; i++) {
+            final int m = presets[i];
+            candle.addView(radio(m + " דקות", help[i], !custom && cur == m, () -> { prefs.setCandle(m, false); changed(); }));
+        }
+        candle.addView(radio("מותאם אישית (" + Prefs.CANDLE_MIN + "–" + Prefs.CANDLE_MAX + ")", custom ? cur + " דקות לפני השקיעה" : "קבע את מספר הדקות בעצמך",
+                custom, () -> { prefs.setCandle(cur, true); changed(); }));
+        if (custom) candle.addView(stepper(cur));
+    }
+
+    private LinearLayout group(LinearLayout parent, String title, String subtitle) {
+        LinearLayout g = new LinearLayout(ctx);
+        g.setOrientation(VERTICAL);
+        TextView t = text(17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setText(title);
+        t.setAccessibilityHeading(true);
+        t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 14), Ui.dpi(ctx, 16), Ui.dpi(ctx, subtitle == null ? 2 : 0));
+        g.addView(t);
+        if (subtitle != null) {
+            TextView s = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+            s.setText(subtitle);
+            s.setPadding(Ui.dpi(ctx, 16), 0, Ui.dpi(ctx, 16), Ui.dpi(ctx, 4));
+            g.addView(s);
+        }
+        parent.addView(g, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        return g;
+    }
+
+    private View divider() {
+        View v = new View(ctx);
+        v.setBackgroundColor(Colors.DIVIDER);
+        v.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 1)));
+        return v;
+    }
+
+    private TextView caption(String s) {
+        TextView t = text(14, Colors.MUTED, Typeface.DEFAULT);
+        t.setText(s);
+        t.setLineSpacing(0, 1.15f);
+        t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 8), Ui.dpi(ctx, 16), Ui.dpi(ctx, 14));
+        return t;
+    }
+
+    /** Row with title, help text, the words on/off and the switch. The whole row is one TalkBack switch. */
+    private View switchRow(String title, String help, boolean on, OnClickListener l) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dpi(ctx, 72));
+        row.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 10), Ui.dpi(ctx, 16), Ui.dpi(ctx, 10));
+        row.setBackground(Ui.ripple(ctx, 0x00000000, 16));
+        row.setClickable(true);
+        row.setOnClickListener(l);
+        LinearLayout texts = new LinearLayout(ctx);
+        texts.setOrientation(VERTICAL);
+        TextView t = text(17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setText(title);
+        TextView h = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        h.setText(help);
+        texts.addView(t);
+        texts.addView(h);
+        row.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        TextView word = text(14, on ? Colors.WHITE : Colors.DISABLED_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        word.setText(on ? "פעיל" : "כבוי");
+        word.setPadding(Ui.dpi(ctx, 8), 0, Ui.dpi(ctx, 10), 0);
+        row.addView(word);
+        SwitchView sv = new SwitchView(ctx);
+        sv.setOn(on);
+        row.addView(sv);
+        row.setContentDescription(title + ", " + help);
+        row.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName("android.widget.Switch");
+                info.setCheckable(true);
+                info.setChecked(on);
+                info.setText(title + ", " + help + ", " + (on ? "פעיל" : "כבוי"));
+            }
+        });
+        return row;
+    }
+
+    /** Radio row: title, help text and a 24 dp circle; selected = bold title, filled ring with a check. */
+    private View radio(String title, String help, boolean sel, Runnable pick) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dpi(ctx, 64));
+        row.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 10), Ui.dpi(ctx, 16), Ui.dpi(ctx, 10));
+        row.setBackground(Ui.ripple(ctx, 0x00000000, 0));
+        row.setClickable(true);
+        row.setOnClickListener(v -> pick.run());
+        LinearLayout texts = new LinearLayout(ctx);
+        texts.setOrientation(VERTICAL);
+        TextView t = text(16, Colors.WHITE, Typeface.create("sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
+        t.setText(title);
+        TextView h = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        h.setText(help);
+        h.setLineSpacing(0, 1.1f);
+        texts.addView(t);
+        texts.addView(h);
+        row.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        ImageView ring = new ImageView(ctx);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(sel ? Colors.ACCENT : 0x00000000);
+        g.setStroke(Ui.dpi(ctx, 2), sel ? Colors.ACCENT : 0xFF8A93A3);
+        ring.setBackground(g);
+        if (sel) { ring.setImageResource(R.drawable.ic_check); ring.setColorFilter(0xFF0D0F14); ring.setScaleType(ImageView.ScaleType.CENTER); }
+        row.addView(ring, new LinearLayout.LayoutParams(Ui.dpi(ctx, 24), Ui.dpi(ctx, 24)));
+        row.setContentDescription(title + ", " + help);
+        row.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName("android.widget.RadioButton");
+                info.setCheckable(true);
+                info.setChecked(sel);
+            }
+        });
+        return row;
+    }
+
+    /** -5, -1, number, +1, +5 (the same look as the date picker's quick jump). */
+    private View stepper(int value) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 4), Ui.dpi(ctx, 16), Ui.dpi(ctx, 16));
+        row.addView(stepButton("−5", "הפחת 5 דקות", value - 5));
+        row.addView(stepButton("−1", "הפחת דקה", value - 1));
+        TextView num = text(24, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        num.setText(value + " דק׳");
+        num.setGravity(Gravity.CENTER);
+        num.setBackground(Ui.round(ctx, Colors.BG, 28));
+        num.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(Ui.dpi(ctx, 112), Ui.dpi(ctx, 56));
+        np.setMargins(Ui.dpi(ctx, 4), 0, Ui.dpi(ctx, 4), 0);
+        row.addView(num, np);
+        row.addView(stepButton("+1", "הוסף דקה", value + 1));
+        row.addView(stepButton("+5", "הוסף 5 דקות", value + 5));
+        return row;
+    }
+
+    private View stepButton(String label, String description, int target) {
+        TextView b = text(16, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        b.setText(label);
+        b.setTextDirection(View.TEXT_DIRECTION_LTR);
+        b.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable g = Ui.round(ctx, 0x00000000, 24);
+        g.setStroke(Ui.dpi(ctx, 1), 0xFF3D424D);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), g, Ui.round(ctx, Colors.WHITE, 24)));
+        b.setContentDescription(description);
+        b.setClickable(true);
+        b.setOnClickListener(v -> { prefs.setCandle(Prefs.clampCandle(target), true); changed(); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 48), 1);
+        lp.setMargins(Ui.dpi(ctx, 2), 0, Ui.dpi(ctx, 2), 0);
+        b.setLayoutParams(lp);
+        return b;
+    }
+}

@@ -305,6 +305,10 @@ public final class HomeScreen extends LinearLayout {
         render(0);
     }
 
+    public int tier() { return lastTier < 0 ? Tier.A : lastTier; }
+
+    public Mode mode() { return mode; }
+
     public LocalDate selectedDate() { return selected; }
 
     public boolean isSelectedToday() { return selected.equals(today); }
