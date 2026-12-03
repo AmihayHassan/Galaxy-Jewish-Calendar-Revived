@@ -52,8 +52,17 @@ def set_time(row_label, hh, mm):
     time.sleep(0.5)
 
 
+def clear_snack():
+    """A message bar swallows taps under it; close it with its own button instead of waiting for it to expire."""
+    for n in screen(1):
+        if n.desc == "סגור הודעה":
+            tap_xy(n.cx, n.cy)
+            return
+
+
 def new_event(title, repeat=None, reminder=None, save=True):
     """repeat: label start e.g. 'יומי'; reminder: label e.g. 'שעה לפני'."""
+    clear_snack()
     tap("אירוע חדש")
     wait("שמירה")
     time.sleep(0.8)
@@ -79,6 +88,9 @@ def new_event(title, repeat=None, reminder=None, save=True):
 
 
 def open_day():
+    if any(n.desc == "היום הקודם" for n in screen(1)):
+        return  # already open (a tap meant for a closing message bar can land on the next-event row)
+    clear_snack()
     tap("אירועי היום", exact=True)
     time.sleep(0.9)
 
@@ -185,7 +197,7 @@ def t08_create_event_and_next_row():
     start(clear=True)
     new_event("E2Etest")
     wait("האירוע נשמר", timeout=3)
-    time.sleep(3.5)
+    time.sleep(0.3)
     ok(has("האירוע הבא: E2Etest"), "next-event row not shown on home")
     open_day()
     ok(has("E2Etest"), "event missing from the day sheet")
@@ -223,7 +235,7 @@ def t10_discard_prompt():
 def t11_edit_event():
     start(clear=True)
     new_event("E2Etest")
-    time.sleep(3.5)
+    time.sleep(0.3)
     open_day()
     tap("E2Etest")
     wait("עריכת אירוע")
@@ -238,7 +250,7 @@ def t11_edit_event():
 def t12_delete_and_undo():
     start(clear=True)
     new_event("E2Etest")
-    time.sleep(3.5)
+    time.sleep(0.3)
     open_day()
     tap("מחק את E2Etest")
     nodes = lib.wait_nodes("נמחק")  # one dump only: the bar is short-lived
@@ -254,7 +266,7 @@ def t12_delete_and_undo():
 def t13_snack_swipe_dismiss():
     start(clear=True)
     new_event("E2Etest")
-    time.sleep(3.5)
+    time.sleep(0.3)
     open_day()
     tap("מחק את E2Etest")
     n = [n for n in find("נמחק") if n.text][0]
@@ -267,7 +279,7 @@ def t13_snack_swipe_dismiss():
 def t14_delete_all():
     start(clear=True)
     new_event("E2Eone")
-    time.sleep(3.5)
+    time.sleep(0.3)
     open_day()
     tap("אירוע חדש")
     wait("שמירה")
@@ -295,7 +307,7 @@ def t14_delete_all():
 def t15_repeat_daily_shows_tomorrow():
     start(clear=True)
     new_event("E2Edaily", repeat="יומי")
-    time.sleep(3.5)
+    time.sleep(0.3)
     tomorrow = datetime.date.today() + datetime.timedelta(days=1)
     tap(cell_label(tomorrow))
     time.sleep(0.5)
@@ -370,7 +382,7 @@ def t19_end_before_start_rejected():
 def t20_persists_after_restart():
     start(clear=True)
     new_event("E2Epersist")
-    time.sleep(3.5)
+    time.sleep(0.3)
     start(clear=False)
     time.sleep(1)
     ok(has("E2Epersist"), "event gone after restarting the app")
@@ -380,7 +392,7 @@ def t20_persists_after_restart():
 def t21_alarm_scheduled():
     start(clear=True)
     new_event("E2Ealarm", repeat="יומי", reminder="5 דקות לפני")
-    time.sleep(3.5)
+    time.sleep(0.3)
     out = sh("dumpsys alarm")
     ok(PKG in out, "no alarm registered for the app after saving an event with a reminder")
 
@@ -391,9 +403,9 @@ def t22_export_empty_and_repeat_dialog():
     tap("עוד", exact=True)
     tap("ייצוא אירועים")
     wait("אין אירועים לייצוא", timeout=3)
-    time.sleep(3.5)
+    time.sleep(0.3)
     new_event("E2Eheb", repeat="מדי חודש")  # first match = Hebrew monthly
-    time.sleep(3.5)
+    time.sleep(0.3)
     tap("עוד", exact=True)
     tap("ייצוא אירועים")
     time.sleep(1)
@@ -407,7 +419,7 @@ def t22_export_empty_and_repeat_dialog():
 def t23_export_import_open_picker():
     start(clear=True)
     new_event("E2Eexp")
-    time.sleep(3.5)
+    time.sleep(0.3)
     for item in ("ייצוא אירועים", "ייבוא אירועים"):
         tap("עוד", exact=True)
         tap(item)

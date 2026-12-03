@@ -22,7 +22,7 @@ public final class Snack extends FrameLayout {
         setVisibility(GONE);
         bar = Widgets.row(c);
         bar.setBackground(Ui.round(c, 0xFF2E3440, 16));
-        bar.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 8), Ui.dpi(c, 4), Ui.dpi(c, 8));
+        bar.setPaddingRelative(Ui.dpi(c, 20), Ui.dpi(c, 8), Ui.dpi(c, 2), Ui.dpi(c, 8)); // start = text side (right in Hebrew), end = the close button side
         bar.setMinimumHeight(Ui.dpi(c, 64));
         message = Widgets.text(c, 16, Colors.WHITE, Typeface.DEFAULT);
         message.setMaxLines(3);
