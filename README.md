@@ -58,7 +58,7 @@ The launcher icon is a simple generic vector calendar (`app/src/main/res/drawabl
 
 ## Contributing
 
-Issues and pull requests are welcome. The code is plain Java with no AppCompat or other UI library; logic that does not need Android lives in `calendar/`, `zmanim/` and `events/` and has JUnit tests. Please keep the Hebrew wording and the large, high-contrast look.
+Issues and pull requests are welcome, including a professional icon, nicer (fast) motion, fixes and tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for what is needed and the few project rules (clean room, plain Java and Views, Hebrew RTL, large high-contrast UI).
 
 ## License
 
