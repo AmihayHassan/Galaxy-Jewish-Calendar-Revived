@@ -69,7 +69,19 @@ def wait(label, timeout=6, exact=False, gone=False):
         time.sleep(0.4)
 
 
+def focus():
+    return sh("dumpsys window | grep mCurrentFocus").strip()
+
+
+def require_app():
+    """Never click or type unless the app itself is the focused window."""
+    f = focus()
+    if PKG not in f:
+        raise Fail(f"app is not in the foreground, refusing to click: {f}")
+
+
 def tap_xy(x, y):
+    require_app()
     sh(f"input tap {x} {y}")
     time.sleep(0.5)
 
@@ -104,11 +116,13 @@ def hide_keyboard():
 
 def type_text(s):
     """ASCII only (adb limitation)."""
+    require_app()
     sh("input text " + s.replace(" ", "%s"))
     time.sleep(0.4)
 
 
 def swipe(x1, y1, x2, y2, ms=200):
+    require_app()
     sh(f"input swipe {x1} {y1} {x2} {y2} {ms}")
     time.sleep(0.6)
 
@@ -119,6 +133,7 @@ def crashes():
 
 
 def start(clear=False, extra_wait=1.5):
+    sh("input keyevent KEYCODE_WAKEUP")
     sh(f"am force-stop {PKG}")
     if clear:
         sh(f"pm clear {PKG}")

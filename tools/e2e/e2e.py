@@ -470,6 +470,7 @@ def t90_reminder_fires():
 def t91_monkey():
     start(clear=True)
     out = sh(f"monkey -p {PKG} --throttle 120 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 -s 7 1500", timeout=300)
+    start(clear=False)  # monkey may end outside the app; bring it back before anything else clicks
     no_crash()
     ok("Monkey finished" in out or "// Monkey" in out, "monkey did not finish: " + out[-200:])
 
