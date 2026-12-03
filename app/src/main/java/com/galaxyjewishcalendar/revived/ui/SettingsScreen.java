@@ -13,11 +13,15 @@ import android.widget.TextView;
 import com.galaxyjewishcalendar.revived.Prefs;
 import com.galaxyjewishcalendar.revived.R;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel;
+import com.galaxyjewishcalendar.revived.calendar.ShabbatLine;
+import com.galaxyjewishcalendar.revived.zmanim.MomentTimes;
+import com.kosherjava.zmanim.util.GeoLocation;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 
 /**
  * Settings: calendar display, holiday names, candle lighting minutes. Changes apply at once. Options that cannot work on a
  * small screen are hidden with a short caption in their place (the saved choice is never overwritten).
- * The icon choice comes with the icon phase.
  */
 public final class SettingsScreen extends LinearLayout {
     private final Context ctx;
@@ -26,6 +30,7 @@ public final class SettingsScreen extends LinearLayout {
     private Runnable onBack, onChange;
     private int tier = Tier.A;
     private MonthModel.Mode mode = MonthModel.Mode.HEBREW;
+    private GeoLocation place;
 
     public SettingsScreen(Context c, Prefs prefs) {
         super(c);
@@ -50,7 +55,7 @@ public final class SettingsScreen extends LinearLayout {
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
         TextView title = text(20, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         title.setText("הגדרות");
-        title.setPaddingRelative(Ui.dpi(c, 8), 0, 0, 0);
+        title.setPadding(0, 0, Ui.dpi(c, 8), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
         Ui.heading(title);
         bar.addView(title);
 
@@ -68,9 +73,10 @@ public final class SettingsScreen extends LinearLayout {
     public void setOnChange(Runnable r) { onChange = r; }
 
     /** Rebuild for the current screen tier and calendar mode (the other-date switch names the other calendar). */
-    public void show(int tier, MonthModel.Mode mode) {
+    public void show(int tier, MonthModel.Mode mode, GeoLocation place) {
         this.tier = tier;
         this.mode = mode;
+        this.place = place;
         build();
     }
 
@@ -104,8 +110,65 @@ public final class SettingsScreen extends LinearLayout {
         return l;
     }
 
+    /** A real week of day cells drawn with the current choices, so every change shows at once. */
+    private void preview() {
+        heading("תצוגה מקדימה");
+        LinearLayout card = card();
+        LocalDate today = LocalDate.now();
+        LocalDate a = MonthModel.monthStart(mode, today);
+        MonthModel model = null;
+        int row = -1;
+        for (int k = 0; k < 4 && row < 0; k++) { // first week from today on that has a holiday, so names and dots show
+            MonthModel m = MonthModel.build(mode, a, today, today);
+            for (int r = 0; r < m.rows && row < 0; r++) {
+                for (int c = 0; c < 7; c++) {
+                    MonthModel.Cell cell = m.cells.get(r * 7 + c);
+                    if (!cell.label.isEmpty() && !cell.date.isBefore(today)) { model = m; row = r; break; }
+                }
+            }
+            a = MonthModel.shiftMonth(mode, a, 1);
+        }
+        if (row < 0) { model = MonthModel.build(mode, MonthModel.monthStart(mode, today), today, today); row = 0; }
+        CellStyle style = new CellStyle(tier, prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(76f));
+        LinearLayout strip = new LinearLayout(ctx);
+        strip.setPadding(Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8));
+        float maxWidth = (ctx.getResources().getDisplayMetrics().widthPixels - Ui.dpi(ctx, 24 + 16 + 18)) / 7f - Ui.dpi(ctx, 2);
+        boolean two = false;
+        CellView[] views = new CellView[7];
+        for (int c = 0; c < 7; c++) {
+            views[c] = new CellView(ctx);
+            views[c].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            MonthModel.Cell cell = model.cells.get(row * 7 + c);
+            if (!cell.label.isEmpty() && views[c].measureLabel(cell.label) > maxWidth) two = true;
+        }
+        for (int c = 0; c < 7; c++) {
+            views[c].bind(model.cells.get(row * 7 + c), style, two);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 76), 1);
+            lp.setMargins(Ui.dpi(ctx, 1.5f), 0, Ui.dpi(ctx, 1.5f), 0);
+            strip.addView(views[c], lp); // first child is Sunday, at the right
+        }
+        strip.setContentDescription("תצוגה מקדימה של שבוע בלוח לפי ההגדרות");
+        strip.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        card.addView(strip);
+        card.addView(caption("כך ייראה השבוע בלוח, לפי ההגדרות שלמטה"));
+    }
+
+    /** The coming Friday's candle time with the minutes chosen below. */
+    private View candleLine() {
+        LocalDate f = LocalDate.now();
+        while (f.getDayOfWeek() != DayOfWeek.FRIDAY) f = f.plusDays(1);
+        ShabbatLine.Moment mo = ShabbatLine.of(f.getYear(), f.getMonthValue(), f.getDayOfMonth());
+        String time = mo == null || place == null ? "" : MomentTimes.time(mo, f, place, prefs.candleMinutes());
+        if (time.isEmpty()) return new View(ctx);
+        TextView t = text(16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setText("בשישי הקרוב (" + f.getDayOfMonth() + "/" + f.getMonthValue() + "): " + mo.label + " ‎" + time);
+        t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 2), Ui.dpi(ctx, 16), Ui.dpi(ctx, 10));
+        return t;
+    }
+
     private void build() {
         column.removeAllViews();
+        preview();
         heading("תצוגת הלוח");
         LinearLayout card = card();
 
@@ -131,6 +194,7 @@ public final class SettingsScreen extends LinearLayout {
 
         card.addView(divider());
         LinearLayout candle = group(card, "הדלקת נרות בערב שבת", "כמה דקות לפני השקיעה");
+        candle.addView(candleLine());
         int cur = prefs.candleMinutes();
         boolean custom = prefs.candleCustom();
         int[] presets = {18, 20, 22, 30, 40};

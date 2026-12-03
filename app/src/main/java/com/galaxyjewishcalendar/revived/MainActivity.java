@@ -120,7 +120,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     }
 
     private void openSettings() {
-        settings.show(home.tier(), home.mode());
+        settings.show(home.tier(), home.mode(), place.current());
         slideIn(settings);
     }
 

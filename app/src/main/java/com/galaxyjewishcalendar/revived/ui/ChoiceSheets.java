@@ -55,7 +55,7 @@ public final class ChoiceSheets {
                 h.addView(badge);
                 TextView name = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Widgets.bold());
                 name.setText(it.title);
-                name.setPaddingRelative(Ui.dpi(ctx, 8), 0, 0, 0);
+                name.setPadding(0, 0, Ui.dpi(ctx, 8), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
                 Ui.heading(name);
                 h.addView(name);
                 b.addView(h);

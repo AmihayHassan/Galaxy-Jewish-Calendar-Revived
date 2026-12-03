@@ -73,7 +73,7 @@ public final class EventForm extends LinearLayout {
         close.setOnClickListener(v -> requestLeave());
         bar.addView(close);
         heading = Widgets.text(c, 22, Colors.WHITE, Widgets.medium());
-        heading.setPaddingRelative(Ui.dpi(c, 8), 0, 0, 0);
+        heading.setPadding(0, 0, Ui.dpi(c, 8), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
         Ui.heading(heading);
         bar.addView(heading, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         deleteBtn = Widgets.text(c, 16, Widgets.DANGER, Widgets.bold());
@@ -231,7 +231,7 @@ public final class EventForm extends LinearLayout {
         r.addView(Widgets.icon(ctx, iconRes, Colors.ACCENT, 24));
         TextView l = Widgets.text(ctx, 16, Colors.WHITE, Widgets.bold());
         l.setText(label);
-        l.setPaddingRelative(Ui.dpi(ctx, 12), 0, 0, 0);
+        l.setPadding(0, 0, Ui.dpi(ctx, 12), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
         r.addView(l, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         r.addView(value);
         ImageView chev = Widgets.icon(ctx, R.drawable.ic_chev_left, Colors.DISABLED_TEXT, 28);

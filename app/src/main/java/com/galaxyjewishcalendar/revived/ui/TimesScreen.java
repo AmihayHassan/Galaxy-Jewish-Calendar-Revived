@@ -48,7 +48,7 @@ public final class TimesScreen extends LinearLayout {
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
         TextView title = text(20, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         title.setText("זמני היום");
-        title.setPaddingRelative(Ui.dpi(c, 8), 0, 0, 0);
+        title.setPadding(0, 0, Ui.dpi(c, 8), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
         Ui.heading(title);
         bar.addView(title);
 

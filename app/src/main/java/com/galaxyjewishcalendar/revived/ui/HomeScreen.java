@@ -179,7 +179,7 @@ public final class HomeScreen extends LinearLayout {
         momentLabel = text(16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         momentTime = text(16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         momentTime.setTextDirection(View.TEXT_DIRECTION_LTR);
-        momentTime.setPaddingRelative(Ui.dpi(c, 6), 0, 0, 0);
+        momentTime.setPadding(0, 0, Ui.dpi(c, 6), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
         momentChevron = new ImageView(c);
         momentChevron.setImageResource(R.drawable.ic_chev_left);
         momentChevron.setColorFilter(Colors.LINE);

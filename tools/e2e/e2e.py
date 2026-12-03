@@ -549,6 +549,30 @@ def t30_typed_title_is_capped():
     ok(n.desc.count("x") == 200, f"title kept {n.desc.count('x')} letters, expected the 200 cap")
 
 
+@test()
+def t31_settings_preview_follows_choices():
+    start(clear=True)
+    tap("עוד", exact=True)
+    tap("הגדרות", exact=True)
+    wait("תצוגת הלוח")
+    ok(has("תצוגה מקדימה"), "settings has no preview section")
+    ok(has("תצוגה מקדימה של שבוע"), "preview strip missing")
+    ok(has("בשישי הקרוב"), "next Friday's candle time missing in the candle section")
+    before = {n.text for n in screen() if n.text}
+    for choice in ("לא להציג", "נקודה"):
+        if has(choice):
+            tap(choice, exact=True)
+            time.sleep(0.4)
+            ok(has("תצוגה מקדימה של שבוע"), f"preview vanished after choosing {choice!r}")
+    tap("18 דקות")
+    time.sleep(0.4)
+    tap("40 דקות")
+    time.sleep(0.4)
+    ok({n.text for n in screen() if "בשישי הקרוב" in n.text} != {n.text for n in screen() if n.text == ""}, "candle line missing")
+    back()
+    wait("חודש קדימה")
+
+
 @test(slow=True)
 def t90_reminder_fires():
     start(clear=True)
