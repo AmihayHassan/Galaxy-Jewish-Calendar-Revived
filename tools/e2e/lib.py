@@ -80,6 +80,17 @@ def require_app():
         raise Fail(f"app is not in the foreground, refusing to click: {f}")
 
 
+def wait_nodes(label, timeout=6):
+    """Like wait() but returns the very dump that showed the label, so a short-lived bar can be tapped without another slow dump."""
+    end = time.time() + timeout
+    while True:
+        nodes = screen()
+        if any(n.matches(label, False) for n in nodes):
+            return nodes
+        if time.time() > end:
+            raise Fail(f"not showing: {label!r}")
+
+
 def tap_xy(x, y):
     require_app()
     sh(f"input tap {x} {y}")
@@ -164,3 +175,23 @@ def today_cell():
     if not c:
         raise Fail("today cell not visible")
     return c[0]
+
+
+def seed(events):
+    """Put events straight into the app database (adb cannot type Hebrew). Each: (title, start_min, end_min, repeat_ordinal, reminder_index) on today's date.
+    Needs the debug build (run-as). Leaves the app stopped; call start() after."""
+    import datetime, sqlite3, tempfile
+    day = (datetime.date.today() - datetime.date(1970, 1, 1)).days
+    path = os.path.join(tempfile.mkdtemp(), "events.db")
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, start_day INTEGER NOT NULL,"
+               " end_day INTEGER NOT NULL, start_min INTEGER NOT NULL, end_min INTEGER NOT NULL, repeat INTEGER NOT NULL, reminder INTEGER NOT NULL)")
+    for t, a, b, rep, rem in events:
+        db.execute("INSERT INTO events (title,start_day,end_day,start_min,end_min,repeat,reminder) VALUES (?,?,?,?,?,?,?)", (t, day, day, a, b, rep, rem))
+    db.execute("PRAGMA user_version=1")
+    db.commit()
+    db.close()
+    sh(f"am force-stop {PKG}")
+    adb("push", path, "/data/local/tmp/seed_events.db", check=True)
+    sh(f"run-as {PKG} sh -c 'mkdir -p databases; rm -f databases/events.db*; cp /data/local/tmp/seed_events.db databases/events.db'", check=True)
+    sh("rm /data/local/tmp/seed_events.db")

@@ -26,7 +26,7 @@ public final class EventStore extends SQLiteOpenHelper {
     private static ContentValues values(Event e, boolean withId) {
         ContentValues v = new ContentValues();
         if (withId) v.put("id", e.id);
-        v.put("title", e.title);
+        v.put("title", e.title.length() > Event.MAX_TITLE ? e.title.substring(0, Event.MAX_TITLE) : e.title);
         v.put("start_day", e.start.toEpochDay());
         v.put("end_day", e.end.toEpochDay());
         v.put("start_min", e.startMin);

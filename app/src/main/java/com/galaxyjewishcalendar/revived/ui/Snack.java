@@ -7,11 +7,13 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.galaxyjewishcalendar.revived.R;
 
-/** Message bar at the bottom ("deleted: ..." with an undo button). Stays 6 seconds; nothing blocks the screen. */
+/** Message bar ("deleted: ..." with undo). Every message has a close button and can be swiped away; it never blocks anything for long. */
 public final class Snack extends FrameLayout {
     private final LinearLayout bar;
     private final TextView message, undo;
+    private final android.widget.ImageView close;
     private final Runnable hide = this::hideNow;
     private Runnable onUndo;
 
@@ -20,11 +22,14 @@ public final class Snack extends FrameLayout {
         setVisibility(GONE);
         bar = Widgets.row(c);
         bar.setBackground(Ui.round(c, 0xFF2E3440, 16));
-        bar.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 4), Ui.dpi(c, 4), Ui.dpi(c, 4));
-        message = Widgets.text(c, 15, Colors.WHITE, Typeface.DEFAULT);
+        bar.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 8), Ui.dpi(c, 4), Ui.dpi(c, 8));
+        bar.setMinimumHeight(Ui.dpi(c, 64));
+        message = Widgets.text(c, 16, Colors.WHITE, Typeface.DEFAULT);
+        message.setMaxLines(3);
+        message.setEllipsize(android.text.TextUtils.TruncateAt.END);
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         bar.addView(message, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        undo = Widgets.text(c, 15, Colors.ACCENT, Widgets.bold());
+        undo = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
         undo.setText("ביטול");
         undo.setGravity(Gravity.CENTER);
         undo.setMinWidth(Ui.dpi(c, 72));
@@ -32,6 +37,12 @@ public final class Snack extends FrameLayout {
         undo.setClickable(true);
         undo.setOnClickListener(v -> { Runnable r = onUndo; hideNow(); if (r != null) r.run(); });
         bar.addView(undo);
+        close = Widgets.icon(c, R.drawable.ic_close, Colors.WHITE, 24);
+        close.setContentDescription("סגור הודעה");
+        close.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12));
+        close.setClickable(true);
+        close.setOnClickListener(v -> hideNow());
+        bar.addView(close, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         lp.setMargins(Ui.dpi(c, 12), 0, Ui.dpi(c, 12), Ui.dpi(c, 12));
         addView(bar, lp);

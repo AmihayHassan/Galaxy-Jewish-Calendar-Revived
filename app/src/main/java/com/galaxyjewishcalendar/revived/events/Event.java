@@ -19,6 +19,9 @@ public final class Event {
     public static final String[] REMINDER_LABEL = {"ללא", "בזמן האירוע", "5 דקות לפני", "15 דקות לפני", "שעה לפני", "יום לפני", "שבוע לפני"};
     public static final String[] REPEAT_LABEL = {"חד-פעמי", "יומי", "שבועי", "חודשי · לוח לועזי", "חודשי · לוח עברי", "שנתי · לוח לועזי", "שנתי · לוח עברי"};
 
+    /** Longest title kept (a pasted or imported summary can be huge). */
+    public static final int MAX_TITLE = 200;
+
     public long id;
     public String title;
     public LocalDate start, end;

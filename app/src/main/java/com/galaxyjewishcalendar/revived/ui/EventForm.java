@@ -105,6 +105,7 @@ public final class EventForm extends LinearLayout {
         titleField.setTextColor(Colors.WHITE);
         titleField.setTextSize(20);
         titleField.setSingleLine(true);
+        titleField.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(Event.MAX_TITLE)});
         titleField.setPadding(Ui.dpi(c, 16), 0, Ui.dpi(c, 16), 0);
         titleField.setContentDescription("כותרת");
         titleField.addTextChangedListener(new TextWatcher() {

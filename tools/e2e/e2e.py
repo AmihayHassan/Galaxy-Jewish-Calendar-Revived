@@ -35,8 +35,8 @@ def cell_label(d):
     return f"{d.day} ב{GREG_MONTHS[d.month - 1]} {d.year}"
 
 
-def clear_field(label, value):
-    tap(label, exact=True)
+def clear_field(label, value, index=0):
+    tap(label, exact=True, index=index)
     sh("input keyevent KEYCODE_MOVE_END")
     sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 12))
     type_text(value)
@@ -60,7 +60,7 @@ def new_event(title, repeat=None, reminder=None, save=True):
     if title:
         tap("הקלדת כותרת")
         type_text(title)
-        hide_keyboard()
+    hide_keyboard()
     if repeat:
         tap("חד-פעמי", exact=True)
         wait("מדי שנה")
@@ -227,7 +227,7 @@ def t11_edit_event():
     open_day()
     tap("E2Etest")
     wait("עריכת אירוע")
-    clear_field("הקלדת כותרת", "Edited")
+    clear_field("כותרת", "Edited", index=1)  # [0] is the label above the field
     hide_keyboard()
     tap("שמירה", exact=True)
     time.sleep(1)
@@ -241,9 +241,11 @@ def t12_delete_and_undo():
     time.sleep(3.5)
     open_day()
     tap("מחק את E2Etest")
-    wait("נמחק")
-    ok(has("אין אירועים ביום זה"), "day sheet did not show the empty state")
-    tap("ביטול", exact=True)
+    nodes = lib.wait_nodes("נמחק")  # one dump only: the bar is short-lived
+    ok(any("אין אירועים ביום זה" in n.text for n in nodes), "day sheet did not show the empty state")
+    undo = [n for n in nodes if n.text == "ביטול"]
+    ok(undo, "no undo button")
+    tap_xy(undo[-1].cx, undo[-1].cy)
     time.sleep(0.8)
     ok(has("E2Etest"), "undo did not bring the event back")
 
@@ -274,13 +276,17 @@ def t14_delete_all():
     hide_keyboard()
     tap("שמירה", exact=True)
     time.sleep(1)
+    if not has("מחק את כל האירועים"):
+        open_day()
     ok(has("E2Eone") and has("E2Etwo"), "two events not listed")
     tap("מחק את כל האירועים")
     wait("למחוק את כל")
     tap("מחק הכל")
-    wait("נמחקו")
-    ok(has("אין אירועים ביום זה"), "events left after delete-all")
-    tap("ביטול", exact=True)
+    nodes = lib.wait_nodes("נמחקו")
+    ok(any("אין אירועים ביום זה" in n.text for n in nodes), "events left after delete-all")
+    undo = [n for n in nodes if n.text == "ביטול"]
+    ok(undo, "no undo button after delete-all")
+    tap_xy(undo[-1].cx, undo[-1].cy)
     time.sleep(0.8)
     ok(has("E2Eone") and has("E2Etwo"), "undo of delete-all did not restore both")
 
@@ -307,7 +313,7 @@ def t16_repeat_sheet_all_options():
     tap("חד-פעמי", exact=True)
     for l in ("יומי", "שבועי", "לפי לוח עברי", "לפי לוח לועזי"):
         wait(l)
-    ok(len(find("מדי חודש")) == 2 and len(find("מדי שנה")) == 2, "monthly/yearly options not shown for both calendars")
+    ok(len([n for n in screen() if n.text == "מדי חודש"]) == 2 and len([n for n in screen() if n.text == "מדי שנה"]) == 2, "monthly/yearly options not shown for both calendars")
     tap("שבועי")
     time.sleep(0.5)
     ok(has("שבועי"), "chosen repeat not shown on the form")
@@ -319,6 +325,7 @@ def t17_reminder_sheet():
     tap("אירוע חדש")
     wait("שמירה")
     time.sleep(0.8)
+    hide_keyboard()
     tap("בזמן האירוע", exact=True)
     for l in ("ללא", "5 דקות לפני", "15 דקות לפני", "שעה לפני", "יום לפני", "שבוע לפני"):
         wait(l)
@@ -404,6 +411,9 @@ def t23_export_import_open_picker():
     for item in ("ייצוא אירועים", "ייבוא אירועים"):
         tap("עוד", exact=True)
         tap(item)
+        time.sleep(1)
+        if item == "ייצוא אירועים":
+            tap("ייצוא", exact=True)
         time.sleep(2)
         focus = sh("dumpsys window | grep mCurrentFocus")
         ok("documentsui" in focus.lower() or "filepicker" in focus.lower() or PKG not in focus, f"{item}: no system file picker opened ({focus.strip()})")
@@ -443,6 +453,95 @@ def t25_settings_toggles_no_crash():
     no_crash()
 
 
+SHORT_HE = "פגישה עם רופא המשפחה"
+LONG_HE = "ארוחת ערב משפחתית גדולה לכבוד יום הולדת שמונים של סבתא רחל בבית הוריי בירושלים עם כל הדודים הדודות בני הדודים והילדים ואחרי זה עוגה וקפה ושירים " * 2
+NO_SPACES = "א" * 600
+MIXED = "Meeting עם John בשעה 15:30 ✓ (חשוב!) 😀"
+
+
+def seed_names():
+    lib.seed([(SHORT_HE, 600, 660, 0, 0), (LONG_HE, 700, 760, 0, 0), (NO_SPACES, 800, 860, 0, 0), (MIXED, 900, 960, 0, 1)])
+    start(clear=False)
+
+
+def on_screen(label_part=""):
+    bad = [n for n in screen() if (label_part in n.text or label_part in n.desc) and (n.box[0] < -5 or n.box[2] > 1277 or n.box[3] > 2777)]
+    ok(not bad, f"view sticks out of the screen: {bad[:2]}")
+
+
+@test()
+def t26_hebrew_and_long_titles_home_and_day_sheet():
+    start(clear=True)
+    seed_names()
+    on_screen()
+    ok(has(SHORT_HE) or has("האירוע הבא"), "next-event row missing")
+    open_day()
+    for t in (SHORT_HE, MIXED):
+        ok(has(t), f"title not shown in the day sheet: {t[:15]}")
+    ok(len([n for n in screen() if "לחיצה לעריכה" in n.desc]) == 4, "expected 4 event rows in the day sheet")
+    on_screen()
+    ok(has("אירוע חדש"), "new-event button pushed off the sheet by long titles")
+
+
+@test()
+def t27_long_title_edit_form():
+    start(clear=True)
+    seed_names()
+    open_day()
+    tap("א" * 20)  # the unbreakable one (row description starts with the title)
+    wait("עריכת אירוע")
+    hide_keyboard()
+    on_screen()
+    ok(has("שמירה", exact=True), "save button missing with a very long title")
+    tap("שמירה", exact=True)
+    time.sleep(1)
+    ok(not has("עריכת אירוע"), "could not save an event with a very long title")
+
+
+@test()
+def t28_long_title_snack_fits_and_closes():
+    start(clear=True)
+    seed_names()
+    open_day()
+    tap("מחק את " + "א" * 20)
+    nodes = screen()
+    ok(any("נמחק" in n.text for n in nodes), "no delete message")
+    ok(any(n.desc == "סגור הודעה" for n in nodes), "snack has no close button")
+    ok(all(n.box[2] <= 1277 and n.box[0] >= -5 for n in nodes if "נמחק" in n.text), "snack text sticks out of the screen")
+    snack_btn = [n for n in nodes if n.desc == "סגור הודעה"][0]
+    ok(snack_btn.box[3] - snack_btn.box[1] >= 120, f"close button too small: {snack_btn.box}")
+    tap_xy(snack_btn.cx, snack_btn.cy)
+    wait("נמחק", gone=True, timeout=2)
+    ok(has("אירוע חדש"), "sheet closed together with the snack")
+
+
+@test()
+def t29_saved_snack_close_button():
+    start(clear=True)
+    new_event("E2Etest")
+    nodes = screen()
+    close = [n for n in nodes if n.desc == "סגור הודעה"]
+    ok(close and any("האירוע נשמר" in n.text for n in nodes), "saved message or its close button missing")
+    tap_xy(close[0].cx, close[0].cy)
+    wait("האירוע נשמר", gone=True, timeout=2)
+
+
+@test()
+def t30_typed_title_is_capped():
+    start(clear=True)
+    tap("אירוע חדש")
+    wait("שמירה")
+    tap("הקלדת כותרת")
+    for _ in range(3):
+        type_text("x" * 100)
+    hide_keyboard()
+    tap("שמירה", exact=True)
+    time.sleep(1.5)
+    open_day()
+    n = [n for n in screen() if n.desc.endswith("לחיצה לעריכה")][0]
+    ok(n.desc.count("x") == 200, f"title kept {n.desc.count('x')} letters, expected the 200 cap")
+
+
 @test(slow=True)
 def t90_reminder_fires():
     start(clear=True)
@@ -467,12 +566,25 @@ def t90_reminder_fires():
 
 
 @test(slow=True)
-def t91_monkey():
+def t91_random_taps():
+    """The stock monkey cannot open the input device on this phone, so: seeded random taps, swipes and back presses."""
+    import random
+    rnd = random.Random(7)
     start(clear=True)
-    out = sh(f"monkey -p {PKG} --throttle 120 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 -s 7 1500", timeout=300)
-    start(clear=False)  # monkey may end outside the app; bring it back before anything else clicks
+    for i in range(200):
+        if lib.PKG not in lib.focus():
+            start(clear=False)
+        r = rnd.random()
+        if r < 0.7:
+            sh(f"input tap {rnd.randint(20, 1250)} {rnd.randint(150, 2700)}")
+        elif r < 0.9:
+            sh(f"input swipe {rnd.randint(20, 1250)} {rnd.randint(300, 2500)} {rnd.randint(20, 1250)} {rnd.randint(300, 2500)} 150")
+        else:
+            sh("input keyevent KEYCODE_BACK")
+        if i % 25 == 0:
+            no_crash()
+    start(clear=False)
     no_crash()
-    ok("Monkey finished" in out or "// Monkey" in out, "monkey did not finish: " + out[-200:])
 
 
 # ---------- runner ----------
