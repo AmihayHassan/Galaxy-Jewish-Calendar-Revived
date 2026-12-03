@@ -49,6 +49,7 @@ public final class EventForm extends LinearLayout {
     private final LinearLayout body;
     private Event working, original;
     private boolean isNew;
+    private boolean rolledEnd; // the end date is the next day only because the end time was set earlier than the start
     private Callbacks cb;
     private Runnable onLeft;
 
@@ -251,6 +252,7 @@ public final class EventForm extends LinearLayout {
         cb = callbacks;
         this.onLeft = onLeft;
         isNew = e == null;
+        rolledEnd = false;
         if (isNew) {
             LocalTime n = LocalTime.now();
             int start = n.getHour() * 60 + n.getMinute();
@@ -281,7 +283,8 @@ public final class EventForm extends LinearLayout {
     private void refresh() {
         startDate.setText(dateMain(working.start));
         startDate.setText(spanned(dateMain(working.start), dateSub(working.start)));
-        endDate.setText(spanned(dateMain(working.end), dateSub(working.end)));
+        boolean nextDay = working.end.equals(working.start.plusDays(1));
+        endDate.setText(spanned(dateMain(working.end), dateSub(working.end) + (nextDay ? " · למחרת" : "")));
         startTime.setText(Event.hhmm(working.startMin));
         endTime.setText(Event.hhmm(working.endMin));
         boolean bad = endBeforeStart();
@@ -317,18 +320,29 @@ public final class EventForm extends LinearLayout {
             long days = working.end.toEpochDay() - working.start.toEpochDay();
             working.start = d;
             working.end = d.plusDays(days);
-        } else working.end = d;
+        } else working.end = d.isBefore(working.start) ? working.start : d; // the end date never goes before the start date
+        rolledEnd = false;
+        rollEndIfBeforeStart();
         refresh();
     }
+
+    /** An end time earlier than the start on the same day means the next day (22:00 to 02:00), so the form never holds an end before the start. */
+    private void rollEndIfBeforeStart() { if (endBeforeStart()) { working.end = working.end.plusDays(1); rolledEnd = true; } }
 
     private void setTime(boolean isStart, int minutes) {
         if (isStart) {
             long len = java.time.Duration.between(startAt(), endAt()).toMinutes();
             working.startMin = minutes;
+            rolledEnd = false;
             LocalDateTime e = startAt().plusMinutes(Math.max(len, 0));
             working.end = e.toLocalDate();
             working.endMin = e.getHour() * 60 + e.getMinute();
-        } else working.endMin = minutes;
+        } else {
+            working.endMin = minutes;
+            if (rolledEnd) working.end = working.start; // the next day was only our guess: try the same day again
+            rolledEnd = false;
+            rollEndIfBeforeStart();
+        }
         refresh();
     }
 

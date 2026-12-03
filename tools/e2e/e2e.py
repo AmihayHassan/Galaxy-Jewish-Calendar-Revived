@@ -359,7 +359,7 @@ def t18_time_sheet_plus_hour():
 
 
 @test()
-def t19_end_before_start_rejected():
+def t19_end_before_start_rolls_to_next_day():
     start(clear=True)
     tap("אירוע חדש")
     wait("שמירה")
@@ -369,8 +369,9 @@ def t19_end_before_start_rejected():
     hide_keyboard()
     set_time("שעת התחלה", 10, 0)
     set_time("שעת סיום", 9, 0)
-    tap("שמירה", exact=True)
-    wait("שעת הסיום מוקדמת מההתחלה", timeout=3)
+    wait("למחרת", timeout=3)           # 10:00 to 09:00 means 09:00 the next day, so the form never holds an end before the start
+    set_time("שעת סיום", 11, 0)
+    wait("למחרת", gone=True, timeout=3)  # a later time on the same day again
 
 
 @test()
