@@ -134,28 +134,6 @@ public final class Widgets {
         return row;
     }
 
-    /** Five-row wheel-like column: the middle value is chosen, the others can be tapped. {@code labels[i]} for offset i-2 (empty = no row). */
-    public static View wheelColumn(Context c, String[] labels, int selectedStyleSp, java.util.function.IntConsumer pick) {
-        LinearLayout col = column(c);
-        for (int i = 0; i < 5; i++) {
-            final int off = i - 2;
-            String s = labels[i];
-            TextView t = text(c, off == 0 ? selectedStyleSp : selectedStyleSp - 5, off == 0 ? Colors.WHITE : Math.abs(off) == 1 ? Colors.GRAY : 0xFF8A93A3,
-                    off == 0 ? Typeface.DEFAULT_BOLD : medium());
-            t.setText(s);
-            t.setGravity(Gravity.CENTER);
-            t.setSingleLine(true);
-            t.setFontFeatureSettings("tnum");
-            if (!s.isEmpty() && off != 0) {
-                t.setBackground(Ui.ripple(c, 0x00000000, 14));
-                t.setClickable(true);
-                t.setOnClickListener(v -> pick.accept(off));
-            }
-            col.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(c, 40)));
-        }
-        return col;
-    }
-
     /** Wheel columns with the selection band behind the middle row. */
     public static View wheelBand(Context c, View columns) {
         android.widget.FrameLayout f = new android.widget.FrameLayout(c);
