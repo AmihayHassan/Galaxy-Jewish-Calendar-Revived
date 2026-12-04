@@ -29,7 +29,7 @@ The design is inspired by the Jewish calendar of the old Galaxy devices.
 - Events: one-time, daily, weekly, monthly and yearly (Gregorian or Hebrew), reminders by notification, delete with undo.
 - Go to any date by columns, quick jump or typing.
 - Export and import events as `.ics` (works with Google Calendar and others). Hebrew repeats are exported as separate dated events for a time you choose, because other calendars have no Hebrew repeat.
-- Dark theme, large touch targets, high contrast, TalkBack labels, follows the system font and respects the system "remove animations" setting. Short, subtle motion (next-event row, day selection, message bar, button press), all off when animations are removed.
+- Dark theme, large touch targets, high contrast, TalkBack labels, follows the system font and respects the system "remove animations" setting. Short, subtle motion (next-event row, day selection, message bar, button press), all off when animations are removed. Swipe the calendar for months, the bottom card for days, and the event row to page through a day's events. Events and settings are included in Android's backup, so a reinstall or a new phone can bring them back; the app's own export is the safest copy.
 
 ## Install
 
