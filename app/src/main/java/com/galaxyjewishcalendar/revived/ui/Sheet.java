@@ -5,7 +5,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateInterpolator;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -84,10 +83,19 @@ public final class Sheet extends FrameLayout {
         scrim.animate().cancel();
         setVisibility(VISIBLE);
         if (!Motion.enabled(ctx)) { scrim.setAlpha(1); panel.setTranslationY(0); return; }
+        // The panel travels only its own height, measured before the first frame, with a soft stop: starting from a full screen away looked like a jolt.
         scrim.setAlpha(0f);
-        scrim.animate().alpha(1f).setDuration(Motion.SHEET_OPEN).start();
-        panel.setTranslationY(ctx.getResources().getDisplayMetrics().heightPixels);
-        panel.animate().translationY(0).setDuration(Motion.SHEET_OPEN).setInterpolator(new DecelerateInterpolator()).start();
+        panel.setTranslationY(ctx.getResources().getDisplayMetrics().heightPixels); // out of sight until measured
+        getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                getViewTreeObserver().removeOnPreDrawListener(this);
+                if (closing || getVisibility() != VISIBLE) return true;
+                panel.setTranslationY(panel.getHeight());
+                scrim.animate().alpha(1f).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+                panel.animate().translationY(0).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+                return true;
+            }
+        });
     }
 
     public void dismiss() {

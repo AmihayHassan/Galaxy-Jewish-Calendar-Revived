@@ -47,26 +47,27 @@ public class AnimationTest extends AppDriver {
 
     @Test public void eventRowSlidesOutWhenTheNewDayHasNoEventsAndBackIn() {
         View row = rowView("האירוע הבא");
-        float shift = Motion.ROW_SHIFT_DP * density();
+        float shift = Motion.CARD_SHIFT_DP * density();
         pick(other());
         assertEquals("not instant: still shown", View.VISIBLE, row.getVisibility());
-        assertEquals("starts in place", 0f, row.getTranslationY(), 0.5f);
+        assertEquals("starts in place", 0f, row.getTranslationX(), 0.5f);
         advance(500);
         assertEquals("hidden at the end", View.INVISIBLE, row.getVisibility());
         pick(LocalDate.now());
         assertEquals("slides back in: shown", View.VISIBLE, row.getVisibility());
-        assertEquals("starts below its place", shift, row.getTranslationY(), 0.5f);
+        float back = other().isAfter(LocalDate.now()) ? shift : -shift; // coming back to an earlier day: from the right
+        assertEquals("starts beside its place, on the side of the earlier/later day", back, row.getTranslationX(), 0.5f);
         assertEquals("starts clear", 0f, row.getAlpha(), 0.001f);
         advance(500);
-        assertEquals(0f, row.getTranslationY(), 0.001f);
+        assertEquals(0f, row.getTranslationX(), 0.001f);
         assertEquals(1f, row.getAlpha(), 0.001f);
     }
 
     @Test public void tappingDaysWithEventsDoesNotMoveTheRow() {
         View row = rowView("האירוע הבא");
-        row.setTranslationY(0);
+        row.setTranslationX(0);
         pick(LocalDate.now()); // same day again
-        assertEquals(0f, row.getTranslationY(), 0.001f);
+        assertEquals(0f, row.getTranslationX(), 0.001f);
         assertEquals(1f, row.getAlpha(), 0.001f);
     }
 

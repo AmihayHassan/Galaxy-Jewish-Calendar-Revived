@@ -21,7 +21,10 @@ public final class EventStore extends SQLiteOpenHelper {
                 + " end_day INTEGER NOT NULL, start_min INTEGER NOT NULL, end_min INTEGER NOT NULL, repeat INTEGER NOT NULL, reminder INTEGER NOT NULL)");
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { /* version 1 only */ }
+    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { /* version 1 only; a future change must migrate with ALTER TABLE, never drop the table */ }
+
+    /** An older app version opening a newer file must not throw (the default) or the events look lost: keep the data as it is. */
+    @Override public void onDowngrade(SQLiteDatabase db, int from, int to) { }
 
     private static ContentValues values(Event e, boolean withId) {
         ContentValues v = new ContentValues();

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Events and settings come back after a reinstall or on a new phone (Android's own backup; nothing is sent anywhere by the app). -->
+<full-backup-content>
+    <include domain="database" path="events.db" />
+    <include domain="sharedpref" path="." />
+</full-backup-content>

@@ -54,6 +54,8 @@ public final class HomeScreen extends LinearLayout {
     private long lastNav;
 
     private final TextView modeHeb, modeGreg, todayBtn, monthBtn, yearBtn;
+    private final SwipeCard card;
+    private final FrameLayout gridHost;
     private final View thumb;
     private final LinearLayout modeRow;
     private ValueAnimator toggleAnim;
@@ -164,7 +166,7 @@ public final class HomeScreen extends LinearLayout {
         }
         body.addView(wd, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        FrameLayout gridHost = new FrameLayout(c); // clips the neighbour month while it slides in
+        gridHost = new FrameLayout(c); // clips the neighbour month while it slides in
         grid = new MonthGrid(c);
         peek = new MonthGrid(c);
         grid.setOnDay(this::pickDay);
@@ -177,8 +179,9 @@ public final class HomeScreen extends LinearLayout {
         body.addView(gridHost, gp);
 
         // ---- bottom card
-        LinearLayout card = new LinearLayout(c);
-        card.setOrientation(VERTICAL);
+        eventRow = new LinearLayout(c);
+        card = new SwipeCard(c, eventRow);
+        card.setListener((dir, onRow) -> { if (onRow) pageEvent(dir); else pickDay(selected.plusDays(dir)); });
         GradientDrawable cardBg = new GradientDrawable();
         float r = Ui.dp(c, 24);
         cardBg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
@@ -238,7 +241,6 @@ public final class HomeScreen extends LinearLayout {
         row.addView(plus, new LinearLayout.LayoutParams(Ui.dpi(c, 56), Ui.dpi(c, 56)));
 
         // next-event row: slot is always reserved (invisible without events) so the card never changes height
-        eventRow = new LinearLayout(c);
         eventRow.setGravity(Gravity.CENTER_VERTICAL);
         eventRow.setMinimumHeight(Ui.dpi(c, 48));
         eventRow.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 6), Ui.dpi(c, 12), Ui.dpi(c, 6));
@@ -266,6 +268,17 @@ public final class HomeScreen extends LinearLayout {
         LayoutParams ep = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         ep.topMargin = Ui.dpi(c, 8);
         card.addView(eventRow, ep);
+        eventRow.setAccessibilityDelegate(new View.AccessibilityDelegate() { // TalkBack: scroll forward/backward pages through the day's events
+            @Override public void onInitializeAccessibilityNodeInfo(View v, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(v, info);
+                if (card.paging()) { info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD); info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD); }
+            }
+            @Override public boolean performAccessibilityAction(View v, int action, android.os.Bundle args) {
+                if (card.paging() && action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) { pageEvent(1); return true; }
+                if (card.paging() && action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) { pageEvent(-1); return true; }
+                return super.performAccessibilityAction(v, action, args);
+            }
+        });
 
         render(0);
     }
@@ -351,12 +364,13 @@ public final class HomeScreen extends LinearLayout {
     public void goTo(LocalDate d) { pickDay(d); }
 
     private void pickDay(LocalDate d) {
+        cardDir = d.isAfter(selected) ? 1 : d.isBefore(selected) ? -1 : 0;
         selected = d;
         LocalDate a = MonthModel.monthStart(mode, d);
         int dir = a.equals(anchor) ? 0 : a.isAfter(anchor) ? 1 : -1;
         anchor = a;
         userTap = true;
-        try { render(dir); } finally { userTap = false; }
+        try { render(dir); } finally { userTap = false; cardDir = 0; }
     }
 
     private void shiftMonth(int dir) { land(MonthModel.shiftMonth(mode, anchor, dir), dir); }
@@ -368,6 +382,8 @@ public final class HomeScreen extends LinearLayout {
     private int peekDir; // which neighbour the peek grid shows: +1 next, -1 previous, 0 none; it sits at -peekDir * width from the grid
     private ValueAnimator settler;
     private VelocityTracker velocity;
+
+    private boolean downOnGrid; // a month swipe has to start on the calendar itself, not on the card or the title
 
     private boolean gestureActive() { return dragging || settler != null || peekDir != 0; }
 
@@ -382,11 +398,14 @@ public final class HomeScreen extends LinearLayout {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = e.getRawX(); downY = e.getRawY(); dragging = false;
-                if (settler != null) { beginDrag(); return true; } // grabbed while settling
+                int[] at = new int[2];
+                gridHost.getLocationOnScreen(at);
+                downOnGrid = downX >= at[0] && downX <= at[0] + gridHost.getWidth() && downY >= at[1] && downY <= at[1] + gridHost.getHeight();
+                if (downOnGrid && settler != null) { beginDrag(); return true; } // grabbed while settling
                 break;
             case MotionEvent.ACTION_MOVE: {
                 float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                if (Math.abs(dx) > ViewConfiguration.get(ctx).getScaledTouchSlop() && Math.abs(dx) > Math.abs(dy)) { beginDrag(); return true; }
+                if (downOnGrid && Math.abs(dx) > ViewConfiguration.get(ctx).getScaledTouchSlop() && Math.abs(dx) > Math.abs(dy)) { beginDrag(); return true; }
                 break;
             }
             default: break;
@@ -571,7 +590,8 @@ public final class HomeScreen extends LinearLayout {
         names.setTextColor(Colors.kindTint(info.kind));
         heb.setText(MonthModel.hebrewFull(selected));
         greg.setText(MonthModel.dayName(selected) + " · " + MonthModel.gregorianFull(selected));
-        if (userTap && Motion.enabled(ctx) && shownDay != null && !shownDay.equals(selected)) settleText(names, heb, greg);
+        dayChanged = userTap && Motion.enabled(ctx) && shownDay != null && !shownDay.equals(selected);
+        if (dayChanged) settleCard(names, heb, greg);
         shownDay = selected;
         ShabbatLine.Moment mo = ShabbatLine.of(selected.getYear(), selected.getMonthValue(), selected.getDayOfMonth());
         String time = mo == null ? "" : MomentTimes.time(mo, selected, place, prefs.candleMinutes());
@@ -585,72 +605,95 @@ public final class HomeScreen extends LinearLayout {
         renderNextEvent();
     }
 
-    /** Today: the first event that has not ended yet (else the last one); other days: the first. "+N" counts the rest. */
+    private LocalDate evDay;  // the day evIdx belongs to
+    private int evIdx;        // which event of the day the row shows
+
+    /** The row shows one event of the day: today the first that has not ended yet (else the last), other days the first; swiping the row pages through them. */
     private void renderNextEvent() {
         java.util.List<com.galaxyjewishcalendar.revived.events.Event> evs = host == null ? java.util.Collections.emptyList() : host.eventsOn(selected);
         boolean animate = userTap && Motion.enabled(ctx);
-        if (evs.isEmpty()) { setEventRow(false, animate); eventRow.setClickable(false); return; }
-        int next = 0;
-        if (selected.equals(today)) {
-            java.time.LocalTime now = java.time.LocalTime.now();
-            int nowMin = now.getHour() * 60 + now.getMinute();
-            next = evs.size() - 1;
-            for (int i = 0; i < evs.size(); i++) {
-                com.galaxyjewishcalendar.revived.events.Event e = evs.get(i);
-                if ((e.repeat == com.galaxyjewishcalendar.revived.events.Event.Repeat.ONCE && e.end.isAfter(selected)) || e.endMin >= nowMin) { next = i; break; }
+        if (evs.isEmpty()) { card.setPaging(false); setEventRow(false, animate); eventRow.setClickable(false); return; }
+        if (!selected.equals(evDay)) {
+            evDay = selected;
+            evIdx = 0;
+            if (selected.equals(today)) {
+                java.time.LocalTime now = java.time.LocalTime.now();
+                int nowMin = now.getHour() * 60 + now.getMinute();
+                evIdx = evs.size() - 1;
+                for (int i = 0; i < evs.size(); i++) {
+                    com.galaxyjewishcalendar.revived.events.Event x = evs.get(i);
+                    if ((x.repeat == com.galaxyjewishcalendar.revived.events.Event.Repeat.ONCE && x.end.isAfter(selected)) || x.endMin >= nowMin) { evIdx = i; break; }
+                }
             }
         }
-        com.galaxyjewishcalendar.revived.events.Event e = evs.get(next);
+        evIdx = Math.min(evIdx, evs.size() - 1);
+        com.galaxyjewishcalendar.revived.events.Event e = evs.get(evIdx);
         String title = e.title.isEmpty() ? "ללא כותרת" : e.title;
+        String time = com.galaxyjewishcalendar.revived.events.Event.hhmm(e.startMin);
         eventRow.setClickable(true);
         eventTitle.setText(title);
-        eventTime.setText(com.galaxyjewishcalendar.revived.events.Event.hhmm(e.startMin));
+        eventTime.setText(time);
+        card.setPaging(evs.size() > 1);
         eventMore.setVisibility(evs.size() > 1 ? VISIBLE : GONE);
-        eventMore.setText("+" + (evs.size() - 1));
-        eventRow.setContentDescription("האירוע הבא: " + title + ", " + com.galaxyjewishcalendar.revived.events.Event.hhmm(e.startMin)
-                + (evs.size() > 1 ? ". ועוד " + (evs.size() - 1) + " אירועים" : "") + ". לחיצה לפתיחת כל האירועים");
+        eventMore.setText((evIdx + 1) + "/" + evs.size());
+        eventRow.setContentDescription(evs.size() > 1
+                ? "אירוע " + (evIdx + 1) + " מתוך " + evs.size() + ": " + title + ", " + time + ". החלקה לאירוע אחר. לחיצה לפתיחת כל האירועים"
+                : "האירוע הבא: " + title + ", " + time + ". לחיצה לפתיחת כל האירועים");
+        boolean stays = rowTarget;
         setEventRow(true, animate); // content first, then the row moves in
+        if (dayChanged && stays) settleCard(eventRow); // a row that stays on screen changes its event with the same sideways slide
+    }
+
+    /** Swipe on the event row: the previous or next event of the day (stops at the ends). */
+    private void pageEvent(int dir) {
+        java.util.List<com.galaxyjewishcalendar.revived.events.Event> evs = host == null ? java.util.Collections.emptyList() : host.eventsOn(selected);
+        int to = evIdx + dir;
+        if (evs.size() < 2 || to < 0 || to >= evs.size()) return;
+        evIdx = to;
+        cardDir = dir;
+        try { renderNextEvent(); if (Motion.enabled(ctx)) settleCard(eventRow); } finally { cardDir = 0; }
     }
 
     // ---- bottom card motion (only for a day the user picked; a month swipe, rebuild or first draw changes it at once)
     private boolean userTap;       // set while a tapped/picked day is being shown
     private boolean rowTarget;     // where the event row is heading: shown or hidden
     private LocalDate shownDay;    // the day the bottom card shows now
+    private boolean dayChanged;    // the picked day differs from the one shown: the card slides
+    private int cardDir;           // +1 a later day (or next event), -1 an earlier one, 0 none: which side the new content comes from
 
-    /** Shows or hides the next-event row. Its slot stays reserved (INVISIBLE), so only translation and alpha move, never the layout. */
+    /** Shows or hides the next-event row. Its slot stays reserved (INVISIBLE), so only translation and alpha move, never the layout. A later day comes from the left, an earlier one from the right (the screen is right to left). */
     private void setEventRow(boolean show, boolean animate) {
         if (!animate) {
             eventRow.animate().cancel();
-            eventRow.setTranslationY(0);
+            eventRow.setTranslationX(0);
             eventRow.setAlpha(1f);
             eventRow.setVisibility(show ? VISIBLE : INVISIBLE);
             rowTarget = show;
             return;
         }
-        if (show == rowTarget) return; // already there, or on its way: tapping through days that all have events does nothing here
+        if (show == rowTarget) return; // already there, or on its way
         rowTarget = show;
         eventRow.animate().cancel(); // a reversal continues from where the row is now
-        float shift = Ui.dp(ctx, Motion.ROW_SHIFT_DP);
+        float shift = Ui.dp(ctx, Motion.CARD_SHIFT_DP);
         if (show) {
-            if (eventRow.getVisibility() != VISIBLE) { eventRow.setAlpha(0f); eventRow.setTranslationY(shift); }
+            if (eventRow.getVisibility() != VISIBLE) { eventRow.setAlpha(0f); eventRow.setTranslationX(-cardDir * shift); }
             eventRow.setVisibility(VISIBLE);
-            long ms = Math.max(60, (long) (Motion.ROW_IN * eventRow.getTranslationY() / shift));
-            eventRow.animate().alpha(1f).translationY(0f).setDuration(ms).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+            eventRow.animate().alpha(1f).translationX(0f).setDuration(Motion.ROW_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
         } else {
-            long ms = Math.max(60, (long) (Motion.ROW_OUT * (1f - eventRow.getTranslationY() / shift)));
-            eventRow.animate().alpha(0f).translationY(shift).setDuration(ms).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
+            eventRow.animate().alpha(0f).translationX(cardDir * shift).setDuration(Motion.ROW_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
                     .withEndAction(() -> { if (!rowTarget) eventRow.setVisibility(INVISIBLE); }) // a stale end action must not hide a row that came back
                     .start();
         }
     }
 
-    /** New day text: swapped at once, then it settles in from a few dp below (never empty, never fully faded). */
-    private void settleText(View... views) {
+    /** New content: swapped at once, then it slides in from the side of the earlier/later day (never empty, never fully faded). */
+    private void settleCard(View... views) {
+        float from = -cardDir * Ui.dp(ctx, Motion.CARD_SHIFT_DP);
         for (View v : views) {
             v.animate().cancel();
-            v.setTranslationY(Ui.dp(ctx, Motion.TEXT_SHIFT_DP));
+            v.setTranslationX(from);
             v.setAlpha(Motion.TEXT_FROM_ALPHA);
-            v.animate().translationY(0f).alpha(1f).setDuration(Motion.TEXT_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+            v.animate().translationX(0f).alpha(1f).setDuration(Motion.CARD_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
         }
     }
 
