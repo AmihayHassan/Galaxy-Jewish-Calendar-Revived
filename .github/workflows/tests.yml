@@ -5,6 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # the Run workflow button, to run it by hand
 
 permissions:
   contents: read
