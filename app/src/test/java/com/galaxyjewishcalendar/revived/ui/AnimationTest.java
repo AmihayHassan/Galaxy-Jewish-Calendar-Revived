@@ -86,5 +86,51 @@ public class AnimationTest extends AppDriver {
         assertEquals("no slide for a swipe: hidden at once", View.INVISIBLE, row.getVisibility());
     }
 
+    @Test public void pickedDayFadesInAndTheOldOneFadesOut() {
+        CellView old = (CellView) need(AppFlowTest.cellLabel(LocalDate.now()), false, 0);
+        CellView next = (CellView) need(AppFlowTest.cellLabel(other()), false, 0);
+        assertEquals(1f, old.selection(), 0.001f);
+        assertEquals(0f, next.selection(), 0.001f);
+        pick(other());
+        assertEquals("new day starts clear: not instant", 0f, next.selection(), 0.001f);
+        assertEquals("old day starts fully selected: not instant", 1f, old.selection(), 0.001f);
+        advance(400);
+        assertEquals(1f, next.selection(), 0.001f);
+        assertEquals(0f, old.selection(), 0.001f);
+    }
+
+    @Test public void messageBarSlidesInAndOutAndSurvivesAQuickSecondMessage() {
+        Snack snack = new Snack(activity);
+        ((ViewGroup) activity.getWindow().getDecorView()).addView(snack);
+        View bar = snack.getChildAt(0);
+        snack.show("one", null);
+        assertEquals("starts below its place", Motion.SNACK_SHIFT_DP * density(), bar.getTranslationY(), 0.5f);
+        assertEquals(0f, bar.getAlpha(), 0.001f);
+        advance(400);
+        assertEquals(0f, bar.getTranslationY(), 0.001f);
+        assertEquals(1f, bar.getAlpha(), 0.001f);
+        need("סגור הודעה").performClick(); // close: starts the slide out
+        assertEquals("not instant", View.VISIBLE, snack.getVisibility());
+        snack.show("two", null); // a new message while the old one is leaving must stay
+        advance(1000);
+        assertEquals(View.VISIBLE, snack.getVisibility());
+        assertEquals(1f, bar.getAlpha(), 0.001f);
+        advance(3500);
+        assertEquals("gone after its time", View.GONE, snack.getVisibility());
+    }
+
+    @Test public void buttonsDipWhilePressedAndSpringBack() {
+        View plus = need("אירוע חדש", true, 0);
+        long t = android.os.SystemClock.uptimeMillis();
+        dispatch(plus, android.view.MotionEvent.ACTION_DOWN, t, t, 5, 5);
+        assertEquals("not instant", 1f, plus.getScaleX(), 0.001f);
+        advance(300);
+        assertEquals(Motion.PRESS_SCALE, plus.getScaleX(), 0.001f);
+        dispatch(plus, android.view.MotionEvent.ACTION_CANCEL, t, t + 300, 5, 5); // finger slides off: still springs back
+        advance(300);
+        assertEquals(1f, plus.getScaleX(), 0.001f);
+        assertEquals(1f, plus.getScaleY(), 0.001f);
+    }
+
     private float density() { return activity.getResources().getDisplayMetrics().density; }
 }

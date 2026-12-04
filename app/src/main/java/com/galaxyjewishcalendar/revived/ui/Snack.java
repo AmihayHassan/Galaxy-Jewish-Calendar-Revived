@@ -14,7 +14,8 @@ public final class Snack extends FrameLayout {
     private final LinearLayout bar;
     private final TextView message, undo;
     private final android.widget.ImageView close;
-    private final Runnable hide = this::hideNow;
+    private final Runnable hide = this::dismiss;
+    private boolean leaving, atTop;
     private Runnable onUndo;
 
     public Snack(Context c) {
@@ -41,7 +42,7 @@ public final class Snack extends FrameLayout {
         close.setContentDescription("סגור הודעה");
         close.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12));
         close.setClickable(true);
-        close.setOnClickListener(v -> hideNow());
+        close.setOnClickListener(v -> dismiss());
         bar.addView(close, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         lp.setMargins(Ui.dpi(c, 12), 0, Ui.dpi(c, 12), Ui.dpi(c, 12));
@@ -123,14 +124,36 @@ public final class Snack extends FrameLayout {
         undo.setVisibility(onUndo == null ? View.GONE : View.VISIBLE);
         removeCallbacks(hide);
         setVisibility(VISIBLE);
+        leaving = false;
+        atTop = top;
         bar.animate().cancel();
         bar.setTranslationX(0f);
-        bar.setAlpha(Motion.enabled(getContext()) ? 0f : 1f);
-        if (Motion.enabled(getContext())) bar.animate().alpha(1f).setDuration(Motion.FADE).start();
+        if (Motion.enabled(getContext())) { // comes in from the edge it sits on
+            bar.setAlpha(0f);
+            bar.setTranslationY(shift());
+            bar.animate().alpha(1f).translationY(0f).setDuration(Motion.SNACK_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+        } else {
+            bar.setAlpha(1f);
+            bar.setTranslationY(0f);
+        }
         postDelayed(hide, onUndo == null ? 3000 : 6000);
     }
 
+    private float shift() { return (atTop ? -1 : 1) * Ui.dp(getContext(), Motion.SNACK_SHIFT_DP); }
+
+    /** Timeout or close button: slides back out. */
+    private void dismiss() {
+        removeCallbacks(hide);
+        if (getVisibility() != VISIBLE || leaving) return;
+        if (!Motion.enabled(getContext())) { hideNow(); return; }
+        leaving = true;
+        bar.animate().cancel();
+        bar.animate().alpha(0f).translationY(shift()).setDuration(Motion.SNACK_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
+                .withEndAction(() -> { if (leaving) hideNow(); }).start(); // a message shown meanwhile clears `leaving`
+    }
+
     private void hideNow() {
+        leaving = false;
         removeCallbacks(hide);
         onUndo = null;
         setVisibility(GONE);

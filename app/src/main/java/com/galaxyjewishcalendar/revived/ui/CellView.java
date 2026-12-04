@@ -27,6 +27,8 @@ public final class CellView extends View {
     private boolean twoLines;
     private StaticLayout labelLayout;
     private int labelColor;
+    private float selAmt;                      // how selected the cell looks, 0..1: fades and grows in when the user picks the day
+    private android.animation.ValueAnimator selAnim;
 
     public CellView(Context c) {
         super(c);
@@ -54,7 +56,25 @@ public final class CellView extends View {
     /** Width of a holiday label in px at the cell's label size (used to decide the two-line rows). */
     public float measureLabel(String text) { return label.measureText(text); }
 
+    float selection() { return selAmt; }
+
+    private static int alpha(int color, float f) { return (color & 0xFFFFFF) | (Math.round(android.graphics.Color.alpha(color) * f) << 24); }
+
     public void bind(MonthModel.Cell cell, CellStyle style, boolean twoLines) {
+        boolean same = this.cell != null && this.cell.date.equals(cell.date), was = this.cell != null && this.cell.selected;
+        float target = cell.selected ? 1f : 0f;
+        boolean running = selAnim != null && selAnim.isRunning();
+        if (same && was != cell.selected && Motion.enabled(getContext()) && isAttachedToWindow() && getWidth() > 0) { // the same day became (un)selected
+            if (selAnim != null) selAnim.cancel();
+            selAnim = android.animation.ValueAnimator.ofFloat(selAmt, target);
+            selAnim.setDuration(cell.selected ? Motion.SELECT_IN : Motion.SELECT_OUT);
+            selAnim.setInterpolator(Motion.LINEAR_OUT_SLOW_IN);
+            selAnim.addUpdateListener(a -> { selAmt = (float) a.getAnimatedValue(); invalidate(); });
+            selAnim.start();
+        } else if (!(same && running)) { // another day in this slot, or nothing changed: no effect
+            if (selAnim != null) selAnim.cancel();
+            selAmt = target;
+        }
         this.cell = cell;
         this.style = style;
         this.twoLines = twoLines;
@@ -64,6 +84,12 @@ public final class CellView extends View {
         main.setTextSize(Ui.sp(getContext(), big));
         labelLayout = null;
         invalidate();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (selAnim != null) selAnim.cancel();
+        if (cell != null) selAmt = cell.selected ? 1f : 0f;
+        super.onDetachedFromWindow();
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) { labelLayout = null; }
@@ -81,14 +107,26 @@ public final class CellView extends View {
         Context c = getContext();
         float w = getWidth(), h = getHeight(), r = Ui.dp(c, 7);
 
-        bg.setColor(cell.selected ? Colors.SELECTED : cell.today ? Colors.TODAY : Colors.CARD);
+        bg.setColor(cell.today ? Colors.TODAY : Colors.CARD);
         rect.set(0, 0, w, h);
         canvas.drawRoundRect(rect, r, r, bg);
-        if (cell.selected || cell.today) {
-            ring.setColor(cell.selected && cell.today ? Colors.RING_BOTH : cell.selected ? Colors.RING_SELECTED : Colors.RING_TODAY);
-            float in = ring.getStrokeWidth() / 2;
+        float in = ring.getStrokeWidth() / 2;
+        if (cell.today && selAmt < 1f) { // the today ring gives way as the selection comes in
+            ring.setColor(alpha(Colors.RING_TODAY, 1f - selAmt));
             rect.set(in, in, w - in, h - in);
             canvas.drawRoundRect(rect, r - in, r - in, ring);
+        }
+        if (selAmt > 0f) {
+            float s = Motion.SELECT_FROM_SCALE + (1f - Motion.SELECT_FROM_SCALE) * selAmt;
+            canvas.save();
+            canvas.scale(s, s, w / 2, h / 2);
+            bg.setColor(alpha(Colors.SELECTED, selAmt));
+            rect.set(0, 0, w, h);
+            canvas.drawRoundRect(rect, r, r, bg);
+            ring.setColor(alpha(cell.today ? Colors.RING_BOTH : Colors.RING_SELECTED, selAmt));
+            rect.set(in, in, w - in, h - in);
+            canvas.drawRoundRect(rect, r - in, r - in, ring);
+            canvas.restore();
         }
 
         if (cell.hasEvents) { // small dot in the top corner, like the design: this day has events

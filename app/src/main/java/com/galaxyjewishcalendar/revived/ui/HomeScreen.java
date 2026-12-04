@@ -233,6 +233,7 @@ public final class HomeScreen extends LinearLayout {
         plus.setBackground(Ui.ripple(c, Colors.ACCENT, 18));
         plus.setContentDescription("אירוע חדש");
         plus.setClickable(true);
+        Ui.press(plus);
         plus.setOnClickListener(v -> host().openNew());
         row.addView(plus, new LinearLayout.LayoutParams(Ui.dpi(c, 56), Ui.dpi(c, 56)));
 
@@ -296,6 +297,7 @@ public final class HomeScreen extends LinearLayout {
         v.setContentDescription(description);
         v.setBackground(Ui.ripple(ctx, 0x00000000, 24));
         v.setClickable(true);
+        Ui.press(v);
         v.setOnClickListener(l);
         v.setLayoutParams(new LinearLayout.LayoutParams(Ui.dpi(ctx, widthDp), Ui.dpi(ctx, 48)));
         return v;

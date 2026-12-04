@@ -82,6 +82,7 @@ public final class Widgets {
         t.setMinHeight(Ui.dpi(c, heightDp));
         t.setBackground(Ui.ripple(c, Colors.ACCENT, heightDp / 2f));
         t.setClickable(true);
+        Ui.press(t);
         return t;
     }
 
@@ -93,6 +94,7 @@ public final class Widgets {
         t.setMinHeight(Ui.dpi(c, heightDp));
         t.setBackground(ring(c, 0x00000000, color == Colors.WHITE ? EDGE : color, heightDp / 2f));
         t.setClickable(true);
+        Ui.press(t);
         return t;
     }
 
