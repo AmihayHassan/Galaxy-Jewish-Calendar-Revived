@@ -56,15 +56,6 @@ The launcher icon is a simple generic vector calendar (`app/src/main/res/drawabl
 - Unit and UI tests: `./gradlew testDebugUnitTest` (about 30 s, no phone). Besides the calendar, zmanim, events and `.ics` logic, it drives the real screens on the JVM with Robolectric (`app/src/test/.../ui/App*Test.java`): launch, swipe, wheels, creating, editing and deleting events, settings, export. Robolectric has no real pixels, text measurement or keyboard.
 - On-device tests (slower; for what only a real screen shows): connect a phone with USB debugging, install the debug APK and run `python tools/e2e/e2e.py` (Python 3, `adb` on the path or in the SDK folder). It drives the real app through uiautomator and prints one PASS/FAIL line per test; see the header of `tools/e2e/e2e.py`.
 
-## Known issues
-
-Small things found in review and not fixed yet (good first issues):
-
-- The undo button of a message bar does nothing useful if the day sheet it belongs to was closed in the meantime.
-- Only the last delete can be undone (one undo slot).
-- Reminders are not rescheduled when the phone's time zone changes.
-- Event times are formatted with the phone's default locale, so some locales show non-Western digits.
-
 ## Contributing
 
 Issues and pull requests are welcome, including a professional icon, nicer (fast) motion, fixes and tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for what is needed and the few project rules (clean room, plain Java and Views, Hebrew RTL, large high-contrast UI).
