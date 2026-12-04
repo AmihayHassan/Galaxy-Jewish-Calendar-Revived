@@ -33,6 +33,9 @@ public final class SettingsScreen extends LinearLayout {
     private GeoLocation place;
     private LocalDate selected = LocalDate.now();
     private LocalDate previewDay = selected; // the day marked as selected in the preview (it only lives in the preview)
+    // what each switch and option showed before the last rebuild: a rebuilt control starts from that and eases to its new state
+    private final java.util.Map<String, Boolean> shown = new java.util.HashMap<>();
+    private LinearLayout previewStrip;
 
     public SettingsScreen(Context c, Prefs prefs) {
         super(c);
@@ -81,12 +84,15 @@ public final class SettingsScreen extends LinearLayout {
         this.tier = tier;
         this.mode = mode;
         this.place = place;
+        shown.clear(); // opening the screen never animates
         build();
     }
 
     private void changed() {
+        android.graphics.Bitmap old = previewStrip == null ? null : Motion.snapshot(previewStrip); // the preview cross-fades to its new look
         if (onChange != null) onChange.run();
         build();
+        if (old != null) Motion.ghost(previewStrip, old, 0, null);
     }
 
     private TextView text(float sp, int color, Typeface face) {
@@ -143,6 +149,7 @@ public final class SettingsScreen extends LinearLayout {
             lp.setMargins(Ui.dpi(ctx, 1.5f), 0, Ui.dpi(ctx, 1.5f), 0);
             strip.addView(views[c], lp); // first child is Sunday, at the right
         }
+        previewStrip = strip;
         strip.setContentDescription("תצוגה מקדימה של שבוע בלוח לפי ההגדרות");
         strip.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         card.addView(strip);
@@ -170,6 +177,7 @@ public final class SettingsScreen extends LinearLayout {
     }
 
     private void build() {
+        boolean opening = shown.isEmpty(); // the first build after show() has nothing to ease from
         column.removeAllViews();
         preview();
         heading("תצוגת הלוח");
@@ -177,7 +185,7 @@ public final class SettingsScreen extends LinearLayout {
 
         if (tier != Tier.D) {
             String other = mode == MonthModel.Mode.HEBREW ? "הצג גם את התאריך הלועזי" : "הצג גם את התאריך העברי";
-            card.addView(switchRow(other, "מופיע בקטן בתוך כל יום", prefs.showOtherDate(), v -> {
+            card.addView(switchRow("other", other, "מופיע בקטן בתוך כל יום", prefs.showOtherDate(), v -> {
                 prefs.setShowOtherDate(!prefs.showOtherDate());
                 changed();
             }));
@@ -190,9 +198,9 @@ public final class SettingsScreen extends LinearLayout {
         String style = prefs.holidayStyle();
         boolean small = tier == Tier.C || tier == Tier.D;
         if (small && style.equals(Prefs.HOL_NAME)) style = Prefs.HOL_DOT; // shown as "dot" here; the saved choice stays "name"
-        hol.addView(radio("לא להציג", "את שם החג תראה למטה כשתלחץ על היום", style.equals(Prefs.HOL_NONE), () -> { prefs.setHolidayStyle(Prefs.HOL_NONE); changed(); }));
-        hol.addView(radio("נקודה", "נקודה קטנה בתוך היום. את השם תראה למטה", style.equals(Prefs.HOL_DOT), () -> { prefs.setHolidayStyle(Prefs.HOL_DOT); changed(); }));
-        if (!small) hol.addView(radio("שם החג", "השם כתוב בתוך היום", style.equals(Prefs.HOL_NAME), () -> { prefs.setHolidayStyle(Prefs.HOL_NAME); changed(); }));
+        hol.addView(radio("hol:none", "לא להציג", "את שם החג תראה למטה כשתלחץ על היום", style.equals(Prefs.HOL_NONE), () -> { prefs.setHolidayStyle(Prefs.HOL_NONE); changed(); }));
+        hol.addView(radio("hol:dot", "נקודה", "נקודה קטנה בתוך היום. את השם תראה למטה", style.equals(Prefs.HOL_DOT), () -> { prefs.setHolidayStyle(Prefs.HOL_DOT); changed(); }));
+        if (!small) hol.addView(radio("hol:name", "שם החג", "השם כתוב בתוך היום", style.equals(Prefs.HOL_NAME), () -> { prefs.setHolidayStyle(Prefs.HOL_NAME); changed(); }));
         else if (tier == Tier.C) hol.addView(caption("שמות מלאים של חגים לא נכנסים במסך בגודל הזה, ולכן מוצגת נקודה."));
 
         card.addView(divider());
@@ -204,11 +212,20 @@ public final class SettingsScreen extends LinearLayout {
         String[] help = {"ברירת מחדל", "נהוג בתל אביב", "כמו בלוחות מודפסים רבים", "נהוג בחיפה", "נהוג בירושלים"};
         for (int i = 0; i < presets.length; i++) {
             final int m = presets[i];
-            candle.addView(radio(m + " דקות", help[i], !custom && cur == m, () -> { prefs.setCandle(m, false); changed(); }));
+            candle.addView(radio("candle:" + m, m + " דקות", help[i], !custom && cur == m, () -> { prefs.setCandle(m, false); changed(); }));
         }
-        candle.addView(radio("מותאם אישית (" + Prefs.CANDLE_MIN + "–" + Prefs.CANDLE_MAX + ")", custom ? cur + " דקות לפני השקיעה" : "קבע את מספר הדקות בעצמך",
+        candle.addView(radio("candle:custom", "מותאם אישית (" + Prefs.CANDLE_MIN + "–" + Prefs.CANDLE_MAX + ")", custom ? cur + " דקות לפני השקיעה" : "קבע את מספר הדקות בעצמך",
                 custom, () -> { prefs.setCandle(cur, true); changed(); }));
-        if (custom) candle.addView(stepper(cur));
+        if (custom) {
+            View st = stepper(cur);
+            Boolean was = shown.put("stepper", true);
+            if (was == null && !opening && Motion.enabled(ctx)) { // the stepper unfolds when "custom" is picked
+                st.setAlpha(0f);
+                st.setTranslationY(-Ui.dp(ctx, 10));
+                st.animate().alpha(1f).translationY(0f).setDuration(Motion.CONTROL).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+            }
+            candle.addView(st);
+        } else shown.remove("stepper");
     }
 
     private LinearLayout group(LinearLayout parent, String title, String subtitle) {
@@ -245,7 +262,7 @@ public final class SettingsScreen extends LinearLayout {
     }
 
     /** Row with title, help text, the words on/off and the switch. The whole row is one TalkBack switch. */
-    private View switchRow(String title, String help, boolean on, OnClickListener l) {
+    private View switchRow(String key, String title, String help, boolean on, OnClickListener l) {
         LinearLayout row = new LinearLayout(ctx);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(Ui.dpi(ctx, 72));
@@ -262,12 +279,17 @@ public final class SettingsScreen extends LinearLayout {
         texts.addView(t);
         texts.addView(h);
         row.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        TextView word = text(14, on ? Colors.WHITE : Colors.DISABLED_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView word = text(14, Colors.DISABLED_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD));
         word.setText(on ? "פעיל" : "כבוי");
         word.setPadding(Ui.dpi(ctx, 8), 0, Ui.dpi(ctx, 10), 0);
         row.addView(word);
         SwitchView sv = new SwitchView(ctx);
-        sv.setOn(on);
+        Boolean was = shown.put(key, on);
+        sv.setOn(was == null ? on : was, false);
+        if (was != null && was != on) sv.setOn(on, true); // eases from what the previous build showed
+        int onColor = Colors.WHITE, offColor = Colors.DISABLED_TEXT;
+        sv.setOnAmt(a -> word.setTextColor(AmtView.mix(offColor, onColor, a)));
+        word.setTextColor(AmtView.mix(offColor, onColor, sv.amt));
         row.addView(sv);
         row.setContentDescription(title + ", " + help);
         row.setAccessibilityDelegate(new AccessibilityDelegate() {
@@ -283,7 +305,7 @@ public final class SettingsScreen extends LinearLayout {
     }
 
     /** Radio row: title, help text and a 24 dp circle; selected = bold title, filled ring with a check. */
-    private View radio(String title, String help, boolean sel, Runnable pick) {
+    private View radio(String key, String title, String help, boolean sel, Runnable pick) {
         LinearLayout row = new LinearLayout(ctx);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(Ui.dpi(ctx, 64));
@@ -301,14 +323,11 @@ public final class SettingsScreen extends LinearLayout {
         texts.addView(t);
         texts.addView(h);
         row.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        ImageView ring = new ImageView(ctx);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        g.setColor(sel ? Colors.ACCENT : 0x00000000);
-        g.setStroke(Ui.dpi(ctx, 2), sel ? Colors.ACCENT : 0xFF8A93A3);
-        ring.setBackground(g);
-        if (sel) { ring.setImageResource(R.drawable.ic_check); ring.setColorFilter(0xFF0D0F14); ring.setScaleType(ImageView.ScaleType.CENTER); }
-        row.addView(ring, new LinearLayout.LayoutParams(Ui.dpi(ctx, 24), Ui.dpi(ctx, 24)));
+        RadioMark ring = new RadioMark(ctx, 0xFF0D0F14);
+        Boolean was = shown.put(key, sel);
+        ring.setOn(was == null ? sel : was, false);
+        if (was != null && was != sel) ring.setOn(sel, true); // the ring fills and the check draws in
+        row.addView(ring);
         row.setContentDescription(title + ", " + help);
         row.setAccessibilityDelegate(new AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {

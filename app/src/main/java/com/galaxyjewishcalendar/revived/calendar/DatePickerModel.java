@@ -161,4 +161,39 @@ public final class DatePickerModel {
             setYear(n);
         }
     }
+
+    // ---------- typing guard ----------
+    private static String bare(String raw) { return raw == null ? "" : raw.replaceAll("[׳״'\"\\s]", ""); }
+
+    private static boolean letters(String s) {
+        for (char c : s.toCharArray()) if (letterValue(c) == 0) return false;
+        return true;
+    }
+
+    /** True when {@code raw}, as typed so far, can still become a real day of the shown month (so 32, or 30 in February, is refused as it is typed). */
+    public boolean allowsDay(String raw) {
+        String s = bare(raw);
+        if (s.isEmpty()) return true;
+        boolean digits = s.matches("\\d+");
+        if (!digits && !(heb() && letters(s))) return false;
+        if (digits && s.length() > 2) return false;
+        int n = parseNumber(s);
+        return n >= 1 && n <= dayCount();
+    }
+
+    /** True when {@code raw}, as typed so far, can still become a year in the picker's range (Gregorian 1900-2200; Hebrew 5000-6100, also as 3 digits or letters). */
+    public boolean allowsYear(String raw) {
+        String s = bare(raw);
+        if (s.isEmpty()) return true;
+        if (s.matches("\\d+")) {
+            if (s.length() > 4) return false;
+            int lo = heb() ? HEB_MIN : GREG_MIN, hi = heb() ? HEB_MAX : GREG_MAX;
+            for (int y = lo; y <= hi; y++) {
+                String t = Integer.toString(y);
+                if (t.startsWith(s) || (heb() && y >= 5700 && Integer.toString(y - 5000).startsWith(s))) return true;
+            }
+            return false;
+        }
+        return heb() && letters(s) && s.length() <= 5 && parseNumber(s) <= 1100;
+    }
 }

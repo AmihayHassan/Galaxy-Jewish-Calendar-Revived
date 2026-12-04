@@ -153,7 +153,7 @@ public class AppFlow2Test extends AppDriver {
 
     @Test public void t26_hebrew_and_long_titles_home_and_day_sheet() {
         seedNames();
-        assertTrue("next-event row missing", has(SHORT_HE) || has("האירוע הבא"));
+        assertTrue("next-event row missing", has("מתוך 4")); // four events today: the row shows the one that is next at this hour and says "n of 4"
         openDay();
         for (String t : new String[] {SHORT_HE, MIXED}) assertTrue("title not shown: " + t, has(t));
         int rows = 0;

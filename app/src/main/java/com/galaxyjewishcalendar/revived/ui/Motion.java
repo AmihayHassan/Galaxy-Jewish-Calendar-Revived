@@ -22,10 +22,11 @@ public final class Motion {
     public static final long SETTLE_MIN = 120, SETTLE_MAX = 220, SNAP_BACK = 150, TODAY_IN = 170, TODAY_OUT = 130, TOGGLE = 140, GRID_OUT = 70, GRID_IN = 90;
     public static final float COMMIT_FRACTION = 0.25f, FLING_DP = 500, TODAY_SCALE = 0.8f;
     // Elements that appear and disappear: vertical, small, text never fades out.
-    public static final long ROW_IN = 180, ROW_OUT = 130, SELECT_IN = 120, SELECT_OUT = 90, TEXT_IN = 120, SNACK_IN = 180, SNACK_OUT = 130, PRESS_IN = 80, PRESS_OUT = 120;
-    public static final float ROW_SHIFT_DP = 20, TEXT_SHIFT_DP = 6, SNACK_SHIFT_DP = 24, PRESS_SCALE = 0.94f, TEXT_FROM_ALPHA = 0.4f, SELECT_FROM_SCALE = 0.85f;
-    public static final long CARD_IN = 170;
-    public static final float CARD_SHIFT_DP = 28;
+    public static final long ROW_IN = 180, ROW_OUT = 130, SELECT_IN = 160, SELECT_OUT = 120, TEXT_IN = 120, SNACK_IN = 180, SNACK_OUT = 130, PRESS_IN = 80, PRESS_OUT = 120;
+    public static final float ROW_SHIFT_DP = 20, TEXT_SHIFT_DP = 6, SNACK_SHIFT_DP = 24, PRESS_SCALE = 0.94f, TEXT_FROM_ALPHA = 0.55f, SELECT_FROM_SCALE = 0.92f;
+    // v0.1.7: switches, option marks, sliding labels and the day change all use one ease-in-out curve; the day change is a small cross-slide.
+    public static final long CARD_IN = 200, CONTROL = 200, RESIZE = 220;
+    public static final float CARD_SHIFT_DP = 12, LABEL_SHIFT_DP = 18;
     public static final TimeInterpolator SETTLE = new DecelerateInterpolator(1.5f), // no overshoot
             FAST_OUT_SLOW_IN = new PathInterpolator(0.4f, 0f, 0.2f, 1f),
             LINEAR_OUT_SLOW_IN = new PathInterpolator(0f, 0f, 0.2f, 1f),
@@ -38,6 +39,48 @@ public final class Motion {
 
     /** Duration to use: the given one, or 0 (instant) when motion is off. */
     public static long duration(Context c, long ms) { return enabled(c) ? ms : 0; }
+
+    private static final java.util.WeakHashMap<android.view.View, ValueAnimator> GHOSTS = new java.util.WeakHashMap<>();
+
+    /** A picture of the view as it looks now (null when motion is off or the view has no size yet). Take it before changing the content. */
+    public static android.graphics.Bitmap snapshot(android.view.View v) {
+        if (!enabled(v.getContext()) || v.getWidth() == 0 || v.getHeight() == 0) return null;
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        v.draw(new android.graphics.Canvas(b));
+        return b;
+    }
+
+    /**
+     * Cross-fade from the old look: {@code old} (a {@link #snapshot} taken before the change) is drawn over the host and fades out while
+     * it drifts by {@code dx} px; {@code onFrame} gets 0..1 so the new content can fade and slide in at the same time.
+     */
+    public static void ghost(android.view.ViewGroup host, android.graphics.Bitmap old, float dx, java.util.function.Consumer<Float> onFrame) {
+        ValueAnimator prev = GHOSTS.remove(host);
+        if (prev != null) prev.cancel();
+        if (old == null) return;
+        android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(host.getResources(), old);
+        d.setBounds(0, 0, old.getWidth(), old.getHeight());
+        host.getOverlay().add(d);
+        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+        a.setDuration(CARD_IN);
+        a.setInterpolator(FAST_OUT_SLOW_IN);
+        a.addUpdateListener(u -> {
+            float f = (float) u.getAnimatedValue();
+            d.setAlpha((int) (255 * (1 - f)));
+            d.setBounds((int) (dx * f), 0, (int) (dx * f) + old.getWidth(), old.getHeight());
+            if (onFrame != null) onFrame.accept(f);
+            host.invalidate();
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator x) {
+                host.getOverlay().remove(d);
+                if (GHOSTS.get(host) == a) GHOSTS.remove(host);
+                if (onFrame != null) onFrame.accept(1f);
+            }
+        });
+        GHOSTS.put(host, a);
+        a.start();
+    }
 
     /** Show a screen layer: slides in a little from the start edge (right in RTL) while fading in. */
     public static void slideIn(Context c, android.view.View v, int parentWidth) {

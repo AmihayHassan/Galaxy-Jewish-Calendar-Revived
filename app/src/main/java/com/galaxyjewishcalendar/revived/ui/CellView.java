@@ -68,7 +68,7 @@ public final class CellView extends View {
             if (selAnim != null) selAnim.cancel();
             selAnim = android.animation.ValueAnimator.ofFloat(selAmt, target);
             selAnim.setDuration(cell.selected ? Motion.SELECT_IN : Motion.SELECT_OUT);
-            selAnim.setInterpolator(Motion.LINEAR_OUT_SLOW_IN);
+            selAnim.setInterpolator(Motion.FAST_OUT_SLOW_IN);
             selAnim.addUpdateListener(a -> { selAmt = (float) a.getAnimatedValue(); invalidate(); });
             selAnim.start();
         } else if (!(same && running)) { // another day in this slot, or nothing changed: no effect

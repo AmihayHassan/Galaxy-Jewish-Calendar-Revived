@@ -1,6 +1,8 @@
 package com.galaxyjewishcalendar.revived.calendar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.galaxyjewishcalendar.revived.calendar.DatePickerModel.Unit;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel.Mode;
@@ -67,5 +69,35 @@ public class DatePickerModelTest {
         m.setMode(Mode.GREGORIAN);
         m.typedYear("2030");
         assertEquals(2030, m.date().getYear());
+    }
+
+    @Test public void typingGuardRefusesImpossibleDays() {
+        DatePickerModel feb = new DatePickerModel(Mode.GREGORIAN, LocalDate.of(2027, 2, 10)); // 28 days
+        assertTrue(feb.allowsDay("") && feb.allowsDay("2") && feb.allowsDay("28"));
+        assertFalse("30 February", feb.allowsDay("30"));
+        assertFalse("29 February in a common year", feb.allowsDay("29"));
+        assertFalse("too large", feb.allowsDay("32"));
+        assertFalse("zero", feb.allowsDay("0"));
+        assertFalse("three digits", feb.allowsDay("101"));
+        assertFalse("letters in the Gregorian calendar", feb.allowsDay("ל"));
+        assertTrue("29 February in a leap year", new DatePickerModel(Mode.GREGORIAN, LocalDate.of(2028, 2, 1)).allowsDay("29"));
+        DatePickerModel heb = new DatePickerModel(Mode.HEBREW, LocalDate.of(2026, 5, 10));
+        assertTrue(heb.allowsDay("טו") && heb.allowsDay("ט״ו") && heb.allowsDay("15"));
+        assertFalse("no 31st in a Hebrew month", heb.allowsDay("לא"));
+        assertFalse("mixed", heb.allowsDay("ט5"));
+    }
+
+    @Test public void typingGuardKeepsYearsInRange() {
+        DatePickerModel g = new DatePickerModel(Mode.GREGORIAN, LocalDate.of(2026, 5, 10));
+        assertTrue(g.allowsYear("") && g.allowsYear("2") && g.allowsYear("20") && g.allowsYear("202") && g.allowsYear("2026") && g.allowsYear("1900"));
+        assertFalse(g.allowsYear("3"));
+        assertFalse("past the range", g.allowsYear("2201"));
+        assertFalse("five digits", g.allowsYear("20260"));
+        assertFalse("before the range", g.allowsYear("1899"));
+        DatePickerModel h = new DatePickerModel(Mode.HEBREW, LocalDate.of(2026, 5, 10));
+        assertTrue(h.allowsYear("5786") && h.allowsYear("786") && h.allowsYear("תשפ״ו") && h.allowsYear("57"));
+        assertFalse(h.allowsYear("6101"));
+        assertTrue("786-style short years", h.allowsYear("9"));
+        assertFalse(h.allowsYear("2"));
     }
 }

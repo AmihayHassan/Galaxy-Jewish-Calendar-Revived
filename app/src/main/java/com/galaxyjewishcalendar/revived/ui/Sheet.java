@@ -4,7 +4,6 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.AccelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -91,16 +90,44 @@ public final class Sheet extends FrameLayout {
                 getViewTreeObserver().removeOnPreDrawListener(this);
                 if (closing || getVisibility() != VISIBLE) return true;
                 panel.setTranslationY(panel.getHeight());
-                scrim.animate().alpha(1f).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
-                panel.animate().translationY(0).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+                scrim.animate().alpha(1f).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+                panel.animate().translationY(0).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
                 return true;
             }
         });
     }
 
+    private android.animation.ValueAnimator resize;
+
+    /** Height of the panel right now, or 0 when it is not on show: take it before the content is swapped, then pass it to {@link #resizeFrom}. */
+    public int heightNow() { return isShowing() ? panel.getHeight() : 0; }
+
+    /** The content was swapped and the panel wants another height: it slides from the old height to the new one instead of jumping. */
+    public void resizeFrom(int h0) {
+        if (resize != null) resize.cancel();
+        if (h0 <= 0 || !isShowing() || !Motion.enabled(ctx) || getWidth() == 0) return;
+        panel.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.AT_MOST));
+        int h1 = panel.getMeasuredHeight();
+        if (h1 == h0) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        lp.height = h0;
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofInt(h0, h1);
+        a.setDuration(Motion.RESIZE);
+        a.setInterpolator(Motion.FAST_OUT_SLOW_IN);
+        a.addUpdateListener(u -> { lp.height = (int) u.getAnimatedValue(); panel.requestLayout(); });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator x) { lp.height = LayoutParams.WRAP_CONTENT; panel.requestLayout(); }
+        });
+        resize = a;
+        a.start();
+    }
+
+    boolean resizing() { return resize != null && resize.isRunning(); } // for tests
+
     public void dismiss() {
         if (getVisibility() != VISIBLE || closing) return;
         closing = true;
+        if (resize != null) resize.cancel();
         Runnable done = () -> {
             if (!closing) return; // show() was called again while closing
             setVisibility(GONE);
@@ -111,7 +138,7 @@ public final class Sheet extends FrameLayout {
         };
         if (!Motion.enabled(ctx)) { done.run(); return; }
         scrim.animate().alpha(0f).setDuration(Motion.SHEET_CLOSE).start();
-        panel.animate().translationY(panel.getHeight()).setDuration(Motion.SHEET_CLOSE).setInterpolator(new AccelerateInterpolator())
+        panel.animate().translationY(panel.getHeight()).setDuration(Motion.SHEET_CLOSE).setInterpolator(Motion.FAST_OUT_SLOW_IN)
                 .withEndAction(done).start();
     }
 }

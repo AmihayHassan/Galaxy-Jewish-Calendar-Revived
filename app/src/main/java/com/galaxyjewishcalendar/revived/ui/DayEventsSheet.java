@@ -48,6 +48,7 @@ public final class DayEventsSheet {
     public void refreshIfOpen() { if (sheet.isShowing(this)) refresh(); }
 
     public void refresh() {
+        int h0 = sheet.heightNow(); // the panel slides from this height to the new one
         LinearLayout b = sheet.body();
         sheet.claim(this);
         b.removeAllViews();
@@ -79,30 +80,34 @@ public final class DayEventsSheet {
         b.addView(head);
         Widgets.gap(ctx, b, 12);
 
+        // the list area is never shorter than the "no events" picture, so a day with one event and a day with none are the same height
+        LinearLayout area = Widgets.column(ctx);
+        area.setMinimumHeight(Ui.dpi(ctx, 118));
         if (events.isEmpty()) {
             LinearLayout empty = Widgets.column(ctx);
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
-            empty.setPadding(0, Ui.dpi(ctx, 14), 0, Ui.dpi(ctx, 6));
+            empty.setPadding(0, Ui.dpi(ctx, 6), 0, Ui.dpi(ctx, 4));
             ImageView ic = new ImageView(ctx);
             ic.setImageResource(R.drawable.ic_calendar_big);
             ic.setScaleType(ImageView.ScaleType.CENTER);
-            ic.setBackground(Ui.round(ctx, Colors.BAR, 36));
-            empty.addView(ic, new LinearLayout.LayoutParams(Ui.dpi(ctx, 72), Ui.dpi(ctx, 72)));
-            Widgets.gap(ctx, empty, 10);
+            ic.setBackground(Ui.round(ctx, Colors.BAR, 28));
+            empty.addView(ic, new LinearLayout.LayoutParams(Ui.dpi(ctx, 56), Ui.dpi(ctx, 56)));
+            Widgets.gap(ctx, empty, 8);
             TextView t = Widgets.text(ctx, 17, Colors.WHITE, Widgets.bold());
             t.setText("אין אירועים ביום זה");
             empty.addView(t);
             TextView s = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
             s.setText("אפשר להוסיף אירוע");
             empty.addView(s);
-            b.addView(empty, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            area.addView(empty, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         } else {
             TextView count = Widgets.text(ctx, 13, Colors.DISABLED_TEXT, Typeface.DEFAULT);
             count.setText(events.size() == 1 ? "אירוע אחד" : events.size() + " אירועים");
             count.setPadding(Ui.dpi(ctx, 4), 0, 0, Ui.dpi(ctx, 8));
-            b.addView(count);
-            for (Event e : events) b.addView(eventRow(e));
+            area.addView(count);
+            for (Event e : events) area.addView(eventRow(e));
         }
+        b.addView(area, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         Widgets.gap(ctx, b, 16);
         TextView add = Widgets.primary(ctx, "אירוע חדש", 52);
         add.setOnClickListener(v -> cb.newEvent(day));
@@ -114,6 +119,7 @@ public final class DayEventsSheet {
             all.setOnClickListener(v -> cb.deleteAll(events, day));
             b.addView(all, Widgets.fill(ctx, 48));
         }
+        sheet.resizeFrom(h0);
     }
 
     private View arrow(int res, String description, int step) {

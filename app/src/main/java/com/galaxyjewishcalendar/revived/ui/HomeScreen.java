@@ -584,14 +584,14 @@ public final class HomeScreen extends LinearLayout {
         syncToggle();
         syncToday(!isTodayShown());
 
-        // bottom card
+        // bottom card; a tapped day cross-slides from the old text (a picture taken now) to the new
+        android.graphics.Bitmap before = userTap && shownDay != null && !shownDay.equals(selected) ? Motion.snapshot(dateBlock) : null;
         HolidayInfo info = HolidayInfo.of(selected.getYear(), selected.getMonthValue(), selected.getDayOfMonth());
         names.setText(info.names.isEmpty() ? " " : String.join(" · ", info.names));
         names.setTextColor(Colors.kindTint(info.kind));
         heb.setText(MonthModel.hebrewFull(selected));
         greg.setText(MonthModel.dayName(selected) + " · " + MonthModel.gregorianFull(selected));
         dayChanged = userTap && Motion.enabled(ctx) && shownDay != null && !shownDay.equals(selected);
-        if (dayChanged) settleCard(names, heb, greg);
         shownDay = selected;
         ShabbatLine.Moment mo = ShabbatLine.of(selected.getYear(), selected.getMonthValue(), selected.getDayOfMonth());
         String time = mo == null ? "" : MomentTimes.time(mo, selected, place, prefs.candleMinutes());
@@ -601,6 +601,13 @@ public final class HomeScreen extends LinearLayout {
         momentTime.setText(time);
         dateBlock.setContentDescription(MonthModel.dayName(selected) + ", " + MonthModel.hebrewFull(selected) + ". "
                 + (hasLine ? mo.label + " בשעה " + time + ". " : "") + "פתיחת זמני היום");
+
+        if (before != null && cardDir != 0) {
+            float shift = Ui.dp(ctx, Motion.CARD_SHIFT_DP) * cardDir;
+            Motion.ghost(dateBlock, before, shift, f -> { // the old picture fades out toward the later side while the new text arrives from the other
+                for (int i = 0; i < dateBlock.getChildCount(); i++) { dateBlock.getChildAt(i).setAlpha(f); dateBlock.getChildAt(i).setTranslationX(-shift * (1 - f)); }
+            });
+        }
 
         renderNextEvent();
     }
@@ -678,9 +685,9 @@ public final class HomeScreen extends LinearLayout {
         if (show) {
             if (eventRow.getVisibility() != VISIBLE) { eventRow.setAlpha(0f); eventRow.setTranslationX(-cardDir * shift); }
             eventRow.setVisibility(VISIBLE);
-            eventRow.animate().alpha(1f).translationX(0f).setDuration(Motion.ROW_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+            eventRow.animate().alpha(1f).translationX(0f).setDuration(Motion.ROW_IN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
         } else {
-            eventRow.animate().alpha(0f).translationX(cardDir * shift).setDuration(Motion.ROW_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
+            eventRow.animate().alpha(0f).translationX(cardDir * shift).setDuration(Motion.ROW_OUT).setInterpolator(Motion.FAST_OUT_SLOW_IN)
                     .withEndAction(() -> { if (!rowTarget) eventRow.setVisibility(INVISIBLE); }) // a stale end action must not hide a row that came back
                     .start();
         }
@@ -693,7 +700,7 @@ public final class HomeScreen extends LinearLayout {
             v.animate().cancel();
             v.setTranslationX(from);
             v.setAlpha(Motion.TEXT_FROM_ALPHA);
-            v.animate().translationX(0f).alpha(1f).setDuration(Motion.CARD_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+            v.animate().translationX(0f).alpha(1f).setDuration(Motion.CARD_IN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
         }
     }
 

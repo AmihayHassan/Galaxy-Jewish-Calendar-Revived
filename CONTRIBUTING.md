@@ -8,7 +8,7 @@ Thanks for helping! This is a small, fast, clean-room Hebrew calendar for Androi
 
 - **Bugs and ideas:** open an issue. Say the phone, Android version and what you did; a screenshot helps. Reports in English or Hebrew are fine.
 - **A professional icon:** the launcher icon is a simple generic vector for now. An adaptive icon is two vector drawables in `app/src/main/res/drawable/`: `ic_launcher_foreground.xml` (108x108dp canvas, keep the important part inside the central 66dp) and `ic_launcher_monochrome.xml` (single colour, for themed icons); the background colour is `@color/ic_launcher_background`. Send the vector drawables plus the source (SVG or similar). It must be your own work, offered under GPL-3.0 (or CC0), and must not copy Samsung's or anyone else's artwork.
-- **Effects and animations:** keep them fast (about 200 ms or less, small and vertical; the app is tiny and must feel instant), put durations in `ui/Motion.java`, and make them respect the system "remove animations" setting.
+- **Effects and animations:** keep them fast (about 200 ms or less, small, eased in and out with the curves in `ui/Motion.java`; the app is tiny and must feel instant), put durations in `ui/Motion.java`, and make them respect the system "remove animations" setting.
 - **Code fixes:** see below.
 
 ## Rules of the project
@@ -51,7 +51,7 @@ A pull request is finished only when the documentation matches the change. In th
 
 - **באגים ורעיונות:** פתחו issue. כתבו איזה טלפון, איזו גרסת אנדרואיד ומה עשיתם; צילום מסך עוזר. אפשר בעברית או באנגלית.
 - **אייקון מקצועי:** האייקון הנוכחי הוא וקטור כללי פשוט. אייקון אדפטיבי הוא שני קבצי וקטור ב־`app/src/main/res/drawable/`: `ic_launcher_foreground.xml` (קנבס 108x108dp, החלק החשוב בתוך 66dp המרכזיים) ו־`ic_launcher_monochrome.xml` (צבע אחד, לאייקונים נושאיים); צבע הרקע הוא `@color/ic_launcher_background`. שלחו את קבצי הווקטור יחד עם המקור (SVG וכדומה). העבודה חייבת להיות שלכם, ברישיון GPL-3.0 (או CC0), ואסור שתעתיק יצירה של סמסונג או של מישהו אחר.
-- **אפקטים ואנימציות:** שיהיו מהירים (בערך 200 מילישניות ומטה, קטנות ואנכיות; האפליקציה זעירה וצריכה להרגיש מיידית), עם משכים בקובץ `ui/Motion.java`, ובהתחשבות בהגדרת המערכת "הסר אנימציות".
+- **אפקטים ואנימציות:** שיהיו מהירים (בערך 200 מילישניות ומטה, קטנות, עם האצה והאטה לפי העקומות ב־`ui/Motion.java`; האפליקציה זעירה וצריכה להרגיש מיידית), עם משכים בקובץ `ui/Motion.java`, ובהתחשבות בהגדרת המערכת "הסר אנימציות".
 - **תיקוני קוד:** ראו להלן.
 
 ### כללי הפרויקט

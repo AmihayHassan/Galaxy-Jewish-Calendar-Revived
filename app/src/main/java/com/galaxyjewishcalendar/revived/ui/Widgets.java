@@ -116,14 +116,9 @@ public final class Widgets {
             texts.addView(h);
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        ImageView ring = new ImageView(c);
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL);
-        g.setColor(sel ? Colors.ACCENT : 0x00000000);
-        g.setStroke(Ui.dpi(c, 2), sel ? Colors.ACCENT : 0xFF8A93A3);
-        ring.setBackground(g);
-        if (sel) { ring.setImageResource(R.drawable.ic_check); ring.setColorFilter(0xFF0B1B33); ring.setScaleType(ImageView.ScaleType.CENTER); }
-        row.addView(ring, new LinearLayout.LayoutParams(Ui.dpi(c, 24), Ui.dpi(c, 24)));
+        RadioMark ring = new RadioMark(c, 0xFF0B1B33);
+        ring.setOn(sel, false);
+        row.addView(ring);
         row.setContentDescription(title + (help == null || help.isEmpty() ? "" : ", " + help));
         row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {

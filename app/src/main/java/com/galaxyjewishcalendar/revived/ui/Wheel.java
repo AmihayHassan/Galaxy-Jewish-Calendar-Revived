@@ -19,6 +19,7 @@ final class Wheel extends LinearLayout {
     private static final int ROWS = 5;
     private final TextView[] rows = new TextView[ROWS];
     private final IntPredicate onStep;
+    private int stepping; // +1/-1 while a step is being applied (setLabels then glides), else 0
     private final String name;
     private final int stepPx, slop;
     private VelocityTracker tracker;
@@ -37,7 +38,7 @@ final class Wheel extends LinearLayout {
     Wheel(Context c, String name, IntPredicate onStep) {
         super(c);
         this.name = name;
-        this.onStep = onStep;
+        this.onStep = s -> { stepping = s; try { return onStep.test(s); } finally { stepping = 0; } };
         stepPx = Ui.dpi(c, 40);
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
         setOrientation(VERTICAL);
@@ -58,6 +59,14 @@ final class Wheel extends LinearLayout {
     void setLabels(String[] labels) {
         for (int i = 0; i < ROWS; i++) rows[i].setText(labels[i]);
         setContentDescription(name + " " + labels[2]);
+        if (stepping != 0 && Motion.enabled(getContext())) { // a step: the values glide one row instead of jumping
+            float step = Ui.dp(getContext(), 40);
+            for (TextView t : rows) {
+                t.animate().cancel();
+                t.setTranslationY(Math.max(-step, Math.min(step, t.getTranslationY() + step * stepping))); // keeps flowing when steps come fast
+                t.animate().translationY(0).setDuration(Motion.CONTROL * 7 / 10).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+            }
+        }
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
