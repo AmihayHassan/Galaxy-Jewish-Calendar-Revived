@@ -100,4 +100,28 @@ public class DatePickerModelTest {
         assertTrue("786-style short years", h.allowsYear("9"));
         assertFalse(h.allowsYear("2"));
     }
+
+    @Test public void nothingBefore1900() {
+        DatePickerModel g = new DatePickerModel(Mode.GREGORIAN, LocalDate.of(1900, 3, 15));
+        g.jump(Unit.YEAR, -1);
+        assertEquals(LocalDate.of(1900, 3, 15), g.date());
+        g.setYear(1899);
+        assertEquals(LocalDate.of(1900, 3, 15), g.date());
+        g.setDate(LocalDate.of(1900, 1, 3));
+        g.jump(Unit.WEEK, -1);
+        assertEquals("a week back would be 1899", LocalDate.of(1900, 1, 3), g.date());
+        g.jump(Unit.DAY, -1);
+        g.jump(Unit.DAY, -1);
+        assertEquals(LocalDate.of(1900, 1, 1), g.date());
+        g.jump(Unit.DAY, -1);
+        assertEquals(LocalDate.of(1900, 1, 1), g.date());
+        g.setMonthIndex(0);
+        g.setDay(1);
+        assertEquals(LocalDate.of(1900, 1, 1), g.date());
+        DatePickerModel h = new DatePickerModel(Mode.HEBREW, LocalDate.of(1900, 1, 5));
+        h.jump(Unit.MONTH, -1);
+        assertEquals("a month back is before 1900", LocalDate.of(1900, 1, 5), h.date());
+        assertFalse(h.allowsYear("5659"));
+        assertTrue(h.allowsYear("5660") && h.allowsYear("660"));
+    }
 }

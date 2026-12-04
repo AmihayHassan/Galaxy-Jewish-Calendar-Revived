@@ -172,4 +172,102 @@ public class ControlMotionTest extends AppDriver {
         advance(500);
         assertTrue("and has arrived", !sheet.resizing());
     }
+
+    @Test public void quickJumpGlidesTheWheel() throws Exception {
+        launch();
+        picker();
+        motionOn();
+        View wheel = all(Wheel.class).get(0);
+        need("יום קדימה", false, 0).performClick();
+        assertTrue("rows start one step below and glide up", ((ViewGroup) wheel).getChildAt(2).getTranslationY() > 0);
+        advance(500);
+        assertEquals(0f, ((ViewGroup) wheel).getChildAt(2).getTranslationY(), 0.001f);
+        need("יום אחורה", false, 0).performClick();
+        assertTrue("going back glides the other way", ((ViewGroup) wheel).getChildAt(2).getTranslationY() < 0);
+        advance(500);
+    }
+
+    @Test public void dragTheCalendarSwitchWithAFinger() {
+        launch();
+        picker();
+        Segmented seg = all(Segmented.class).get(0);
+        assertEquals(0, seg.selected());
+        float y = seg.getHeight() / 2f, w = seg.getWidth();
+        drag(seg, w * 0.75f, y, w * 0.15f, y, 6, 200); // the Hebrew label is on the right: drag the thumb left to the Gregorian one
+        assertEquals("the thumb followed the finger to the other label", 1, seg.selected());
+        drag(seg, w * 0.25f, y, w * 0.85f, y, 6, 200);
+        assertEquals(0, seg.selected());
+    }
+
+    @Test public void swipeTheUnitSelector() {
+        launch();
+        picker();
+        SlideLabel unit = null;
+        for (SlideLabel s : all(SlideLabel.class)) if (s.text().equals("יום")) unit = s;
+        View box = (View) unit.getParent();
+        float y = box.getHeight() / 2f, w = box.getWidth();
+        drag(box, w * 0.3f, y, w * 0.7f, y, 6, 200);
+        assertEquals("a swipe right moves to the next unit, like the arrow", "שבוע", unit.text());
+        drag(box, w * 0.7f, y, w * 0.3f, y, 6, 200);
+        assertEquals("a swipe left goes back", "יום", unit.text());
+    }
+
+    @Test public void hebrewYearAndDayAreLetters() {
+        launch();
+        picker();
+        for (String f : new String[] {"יום", "שנה"}) {
+            String t = ((EditText) byDesc(f)).getText().toString();
+            assertTrue(f + " should be Hebrew letters, was " + t, t.matches("[א-ת״׳]+"));
+        }
+    }
+
+    @Test public void dragTheDaySheetDownToClose() {
+        launch();
+        tapExact("אירועי היום");
+        Sheet sheet = all(Sheet.class).get(0);
+        float x = sheet.getWidth() / 2f, y = sheet.getHeight() - 40;
+        drag(sheet, x, y, x, y + 20, 4, 100);
+        assertTrue("a small pull springs back", sheet.isShowing());
+        drag(sheet, x, y - 200, x, y + 150, 6, 150); // from the middle of the panel to far below its top
+        assertTrue("a long pull closes it", !sheet.isShowing());
+    }
+
+    @Test public void swipeTheDaySheetForTheNextDay() {
+        launch();
+        tapExact("אירועי היום");
+        Sheet sheet = all(Sheet.class).get(0);
+        LocalDate d = LocalDate.now();
+        assertTrue(has(com.galaxyjewishcalendar.revived.calendar.MonthModel.hebrewFull(d)));
+        float y = sheet.getHeight() - 150, w = sheet.getWidth();
+        drag(sheet, w * 0.2f, y, w * 0.8f, y, 6, 200); // finger right = the next day
+        assertTrue("next day", has(com.galaxyjewishcalendar.revived.calendar.MonthModel.hebrewFull(d.plusDays(1))));
+        drag(sheet, w * 0.8f, y, w * 0.2f, y, 6, 200);
+        assertTrue("and back", has(com.galaxyjewishcalendar.revived.calendar.MonthModel.hebrewFull(d)));
+    }
+
+    @Test public void eventRowSlidesBetweenTwoDaysWithEvents() throws Exception {
+        LocalDate d = LocalDate.now(), o = d.getDayOfMonth() < 28 ? d.plusDays(1) : d.minusDays(1);
+        com.galaxyjewishcalendar.revived.events.EventStore st = new com.galaxyjewishcalendar.revived.events.EventStore(org.robolectric.RuntimeEnvironment.getApplication());
+        st.insert(new com.galaxyjewishcalendar.revived.events.Event(0, "E2Eaaa", d, 600, d, 660, com.galaxyjewishcalendar.revived.events.Event.Repeat.ONCE, 0));
+        st.insert(new com.galaxyjewishcalendar.revived.events.Event(0, "E2Ebbb", o, 600, o, 660, com.galaxyjewishcalendar.revived.events.Event.Repeat.ONCE, 0));
+        launch();
+        motionOn();
+        need(AppFlowTest.cellLabel(o), false, 0).performClick();
+        View title = textView("E2Ebbb");
+        float dir = o.isAfter(d) ? 1f : -1f;
+        assertEquals("the new event starts on the side of the other day", -dir * Motion.CARD_SHIFT_DP * density(), title.getTranslationX(), 0.5f);
+        assertEquals(0f, title.getAlpha(), 0.001f);
+        advance(600);
+        assertEquals(0f, title.getTranslationX(), 0.001f);
+        assertEquals(1f, title.getAlpha(), 0.001f);
+    }
+
+    @Test public void settingsTodayButtonSitsBesideTheExplanation() {
+        launch();
+        settings();
+        View today = need("היום", true, 0);
+        View cap = textView("כך ייראה השבוע, לפי ההגדרות שלמטה. לחצו על יום כדי לראות איך הוא נראה כשהוא נבחר");
+        assertEquals("same row", cap.getParent(), today.getParent());
+        assertTrue("the button is at the left, the text at the right", today.getLeft() < cap.getLeft());
+    }
 }

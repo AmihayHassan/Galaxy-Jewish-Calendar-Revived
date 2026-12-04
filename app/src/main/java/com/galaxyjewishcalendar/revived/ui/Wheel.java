@@ -56,14 +56,19 @@ final class Wheel extends LinearLayout {
         }
     }
 
-    void setLabels(String[] labels) {
+    void setLabels(String[] labels) { setLabels(labels, 0); }
+
+    /** New values for the five rows; {@code dir} (+1 = the date moved forward) says which way they glide when the middle value changed and no step is being applied. */
+    void setLabels(String[] labels, int dir) {
+        boolean changed = !labels[2].contentEquals(rows[2].getText());
         for (int i = 0; i < ROWS; i++) rows[i].setText(labels[i]);
         setContentDescription(name + " " + labels[2]);
-        if (stepping != 0 && Motion.enabled(getContext())) { // a step: the values glide one row instead of jumping
+        int s = stepping != 0 ? stepping : dir;
+        if (changed && s != 0 && Motion.enabled(getContext())) { // the values glide one row instead of jumping
             float step = Ui.dp(getContext(), 40);
             for (TextView t : rows) {
                 t.animate().cancel();
-                t.setTranslationY(Math.max(-step, Math.min(step, t.getTranslationY() + step * stepping))); // keeps flowing when steps come fast
+                t.setTranslationY(Math.max(-step, Math.min(step, t.getTranslationY() + step * s))); // keeps flowing when steps come fast
                 t.animate().translationY(0).setDuration(Motion.CONTROL * 7 / 10).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
             }
         }

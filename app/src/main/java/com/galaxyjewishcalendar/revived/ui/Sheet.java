@@ -17,6 +17,8 @@ public final class Sheet extends FrameLayout {
     private final View scrim;
     private final LinearLayout panel;
     private final LinearLayout body;
+    private final ScrollView scroll;
+    private java.util.function.IntConsumer onSwipe; // sideways swipe on the content (+1 = finger moved right), set by whoever built it
     private Runnable onDismiss;
     private boolean closing;
     private Object owner; // who put the current content in (see claim); body() starts fresh content, so it clears this
@@ -34,12 +36,7 @@ public final class Sheet extends FrameLayout {
         scrim.setOnClickListener(v -> dismiss());
         addView(scrim, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
-        panel = new LinearLayout(c) {
-            @Override protected void onMeasure(int w, int h) { // never taller than 94 % of the screen
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.94f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(Math.min(MeasureSpec.getSize(h), max), MeasureSpec.AT_MOST));
-            }
-        };
+        panel = new Panel(c);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(Ui.topRound(c, Colors.CARD, 28));
         panel.setClickable(true); // swallow taps so they do not reach the scrim
@@ -50,7 +47,7 @@ public final class Sheet extends FrameLayout {
         hp.topMargin = Ui.dpi(c, 12);
         hp.bottomMargin = Ui.dpi(c, 8);
         panel.addView(handle, hp);
-        ScrollView scroll = new ScrollView(c);
+        scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
         body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -62,7 +59,10 @@ public final class Sheet extends FrameLayout {
     }
 
     /** The column the content goes into. Asking for it means new content is coming, so any earlier owner is forgotten. */
-    public LinearLayout body() { owner = null; return body; }
+    public LinearLayout body() { owner = null; onSwipe = null; return body; }
+
+    /** Lets the current content answer a sideways swipe (+1 = the finger moved right, -1 = left). New content (body()) starts without one. */
+    public void setOnSwipe(java.util.function.IntConsumer l) { onSwipe = l; }
 
     /** Marks the content just built as belonging to {@code who}, so it can later tell whether it is still the one on show. */
     public void claim(Object who) { owner = who; }
@@ -95,6 +95,91 @@ public final class Sheet extends FrameLayout {
                 return true;
             }
         });
+    }
+
+    /**
+     * The panel: never taller than 94 % of the screen; drag it down (from the top of its content) to close, release past a quarter of its
+     * height or with a flick to dismiss, else it springs back; a sideways swipe goes to {@link #setOnSwipe}.
+     */
+    private final class Panel extends LinearLayout {
+        private final int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        private float downX, downY, dragFrom;
+        private int mode; // 0 undecided, 1 pulling down, 2 sideways
+        private android.view.VelocityTracker vt;
+
+        Panel(Context c) { super(c); }
+
+        @Override protected void onMeasure(int w, int h) {
+            int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.94f);
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(Math.min(MeasureSpec.getSize(h), max), MeasureSpec.AT_MOST));
+        }
+
+        /** Follows every event of the gesture; true once it is a pull or a swipe. */
+        private boolean track(android.view.MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downX = e.getRawX();
+                    downY = e.getRawY();
+                    mode = 0;
+                    if (vt != null) vt.recycle();
+                    vt = android.view.VelocityTracker.obtain();
+                    vt.addMovement(e);
+                    return false;
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    if (vt == null) return false;
+                    vt.addMovement(e);
+                    float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+                    if (mode == 0 && !closing) {
+                        if (dy > slop && dy > Math.abs(dx) && scroll.getScrollY() == 0) { mode = 1; dragFrom = e.getRawY(); animate().cancel(); }
+                        else if (onSwipe != null && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy)) mode = 2;
+                    }
+                    if (mode == 1) {
+                        float ty = Math.max(0f, e.getRawY() - dragFrom);
+                        setTranslationY(ty);
+                        scrim.setAlpha(1f - 0.8f * Math.min(1f, ty / Math.max(1, getHeight())));
+                    }
+                    return mode != 0;
+                }
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL: {
+                    boolean was = mode != 0;
+                    if (vt != null && was) {
+                        vt.addMovement(e);
+                        vt.computeCurrentVelocity(1000);
+                        boolean up = e.getActionMasked() == android.view.MotionEvent.ACTION_UP;
+                        if (mode == 1) {
+                            if (up && (getTranslationY() > getHeight() * 0.25f || vt.getYVelocity() > Ui.dp(ctx, 700))) dismiss();
+                            else springBack();
+                        } else if (up && onSwipe != null) {
+                            float dx = e.getRawX() - downX;
+                            if (Math.abs(dx) > Sheet.this.getWidth() * 0.18f || Math.abs(vt.getXVelocity()) > Ui.dp(ctx, 500)) onSwipe.accept(dx > 0 ? 1 : -1);
+                        }
+                    }
+                    if (vt != null) { vt.recycle(); vt = null; }
+                    mode = 0;
+                    return was;
+                }
+                default: return mode != 0;
+            }
+        }
+
+        @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+            boolean taking = track(e);
+            return taking && e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE;
+        }
+
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            track(e);
+            return true;
+        }
+
+        private void springBack() {
+            animate().cancel();
+            scrim.animate().cancel();
+            if (!Motion.enabled(ctx)) { setTranslationY(0); scrim.setAlpha(1f); return; }
+            animate().translationY(0).setDuration(Motion.CONTROL).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+            scrim.animate().alpha(1f).setDuration(Motion.CONTROL).start();
+        }
     }
 
     private android.animation.ValueAnimator resize;

@@ -47,10 +47,15 @@ public final class DayEventsSheet {
     /** Redraw, but only if the day list is what the sheet shows right now (not a menu or picker that came after it). */
     public void refreshIfOpen() { if (sheet.isShowing(this)) refresh(); }
 
-    public void refresh() {
+    public void refresh() { refresh(0); }
+
+    /** {@code dir} +1 / -1: the day moved forward / back, so the old list slides away that way while the new one arrives from the other side. */
+    private void refresh(int dir) {
         int h0 = sheet.heightNow(); // the panel slides from this height to the new one
         LinearLayout b = sheet.body();
+        android.graphics.Bitmap before = dir != 0 && sheet.isShowing() ? Motion.snapshot(b) : null;
         sheet.claim(this);
+        sheet.setOnSwipe(d -> { day = day.plusDays(d); refresh(d); }); // swipe the sheet for the next / previous day, like the arrows
         b.removeAllViews();
         List<Event> events = store.on(day);
         HolidayInfo info = HolidayInfo.of(day.getYear(), day.getMonthValue(), day.getDayOfMonth());
@@ -120,6 +125,12 @@ public final class DayEventsSheet {
             b.addView(all, Widgets.fill(ctx, 48));
         }
         sheet.resizeFrom(h0);
+        if (before != null) {
+            float shift = Ui.dp(ctx, Motion.CARD_SHIFT_DP) * dir;
+            Motion.ghost(b, before, shift, f -> {
+                for (int i = 0; i < b.getChildCount(); i++) { b.getChildAt(i).setAlpha(f); b.getChildAt(i).setTranslationX(-shift * (1 - f)); }
+            });
+        }
     }
 
     private View arrow(int res, String description, int step) {
@@ -127,7 +138,7 @@ public final class DayEventsSheet {
         v.setContentDescription(description);
         v.setBackground(Ui.ripple(ctx, 0x00000000, 24));
         v.setClickable(true);
-        v.setOnClickListener(x -> { day = day.plusDays(step); refresh(); });
+        v.setOnClickListener(x -> { day = day.plusDays(step); refresh(step); });
         return v;
     }
 

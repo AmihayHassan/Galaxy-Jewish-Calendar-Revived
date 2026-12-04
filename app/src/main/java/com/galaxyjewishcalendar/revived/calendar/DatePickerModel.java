@@ -14,7 +14,9 @@ public final class DatePickerModel {
     public enum Unit { DAY, WEEK, MONTH, YEAR }
 
     public static final String[] GREG_MONTH = {"ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"};
-    private static final int HEB_MIN = 5000, HEB_MAX = 6100, GREG_MIN = 1900, GREG_MAX = 2200;
+    private static final int HEB_MIN = 5660, HEB_MAX = 6100, GREG_MIN = 1900, GREG_MAX = 2200;
+    /** Nothing before 1 January 1900 (like the original app); a change that would land earlier is refused and the date stays. */
+    public static final LocalDate MIN_DATE = LocalDate.of(1900, 1, 1);
 
     private Mode mode;
     private LocalDate date;
@@ -71,12 +73,22 @@ public final class DatePickerModel {
     }
 
     // ---------- changes ----------
+    private void keepInRange(LocalDate before) { if (date.isBefore(MIN_DATE)) date = before; }
+
     public void setDay(int d) {
         if (d < 1 || d > dayCount()) return;
+        LocalDate keep = date;
         date = date.plusDays(d - day());
+        keepInRange(keep);
     }
 
     public void setMonthIndex(int i) {
+        LocalDate keep = date;
+        monthIndex0(i);
+        keepInRange(keep);
+    }
+
+    private void monthIndex0(int i) {
         if (!heb()) {
             if (i >= 0 && i < 12) date = date.withDayOfMonth(1).withMonth(i + 1).withDayOfMonth(Math.min(date.getDayOfMonth(), LocalDate.of(date.getYear(), i + 1, 1).lengthOfMonth()));
             return;
@@ -87,6 +99,12 @@ public final class DatePickerModel {
     }
 
     public void setYear(int y) {
+        LocalDate keep = date;
+        year0(y);
+        keepInRange(keep);
+    }
+
+    private void year0(int y) {
         if (y < (heb() ? HEB_MIN : GREG_MIN) || y > (heb() ? HEB_MAX : GREG_MAX)) return;
         if (!heb()) {
             LocalDate first = LocalDate.of(y, date.getMonthValue(), 1);
@@ -104,6 +122,12 @@ public final class DatePickerModel {
 
     /** Quick jump: one day / week / month / year back (-1) or forward (+1). */
     public void jump(Unit u, int dir) {
+        LocalDate keep = date;
+        jump0(u, dir);
+        keepInRange(keep);
+    }
+
+    private void jump0(Unit u, int dir) {
         switch (u) {
             case DAY: date = date.plusDays(dir); break;
             case WEEK: date = date.plusDays(7L * dir); break;
@@ -155,7 +179,7 @@ public final class DatePickerModel {
     public void typedYear(String raw) {
         int n = parseNumber(raw);
         if (heb()) {
-            if (n >= 700 && n <= 1100) n += 5000;
+            if (n >= 660 && n <= 1100) n += 5000;
             setYear(n);
         } else {
             setYear(n);
@@ -190,7 +214,7 @@ public final class DatePickerModel {
             int lo = heb() ? HEB_MIN : GREG_MIN, hi = heb() ? HEB_MAX : GREG_MAX;
             for (int y = lo; y <= hi; y++) {
                 String t = Integer.toString(y);
-                if (t.startsWith(s) || (heb() && y >= 5700 && Integer.toString(y - 5000).startsWith(s))) return true;
+                if (t.startsWith(s) || (heb() && y >= 5660 && Integer.toString(y - 5000).startsWith(s))) return true;
             }
             return false;
         }

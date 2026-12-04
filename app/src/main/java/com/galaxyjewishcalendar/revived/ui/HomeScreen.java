@@ -619,6 +619,8 @@ public final class HomeScreen extends LinearLayout {
     private void renderNextEvent() {
         java.util.List<com.galaxyjewishcalendar.revived.events.Event> evs = host == null ? java.util.Collections.emptyList() : host.eventsOn(selected);
         boolean animate = userTap && Motion.enabled(ctx);
+        // the row stays on screen but shows another event (other day, or paged): its content cross-slides, the row itself stays put
+        android.graphics.Bitmap before = cardDir != 0 && !evs.isEmpty() && rowTarget && eventRow.getVisibility() == VISIBLE ? rowContent() : null;
         if (evs.isEmpty()) { card.setPaging(false); setEventRow(false, animate); eventRow.setClickable(false); return; }
         if (!selected.equals(evDay)) {
             evDay = selected;
@@ -648,7 +650,7 @@ public final class HomeScreen extends LinearLayout {
                 : "האירוע הבא: " + title + ", " + time + ". לחיצה לפתיחת כל האירועים");
         boolean stays = rowTarget;
         setEventRow(true, animate); // content first, then the row moves in
-        if (dayChanged && stays) settleCard(eventRow); // a row that stays on screen changes its event with the same sideways slide
+        if (before != null && stays) ghostRow(before);
     }
 
     /** Swipe on the event row: the previous or next event of the day (stops at the ends). */
@@ -658,7 +660,7 @@ public final class HomeScreen extends LinearLayout {
         if (evs.size() < 2 || to < 0 || to >= evs.size()) return;
         evIdx = to;
         cardDir = dir;
-        try { renderNextEvent(); if (Motion.enabled(ctx)) settleCard(eventRow); } finally { cardDir = 0; }
+        try { renderNextEvent(); } finally { cardDir = 0; }
     }
 
     // ---- bottom card motion (only for a day the user picked; a month swipe, rebuild or first draw changes it at once)
@@ -693,15 +695,20 @@ public final class HomeScreen extends LinearLayout {
         }
     }
 
-    /** New content: swapped at once, then it slides in from the side of the earlier/later day (never empty, never fully faded). */
-    private void settleCard(View... views) {
-        float from = -cardDir * Ui.dp(ctx, Motion.CARD_SHIFT_DP);
-        for (View v : views) {
-            v.animate().cancel();
-            v.setTranslationX(from);
-            v.setAlpha(Motion.TEXT_FROM_ALPHA);
-            v.animate().translationX(0f).alpha(1f).setDuration(Motion.CARD_IN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
-        }
+    /** The row as it looks now, without its background (that stays where it is while the content changes). */
+    private android.graphics.Bitmap rowContent() {
+        android.graphics.drawable.Drawable bg = eventRow.getBackground();
+        eventRow.setBackground(null);
+        android.graphics.Bitmap b = Motion.snapshot(eventRow);
+        eventRow.setBackground(bg);
+        return b;
+    }
+
+    private void ghostRow(android.graphics.Bitmap before) {
+        float shift = Ui.dp(ctx, Motion.CARD_SHIFT_DP) * cardDir;
+        Motion.ghost(eventRow, before, shift, f -> {
+            for (int i = 0; i < eventRow.getChildCount(); i++) { eventRow.getChildAt(i).setAlpha(f); eventRow.getChildAt(i).setTranslationX(-shift * (1 - f)); }
+        });
     }
 
     private void syncToggle() {

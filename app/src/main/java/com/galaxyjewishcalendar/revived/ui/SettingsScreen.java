@@ -153,14 +153,18 @@ public final class SettingsScreen extends LinearLayout {
         strip.setContentDescription("תצוגה מקדימה של שבוע בלוח לפי ההגדרות");
         strip.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         card.addView(strip);
-        card.addView(caption("כך ייראה השבוע, לפי ההגדרות שלמטה. לחצו על יום כדי לראות איך הוא נראה כשהוא נבחר"));
+        // the explanation on the right, the "today" button on the left, side by side
+        LinearLayout foot = new LinearLayout(ctx);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        foot.setPadding(0, 0, Ui.dpi(ctx, 16), Ui.dpi(ctx, 8));
+        TextView cap = caption("כך ייראה השבוע, לפי ההגדרות שלמטה. לחצו על יום כדי לראות איך הוא נראה כשהוא נבחר");
+        foot.addView(cap, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         TextView today = Widgets.outline(ctx, "היום", Colors.WHITE, 44);
         today.setContentDescription("הצג את היום הנוכחי בתצוגה המקדימה");
         today.setOnClickListener(v -> { previewDay = LocalDate.now(); build(); });
-        LayoutParams tp = new LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dpi(ctx, 44));
-        tp.setMargins(Ui.dpi(ctx, 16), 0, Ui.dpi(ctx, 16), Ui.dpi(ctx, 12));
         today.setPadding(Ui.dpi(ctx, 24), 0, Ui.dpi(ctx, 24), 0);
-        card.addView(today, tp);
+        foot.addView(today, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dpi(ctx, 44)));
+        card.addView(foot);
     }
 
     /** The coming Friday's candle time with the minutes chosen below. */

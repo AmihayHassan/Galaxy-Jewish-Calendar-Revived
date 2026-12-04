@@ -41,6 +41,7 @@ public final class DatePickerSheet {
     private Segmented modes;
     private SlideLabel unitName, monthName;
     private int unitDir, monthDir, lastMonthKey;
+    private LocalDate lastDate; // the date the wheels showed before, to know which way a jump moved them
 
     public DatePickerSheet(Context c, Sheet sheet) {
         ctx = c;
@@ -57,6 +58,7 @@ public final class DatePickerSheet {
         unit = 0;
         built = false;
         lastMonthKey = Integer.MIN_VALUE;
+        lastDate = null;
         refresh();
         sheet.show();
     }
@@ -107,7 +109,7 @@ public final class DatePickerSheet {
             cols.addView(monW, weight(1.4f, 200, 4));
             cols.addView(yearW, weight(1.2f, 200, 4));
             modes = new Segmented(ctx, new String[] {"עברי", "לועזי"}, 40);
-            modes.setOnPick(i -> { model.setMode(i == 0 ? Mode.HEBREW : Mode.GREGORIAN); lastMonthKey = Integer.MIN_VALUE; refresh(); });
+            modes.setOnPick(i -> { model.setMode(i == 0 ? Mode.HEBREW : Mode.GREGORIAN); lastMonthKey = Integer.MIN_VALUE; lastDate = null; refresh(); });
             unitName = new SlideLabel(ctx, 16, Colors.WHITE);
             monthName = new SlideLabel(ctx, 16, Colors.WHITE);
             holder = new FrameLayoutHolder(ctx, cols);
@@ -150,9 +152,11 @@ public final class DatePickerSheet {
             ml[i] = mi + o >= 0 && mi + o < months.size() ? months.get(mi + o) : "";
             yl[i] = model.yearText(year + o);
         }
-        dayW.setLabels(dl);
-        monW.setLabels(ml);
-        yearW.setLabels(yl);
+        int dd = lastDate == null ? 0 : Integer.signum(d.compareTo(lastDate)); // wheels glide the way a jump, today or typing moved the date
+        lastDate = d;
+        dayW.setLabels(dl, dd);
+        monW.setLabels(ml, dd);
+        yearW.setLabels(yl, dd);
         b = bottom;
         space(b, 14);
 
@@ -188,7 +192,7 @@ public final class DatePickerSheet {
         dayField = field("יום", model.dayText(day), model::allowsDay);
         typed.addView(dayField, weight(1f, 48, 4));
         typed.addView(monthStepper(months.get(mi)), weight(1.4f, 48, 4));
-        yearField = field("שנה", heb ? Integer.toString(year) : model.yearText(year), model::allowsYear);
+        yearField = field("שנה", model.yearText(year), model::allowsYear); // Hebrew years as letters too
         typed.addView(yearField, weight(1.2f, 48, 4));
         b.addView(typed);
         space(b, 18);
@@ -252,7 +256,8 @@ public final class DatePickerSheet {
     }
 
     private View unitSelector() {
-        LinearLayout box = row();
+        SwipeRow box = new SwipeRow(ctx);
+        box.setOnSwipe(dir -> { unit = (unit + dir + UNITS.length) % UNITS.length; unitDir = dir; refresh(); }); // swipe or the arrows
         box.setBackground(ringFill(Colors.BG, 0xFF2A2E38, 24));
         box.addView(arrow(R_RIGHT, "יחידה קודמת", -1), new LinearLayout.LayoutParams(Ui.dpi(ctx, 30), LinearLayout.LayoutParams.MATCH_PARENT));
         unitName.set(UNIT_NAME[unit], unitDir);
@@ -282,17 +287,25 @@ public final class DatePickerSheet {
         return v;
     }
 
+    private void stepMonth(int dir) {
+        int n = model.monthNames().size();
+        monthDir = dir;
+        model.setMonthIndex((model.monthIndex() + dir + n) % n);
+        refresh();
+    }
+
     private View monthStepper(String name) {
-        LinearLayout box = row();
+        SwipeRow box = new SwipeRow(ctx);
+        box.setOnSwipe(this::stepMonth); // swipe or the arrows
         box.setBackground(ringFill(Colors.BG, 0xFF3D424D, 14));
         int key = model.year() * 100 + model.monthIndex();
         int dir = monthDir != 0 ? monthDir : lastMonthKey == Integer.MIN_VALUE ? 0 : Integer.compare(key, lastMonthKey); // wheels and typing slide the way the date moved
         monthDir = 0;
         lastMonthKey = key;
         android.widget.ImageView prev = (android.widget.ImageView) arrow(R_RIGHT, "חודש קודם", 0);
-        prev.setOnClickListener(x -> { int n = model.monthNames().size(); monthDir = -1; model.setMonthIndex((model.monthIndex() + n - 1) % n); refresh(); });
+        prev.setOnClickListener(x -> stepMonth(-1));
         android.widget.ImageView next = (android.widget.ImageView) arrow(R_LEFT, "חודש הבא", 0);
-        next.setOnClickListener(x -> { int n = model.monthNames().size(); monthDir = 1; model.setMonthIndex((model.monthIndex() + 1) % n); refresh(); });
+        next.setOnClickListener(x -> stepMonth(1));
         box.addView(prev, new LinearLayout.LayoutParams(Ui.dpi(ctx, 28), LinearLayout.LayoutParams.MATCH_PARENT));
         monthName.set(name, dir);
         box.addView(monthName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
@@ -339,7 +352,7 @@ public final class DatePickerSheet {
     private boolean applyTyped() {
         if (dayField == null) return false;
         DatePickerModel before = new DatePickerModel(model.mode(), model.date());
-        String dayShown = model.dayText(model.day()), yearShown = model.mode() == Mode.HEBREW ? Integer.toString(model.year()) : model.yearText(model.year());
+        String dayShown = model.dayText(model.day()), yearShown = model.yearText(model.year());
         String d = dayField.getText().toString().trim(), y = yearField.getText().toString().trim();
         if (!d.equals(dayShown)) model.typedDay(d);
         if (!y.equals(yearShown)) model.typedYear(y);
