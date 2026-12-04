@@ -26,6 +26,19 @@ Thanks for helping! This is a small, fast, clean-room Hebrew calendar for Androi
 
 By contributing you agree that your work is licensed under GPL-3.0 like the rest of the project.
 
+## Keeping the docs true (people and AI coding agents alike)
+
+A pull request is finished only when the documentation matches the change. In the same PR:
+
+- **Retire what you fulfilled.** If this file or a README says something is wanted, planned or "for now" (for example "the launcher icon is a simple generic vector; a professional icon is welcome"), update or delete that text once your change delivers it.
+- **Behaviour changed?** Update the Features and Privacy text, and retake the screenshots in `docs/screenshots/` that changed (Jerusalem as the place, sample Hebrew events, no personal data, no status bar).
+- **Two languages, one truth.** Keep `README.md` and `README.he.md` in step, and the English and Hebrew halves of this file.
+- **Tests.** Add or adjust unit tests, and the on-device tests in `tools/e2e/`, for what you changed.
+
+**Who decides.** Anyone may open a pull request, from a fork or a branch. Only the maintainer reviews, approves and merges, and only the maintainer creates tags and releases. Please do not push to `main`, add dependencies, or touch the release workflow or signing without discussing it in an issue first.
+
+**If an AI agent wrote the change,** say so in the PR description and list what it ran (build, unit tests, on-device tests). Agents must follow every rule in this file, must not invent test results, and must never include secrets, keys or personal data (for example a real location in a screenshot).
+
 ---
 
 ## עברית
@@ -53,3 +66,16 @@ By contributing you agree that your work is licensed under GPL-3.0 like the rest
 3. שמרו על pull request קטן ועל נושא אחד; תארו מה שיניתם ואיך בדקתם, והוסיפו צילום מסך לשינוי חזותי.
 
 בתרומתכם אתם מסכימים שהעבודה תהיה ברישיון GPL-3.0 כמו שאר הפרויקט.
+
+### שמירה על תיעוד נכון (לבני אדם ולסוכני בינה מלאכותית)
+
+pull request הוא גמור רק כשהתיעוד תואם את השינוי. באותו PR:
+
+- **למחוק את מה שכבר התקיים.** אם בקובץ הזה או ב־README כתוב שמשהו מבוקש, מתוכנן או "בינתיים" (למשל "אייקון האפליקציה הוא וקטור כללי פשוט; אייקון מקצועי יתקבל בברכה"), עדכנו או מחקו את הטקסט ברגע שהשינוי שלכם מספק אותו.
+- **התנהגות השתנתה?** עדכנו את טקסט התכונות והפרטיות, וצלמו מחדש את צילומי המסך ב־`docs/screenshots/` שהשתנו (ירושלים כמקום, אירועים לדוגמה בעברית, בלי מידע אישי ובלי שורת סטטוס).
+- **שתי שפות, אמת אחת.** שמרו על התאמה בין `README.md` ל־`README.he.md`, ובין החלק האנגלי והעברי של הקובץ הזה.
+- **בדיקות.** הוסיפו או עדכנו בדיקות יחידה ובדיקות על מכשיר ב־`tools/e2e/` עבור מה ששיניתם.
+
+**מי מחליט.** כל אחד יכול לפתוח pull request, מ־fork או מענף. רק המתחזק בודק, מאשר וממזג, ורק הוא יוצר תגיות וגרסאות. בבקשה אל תדחפו ל־`main`, אל תוסיפו תלויות ואל תיגעו בתהליך השחרור או בחתימה בלי לדון בכך קודם ב־issue.
+
+**אם סוכן בינה מלאכותית כתב את השינוי,** ציינו זאת בתיאור ה־PR ורשמו מה הוא הריץ (בנייה, בדיקות יחידה, בדיקות על מכשיר). סוכנים חייבים לציית לכל כלל בקובץ הזה, אסור להם להמציא תוצאות בדיקה, ואסור שיכללו סודות, מפתחות או מידע אישי (למשל מיקום אמיתי בצילום מסך).
