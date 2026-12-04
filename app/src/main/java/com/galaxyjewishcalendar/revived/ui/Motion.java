@@ -21,6 +21,9 @@ public final class Motion {
     // Home screen: month-swipe settle (by release speed, clamped), snap back, today pill, mode toggle, grid fade-through.
     public static final long SETTLE_MIN = 120, SETTLE_MAX = 220, SNAP_BACK = 150, TODAY_IN = 170, TODAY_OUT = 130, TOGGLE = 140, GRID_OUT = 70, GRID_IN = 90;
     public static final float COMMIT_FRACTION = 0.25f, FLING_DP = 500, TODAY_SCALE = 0.8f;
+    // Elements that appear and disappear: vertical, small, text never fades out.
+    public static final long ROW_IN = 180, ROW_OUT = 130, SELECT_IN = 120, SELECT_OUT = 90, TEXT_IN = 120, SNACK_IN = 180, SNACK_OUT = 130, PRESS_IN = 80, PRESS_OUT = 120;
+    public static final float ROW_SHIFT_DP = 20, TEXT_SHIFT_DP = 6, SNACK_SHIFT_DP = 24, PRESS_SCALE = 0.94f, TEXT_FROM_ALPHA = 0.4f, SELECT_FROM_SCALE = 0.85f;
     public static final TimeInterpolator SETTLE = new DecelerateInterpolator(1.5f), // no overshoot
             FAST_OUT_SLOW_IN = new PathInterpolator(0.4f, 0f, 0.2f, 1f),
             LINEAR_OUT_SLOW_IN = new PathInterpolator(0f, 0f, 0.2f, 1f),
