@@ -21,6 +21,7 @@ public final class Sheet extends FrameLayout {
     private final LinearLayout body;
     private Runnable onDismiss;
     private boolean closing;
+    private Object owner; // who put the current content in (see claim); body() starts fresh content, so it clears this
 
     public Sheet(Context c) {
         super(c);
@@ -62,8 +63,14 @@ public final class Sheet extends FrameLayout {
         addView(panel, pp);
     }
 
-    /** The column the content goes into. */
-    public LinearLayout body() { return body; }
+    /** The column the content goes into. Asking for it means new content is coming, so any earlier owner is forgotten. */
+    public LinearLayout body() { owner = null; return body; }
+
+    /** Marks the content just built as belonging to {@code who}, so it can later tell whether it is still the one on show. */
+    public void claim(Object who) { owner = who; }
+
+    /** True when the sheet is on show and its content is still the one {@code who} built. */
+    public boolean isShowing(Object who) { return isShowing() && owner == who; }
 
     public boolean isShowing() { return getVisibility() == VISIBLE && !closing; }
 
@@ -90,6 +97,7 @@ public final class Sheet extends FrameLayout {
             if (!closing) return; // show() was called again while closing
             setVisibility(GONE);
             closing = false;
+            owner = null;
             body.removeAllViews();
             if (onDismiss != null) onDismiss.run();
         };

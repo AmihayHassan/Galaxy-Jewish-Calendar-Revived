@@ -44,8 +44,12 @@ public final class DayEventsSheet {
         sheet.show();
     }
 
+    /** Redraw, but only if the day list is what the sheet shows right now (not a menu or picker that came after it). */
+    public void refreshIfOpen() { if (sheet.isShowing(this)) refresh(); }
+
     public void refresh() {
         LinearLayout b = sheet.body();
+        sheet.claim(this);
         b.removeAllViews();
         List<Event> events = store.on(day);
         HolidayInfo info = HolidayInfo.of(day.getYear(), day.getMonthValue(), day.getDayOfMonth());

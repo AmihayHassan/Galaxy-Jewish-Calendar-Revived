@@ -11,11 +11,11 @@ import com.galaxyjewishcalendar.revived.R;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Shows the reminder notification, then schedules the next one. Also restores all alarms after boot / app update. */
+/** Shows the reminder notification, then schedules the next one. Also restores all alarms after boot, app update and a time zone change (the event times are wall-clock times, so the moments move). */
 public final class ReminderReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent intent) {
         String action = intent.getAction();
-        if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
             Reminders.scheduleAll(c);
             return;
         }

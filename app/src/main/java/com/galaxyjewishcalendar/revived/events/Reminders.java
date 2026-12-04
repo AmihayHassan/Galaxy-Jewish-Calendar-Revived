@@ -44,7 +44,7 @@ public final class Reminders {
         if (am != null) am.cancel(intent(c, id));
     }
 
-    /** After boot or an app update: all alarms are gone, set them again. */
+    /** After boot or an app update all alarms are gone; after a time zone change they sit at the old moments. Set them all again. */
     public static void scheduleAll(Context c) {
         EventStore store = new EventStore(c);
         try { for (Event e : store.all()) schedule(c, e); } finally { store.close(); }

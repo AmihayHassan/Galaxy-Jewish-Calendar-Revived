@@ -147,11 +147,40 @@ final class EventsController {
         Reminders.cancel(activity, e.id);
         home.render(0);
         String label = (e.title.isEmpty() ? "ללא כותרת" : e.title) + (e.repeat == Event.Repeat.ONCE ? "" : " (כל החזרות)");
-        snack.show("נמחק: " + label, () -> {
+        offerUndo("נמחק: " + label, () -> {
             store.restore(e);
             Reminders.schedule(activity, e);
             home.render(0);
-            if (day != null && sheet.isShowing()) day.refresh();
+        });
+    }
+
+    private static final int MAX_UNDO = 5;
+    private static final long UNDO_MS = 30_000;
+
+    private static final class Undo {
+        final String msg;
+        final Runnable restore;
+        final long at = android.os.SystemClock.elapsedRealtime(); // monotonic: a changed phone clock must not keep or kill an undo
+        Undo(String msg, Runnable restore) { this.msg = msg; this.restore = restore; }
+    }
+
+    private final java.util.ArrayDeque<Undo> undos = new java.util.ArrayDeque<>(); // newest first
+
+    /** "Deleted" message with an Undo button. Earlier deletions stay undoable: after each undo the message of the one before comes back (up to 5, for 30 s). */
+    private void offerUndo(String msg, Runnable restore) {
+        undos.push(new Undo(msg, restore));
+        while (undos.size() > MAX_UNDO) undos.removeLast();
+        showUndo();
+    }
+
+    private void showUndo() {
+        if (undos.isEmpty() || android.os.SystemClock.elapsedRealtime() - undos.peek().at > UNDO_MS) { undos.clear(); return; } // older ones are older still
+        Undo u = undos.peek();
+        snack.show(u.msg, () -> {
+            undos.pop();
+            u.restore.run();
+            day.refreshIfOpen();
+            showUndo();
         }, sheet.isShowing());
     }
 
@@ -163,11 +192,10 @@ final class EventsController {
             for (Event e : events) { store.delete(e.id); Reminders.cancel(activity, e.id); }
             home.render(0);
             day.show(d);
-            snack.show("נמחקו " + events.size() + " אירועים", () -> {
+            offerUndo("נמחקו " + events.size() + " אירועים", () -> {
                 for (Event e : events) { store.restore(e); Reminders.schedule(activity, e); }
                 home.render(0);
-                if (sheet.isShowing()) day.refresh();
-            }, true);
+            });
         });
     }
 

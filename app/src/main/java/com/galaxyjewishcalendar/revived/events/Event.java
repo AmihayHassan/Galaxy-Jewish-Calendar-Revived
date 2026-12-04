@@ -39,7 +39,7 @@ public final class Event {
 
     public Event copy() { return new Event(id, title, start, startMin, end, endMin, repeat, reminder); }
 
-    public static String hhmm(int minutes) { return String.format("%02d:%02d", minutes / 60, minutes % 60); }
+    public static String hhmm(int minutes) { return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60); }
 
     /** True when the event takes place on this day. */
     public boolean occursOn(LocalDate d) {
