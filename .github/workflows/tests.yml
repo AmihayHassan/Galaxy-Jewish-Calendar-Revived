@@ -1,0 +1,33 @@
+name: Tests
+
+# The same unit and UI tests you run locally (`./gradlew testDebugUnitTest`, Robolectric on the JVM, no phone), on every pull request and every push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Unit and UI tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: app/build/reports/tests/testDebugUnitTest
