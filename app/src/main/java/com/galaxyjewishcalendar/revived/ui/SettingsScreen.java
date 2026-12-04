@@ -32,6 +32,7 @@ public final class SettingsScreen extends LinearLayout {
     private MonthModel.Mode mode = MonthModel.Mode.HEBREW;
     private GeoLocation place;
     private LocalDate selected = LocalDate.now();
+    private LocalDate previewDay = selected; // the day marked as selected in the preview (it only lives in the preview)
 
     public SettingsScreen(Context c, Prefs prefs) {
         super(c);
@@ -76,6 +77,7 @@ public final class SettingsScreen extends LinearLayout {
     /** Rebuild for the current screen tier and calendar mode (the other-date switch names the other calendar). */
     public void show(int tier, MonthModel.Mode mode, GeoLocation place, LocalDate selected) {
         this.selected = selected;
+        this.previewDay = selected;
         this.tier = tier;
         this.mode = mode;
         this.place = place;
@@ -116,9 +118,9 @@ public final class SettingsScreen extends LinearLayout {
     private void preview() {
         heading("תצוגה מקדימה");
         LinearLayout card = card();
-        MonthModel model = MonthModel.build(mode, MonthModel.monthStart(mode, selected), selected, LocalDate.now());
-        int row = 0; // the week of the day picked on the home screen
-        for (int i = 0; i < model.cells.size(); i++) if (model.cells.get(i).date.equals(selected)) row = i / 7;
+        MonthModel model = MonthModel.build(mode, MonthModel.monthStart(mode, previewDay), previewDay, LocalDate.now());
+        int row = 0; // the week of the day shown as selected
+        for (int i = 0; i < model.cells.size(); i++) if (model.cells.get(i).date.equals(previewDay)) row = i / 7;
         CellStyle style = new CellStyle(tier, prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(76f));
         LinearLayout strip = new LinearLayout(ctx);
         strip.setPadding(Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8));
@@ -132,7 +134,11 @@ public final class SettingsScreen extends LinearLayout {
             if (!cell.label.isEmpty() && views[c].measureLabel(cell.label) > maxWidth) two = true;
         }
         for (int c = 0; c < 7; c++) {
-            views[c].bind(model.cells.get(row * 7 + c), style, two);
+            MonthModel.Cell shown = model.cells.get(row * 7 + c);
+            views[c].bind(shown, style, two);
+            views[c].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            views[c].setClickable(true);
+            views[c].setOnClickListener(v -> { previewDay = shown.date; build(); }); // see how this day looks when it is selected
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 76), 1);
             lp.setMargins(Ui.dpi(ctx, 1.5f), 0, Ui.dpi(ctx, 1.5f), 0);
             strip.addView(views[c], lp); // first child is Sunday, at the right
@@ -140,7 +146,14 @@ public final class SettingsScreen extends LinearLayout {
         strip.setContentDescription("תצוגה מקדימה של שבוע בלוח לפי ההגדרות");
         strip.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         card.addView(strip);
-        card.addView(caption("כך ייראה השבוע של היום שנבחר, לפי ההגדרות שלמטה"));
+        card.addView(caption("כך ייראה השבוע, לפי ההגדרות שלמטה. לחצו על יום כדי לראות איך הוא נראה כשהוא נבחר"));
+        TextView today = Widgets.outline(ctx, "היום", Colors.WHITE, 44);
+        today.setContentDescription("הצג את היום הנוכחי בתצוגה המקדימה");
+        today.setOnClickListener(v -> { previewDay = LocalDate.now(); build(); });
+        LayoutParams tp = new LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dpi(ctx, 44));
+        tp.setMargins(Ui.dpi(ctx, 16), 0, Ui.dpi(ctx, 16), Ui.dpi(ctx, 12));
+        today.setPadding(Ui.dpi(ctx, 24), 0, Ui.dpi(ctx, 24), 0);
+        card.addView(today, tp);
     }
 
     /** The coming Friday's candle time with the minutes chosen below. */

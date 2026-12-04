@@ -96,7 +96,8 @@ public final class HomeScreen extends LinearLayout {
         thumb = new View(c);
         thumb.setBackground(Ui.round(c, Colors.SELECTED, 15));
         thumb.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        sw.addView(thumb, new FrameLayout.LayoutParams(pillW, LayoutParams.MATCH_PARENT));
+        // a bare View with MATCH_PARENT inside a wrap_content frame takes all the height on offer (the whole bar), so the thumb gets the pill height by hand
+        sw.addView(thumb, new FrameLayout.LayoutParams(pillW, Ui.dpi(c, 30), Gravity.CENTER_VERTICAL));
         modeRow = new LinearLayout(c);
         modeRow.addView(modeHeb, new LinearLayout.LayoutParams(pillW, LayoutParams.WRAP_CONTENT));
         modeRow.addView(modeGreg, new LinearLayout.LayoutParams(pillW, LayoutParams.WRAP_CONTENT));
@@ -612,6 +613,8 @@ public final class HomeScreen extends LinearLayout {
             if (toggleAnim == null) t.setTextColor(on ? Colors.WHITE : Colors.GRAY);
         }
         if (toggleAnim == null) thumb.setTranslationX(thumbX(heb ? modeHeb : modeGreg));
+        int h = modeHeb.getHeight(); // larger system fonts make the pills taller: the thumb follows
+        if (h > 0 && thumb.getLayoutParams().height != h) { thumb.getLayoutParams().height = h; thumb.requestLayout(); }
     }
 
     private float thumbX(View pill) { return modeRow.getLeft() + pill.getLeft() - thumb.getLeft(); }
@@ -643,7 +646,7 @@ public final class HomeScreen extends LinearLayout {
         a.start();
     }
 
-    /** The "היום" pill exists only when it can act: fades in when today is not shown, out when it is. */
+    /** The "היום" pill exists only when it can act: fades and grows in when today is not shown, and shrinks out when it is. */
     private void syncToday(boolean want) {
         int w = want ? 1 : 0;
         if (w == todayWanted) return;
@@ -652,13 +655,16 @@ public final class HomeScreen extends LinearLayout {
         todayBtn.animate().cancel(); // a reversal continues from the current alpha
         if (first || !Motion.enabled(ctx)) {
             todayBtn.setAlpha(w);
+            todayBtn.setScaleX(1f);
+            todayBtn.setScaleY(1f);
             todayBtn.setVisibility(want ? VISIBLE : INVISIBLE);
         } else if (want) {
+            if (todayBtn.getVisibility() != VISIBLE) { todayBtn.setAlpha(0f); todayBtn.setScaleX(Motion.TODAY_SCALE); todayBtn.setScaleY(Motion.TODAY_SCALE); }
             todayBtn.setVisibility(VISIBLE);
-            todayBtn.animate().alpha(1f).setDuration(Motion.TODAY_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+            todayBtn.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.TODAY_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
         } else {
             // INVISIBLE (not GONE) keeps the layout space and drops touch and TalkBack focus
-            todayBtn.animate().alpha(0f).setDuration(Motion.TODAY_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
+            todayBtn.animate().alpha(0f).scaleX(Motion.TODAY_SCALE).scaleY(Motion.TODAY_SCALE).setDuration(Motion.TODAY_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
                     .withEndAction(() -> todayBtn.setVisibility(INVISIBLE)).start();
         }
     }

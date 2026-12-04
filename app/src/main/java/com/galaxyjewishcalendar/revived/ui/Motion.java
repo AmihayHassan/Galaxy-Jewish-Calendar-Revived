@@ -19,8 +19,8 @@ public final class Motion {
     public static final float SHIFT_SCREEN = 0.20f, SHIFT_MONTH = 0.25f;
 
     // Home screen: month-swipe settle (by release speed, clamped), snap back, today pill, mode toggle, grid fade-through.
-    public static final long SETTLE_MIN = 120, SETTLE_MAX = 220, SNAP_BACK = 150, TODAY_IN = 120, TODAY_OUT = 90, TOGGLE = 140, GRID_OUT = 70, GRID_IN = 90;
-    public static final float COMMIT_FRACTION = 0.25f, FLING_DP = 500;
+    public static final long SETTLE_MIN = 120, SETTLE_MAX = 220, SNAP_BACK = 150, TODAY_IN = 170, TODAY_OUT = 130, TOGGLE = 140, GRID_OUT = 70, GRID_IN = 90;
+    public static final float COMMIT_FRACTION = 0.25f, FLING_DP = 500, TODAY_SCALE = 0.8f;
     public static final TimeInterpolator SETTLE = new DecelerateInterpolator(1.5f), // no overshoot
             FAST_OUT_SLOW_IN = new PathInterpolator(0.4f, 0f, 0.2f, 1f),
             LINEAR_OUT_SLOW_IN = new PathInterpolator(0f, 0f, 0.2f, 1f),
