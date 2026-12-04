@@ -33,7 +33,7 @@ The design is inspired by the Jewish calendar of the old Galaxy devices.
 
 ## Install
 
-Download the APK from the [Releases](../../releases) page and open it on the phone (Android 8 or newer; you may need to allow installing from your browser or file manager). Releases are built by GitHub Actions from a version tag and come with a `SHA256SUMS.txt` file. The first release is not out yet; until then, build it yourself (below).
+Download the APK from the [Releases](../../releases) page and open it on the phone (Android 8 or newer; you may need to allow installing from your browser or file manager). Releases are built by GitHub Actions from a version tag and come with a `SHA256SUMS.txt` file. You can also build it yourself (below).
 
 ## Privacy
 
@@ -53,8 +53,17 @@ The launcher icon is a simple generic vector calendar (`app/src/main/res/drawabl
 
 ### Tests
 
-- Unit tests (calendar, zmanim, events, `.ics`): `./gradlew testDebugUnitTest`.
-- On-device tests: connect a phone with USB debugging, install the debug APK and run `python tools/e2e/e2e.py` (Python 3, `adb` on the path or in the SDK folder). It drives the real app through uiautomator and prints one PASS/FAIL line per test; see the header of `tools/e2e/e2e.py`.
+- Unit and UI tests: `./gradlew testDebugUnitTest` (about 30 s, no phone). Besides the calendar, zmanim, events and `.ics` logic, it drives the real screens on the JVM with Robolectric (`app/src/test/.../ui/App*Test.java`): launch, swipe, wheels, creating, editing and deleting events, settings, export. Robolectric has no real pixels, text measurement or keyboard.
+- On-device tests (slower; for what only a real screen shows): connect a phone with USB debugging, install the debug APK and run `python tools/e2e/e2e.py` (Python 3, `adb` on the path or in the SDK folder). It drives the real app through uiautomator and prints one PASS/FAIL line per test; see the header of `tools/e2e/e2e.py`.
+
+## Known issues
+
+Small things found in review and not fixed yet (good first issues):
+
+- The undo button of a message bar does nothing useful if the day sheet it belongs to was closed in the meantime.
+- Only the last delete can be undone (one undo slot).
+- Reminders are not rescheduled when the phone's time zone changes.
+- Event times are formatted with the phone's default locale, so some locales show non-Western digits.
 
 ## Contributing
 

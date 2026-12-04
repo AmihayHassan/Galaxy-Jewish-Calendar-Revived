@@ -44,10 +44,19 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+        unitTests.includeAndroidResources = true // Robolectric loads the app's resources
+        unitTests.all {
+            testLogging {
+                events 'passed', 'failed', 'skipped' // one line per test; add -PtestLog to also see every tap and what was on screen
+                showStandardStreams = project.hasProperty('testLog')
+                exceptionFormat 'full'
+            }
+        }
     }
 }
 
 dependencies {
     implementation 'com.kosherjava:zmanim:2.5.0' // LGPL-2.1
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1' // UI tests on the JVM, no phone
 }

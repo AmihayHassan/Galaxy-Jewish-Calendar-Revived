@@ -20,8 +20,8 @@ Thanks for helping! This is a small, fast, clean-room Hebrew calendar for Androi
 
 ## Before you open a pull request
 
-1. Build and run the unit tests: `./gradlew testDebugUnitTest assembleDebug` (JDK 17, Android SDK 35).
-2. If you touched the UI and have a phone: `python tools/e2e/e2e.py` (see the header of that file).
+1. Build and run the unit and UI tests (no phone needed): `./gradlew testDebugUnitTest assembleDebug` (JDK 17, Android SDK 35). UI flows are Robolectric tests in `app/src/test/.../ui/`; extend `AppDriver`.
+2. Only if you touched something a real screen decides (layout, fonts, the keyboard, animation feel) and have a phone: `python tools/e2e/e2e.py` (see the header of that file).
 3. Keep the pull request small and about one thing; describe what you changed and how you checked it. Include a screenshot for visual changes.
 
 By contributing you agree that your work is licensed under GPL-3.0 like the rest of the project.
@@ -33,9 +33,11 @@ A pull request is finished only when the documentation matches the change. In th
 - **Retire what you fulfilled.** If this file or a README says something is wanted, planned or "for now" (for example "the launcher icon is a simple generic vector; a professional icon is welcome"), update or delete that text once your change delivers it.
 - **Behaviour changed?** Update the Features and Privacy text, and retake the screenshots in `docs/screenshots/` that changed (Jerusalem as the place, sample Hebrew events, no personal data, no status bar).
 - **Two languages, one truth.** Keep `README.md` and `README.he.md` in step, and the English and Hebrew halves of this file.
-- **Tests.** Add or adjust unit tests, and the on-device tests in `tools/e2e/`, for what you changed.
+- **Tests.** Add or adjust unit and UI tests (`app/src/test/`), and the on-device tests in `tools/e2e/` when a real screen matters, for what you changed.
 
 **Who decides.** Anyone may open a pull request, from a fork or a branch. Only the maintainer reviews, approves and merges, and only the maintainer creates tags and releases. Please do not push to `main`, add dependencies, or touch the release workflow or signing without discussing it in an issue first.
+
+**Releases and versions.** Releases are built only by GitHub Actions from a `vX.Y.Z` tag, on a clean machine, never on a developer's computer. The version comes from the tag. Patch (`0.1.x`) for fixes and ordinary improvements; minor (`0.x.0`) only for a really significant change; major only for a rewrite.
 
 **If an AI agent wrote the change,** say so in the PR description and list what it ran (build, unit tests, on-device tests). Agents must follow every rule in this file, must not invent test results, and must never include secrets, keys or personal data (for example a real location in a screenshot).
 
@@ -61,8 +63,8 @@ A pull request is finished only when the documentation matches the change. In th
 
 ### לפני pull request
 
-1. בנו והריצו את בדיקות היחידה: `./gradlew testDebugUnitTest assembleDebug` (JDK 17, Android SDK 35).
-2. אם שיניתם את הממשק ויש לכם טלפון: `python tools/e2e/e2e.py` (ראו את ראש הקובץ).
+1. בנו והריצו את בדיקות היחידה והממשק (בלי טלפון): `./gradlew testDebugUnitTest assembleDebug` (JDK 17, Android SDK 35). זרימות הממשק הן בדיקות Robolectric ב־`app/src/test/.../ui/`; הרחיבו את `AppDriver`.
+2. רק אם שיניתם משהו שמסך אמיתי קובע (פריסה, גופנים, מקלדת, תחושת האנימציה) ויש לכם טלפון: `python tools/e2e/e2e.py` (ראו את ראש הקובץ).
 3. שמרו על pull request קטן ועל נושא אחד; תארו מה שיניתם ואיך בדקתם, והוסיפו צילום מסך לשינוי חזותי.
 
 בתרומתכם אתם מסכימים שהעבודה תהיה ברישיון GPL-3.0 כמו שאר הפרויקט.
@@ -74,8 +76,10 @@ pull request הוא גמור רק כשהתיעוד תואם את השינוי. �
 - **למחוק את מה שכבר התקיים.** אם בקובץ הזה או ב־README כתוב שמשהו מבוקש, מתוכנן או "בינתיים" (למשל "אייקון האפליקציה הוא וקטור כללי פשוט; אייקון מקצועי יתקבל בברכה"), עדכנו או מחקו את הטקסט ברגע שהשינוי שלכם מספק אותו.
 - **התנהגות השתנתה?** עדכנו את טקסט התכונות והפרטיות, וצלמו מחדש את צילומי המסך ב־`docs/screenshots/` שהשתנו (ירושלים כמקום, אירועים לדוגמה בעברית, בלי מידע אישי ובלי שורת סטטוס).
 - **שתי שפות, אמת אחת.** שמרו על התאמה בין `README.md` ל־`README.he.md`, ובין החלק האנגלי והעברי של הקובץ הזה.
-- **בדיקות.** הוסיפו או עדכנו בדיקות יחידה ובדיקות על מכשיר ב־`tools/e2e/` עבור מה ששיניתם.
+- **בדיקות.** הוסיפו או עדכנו בדיקות יחידה וממשק (`app/src/test/`), ובדיקות על מכשיר ב־`tools/e2e/` כשמסך אמיתי חשוב, עבור מה ששיניתם.
 
 **מי מחליט.** כל אחד יכול לפתוח pull request, מ־fork או מענף. רק המתחזק בודק, מאשר וממזג, ורק הוא יוצר תגיות וגרסאות. בבקשה אל תדחפו ל־`main`, אל תוסיפו תלויות ואל תיגעו בתהליך השחרור או בחתימה בלי לדון בכך קודם ב־issue.
+
+**גרסאות ושחרורים.** גרסאות נבנות רק ב־GitHub Actions מתג `vX.Y.Z`, על מכונה נקייה, ולעולם לא במחשב של מפתח. מספר הגרסה בא מהתג. תיקון (`0.1.x`) לתיקונים ולשיפורים רגילים; משנית (`0.x.0`) רק לשינוי משמעותי באמת; ראשית רק לכתיבה מחדש.
 
 **אם סוכן בינה מלאכותית כתב את השינוי,** ציינו זאת בתיאור ה־PR ורשמו מה הוא הריץ (בנייה, בדיקות יחידה, בדיקות על מכשיר). סוכנים חייבים לציית לכל כלל בקובץ הזה, אסור להם להמציא תוצאות בדיקה, ואסור שיכללו סודות, מפתחות או מידע אישי (למשל מיקום אמיתי בצילום מסך).
