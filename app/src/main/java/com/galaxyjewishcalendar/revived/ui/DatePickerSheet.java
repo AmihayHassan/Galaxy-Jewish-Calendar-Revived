@@ -18,7 +18,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** "Go to date" sheet: calendar switch, three scroll-less columns (tap a neighbour), quick jump, typed fields. */
+/** "Go to date" sheet: calendar switch, three drag-scroll wheels, quick jump, typed fields. */
 public final class DatePickerSheet {
     private static final Unit[] UNITS = {Unit.DAY, Unit.WEEK, Unit.MONTH, Unit.YEAR};
     private static final String[] UNIT_NAME = {"יום", "שבוע", "חודש", "שנה"};
@@ -31,6 +31,11 @@ public final class DatePickerSheet {
     private Consumer<LocalDate> onPick;
     private EditText dayField, yearField;
     private boolean refreshing;
+    // the wheels live across refreshes: rebuilding them under the finger would end the drag
+    private boolean built;
+    private LinearLayout top, bottom;
+    private Wheel dayW, monW, yearW;
+    private FrameLayoutHolder holder;
     private String title = "מעבר לתאריך";
 
     public DatePickerSheet(Context c, Sheet sheet) {
@@ -46,9 +51,13 @@ public final class DatePickerSheet {
         this.today = today;
         this.onPick = onPick;
         unit = 0;
+        built = false;
         refresh();
         sheet.show();
     }
+
+    /** A wheel step happened (redraw) or hit the end of its range. */
+    private boolean moved(boolean changed) { if (changed) refresh(); return changed; }
 
     private TextView text(float sp, int color, Typeface face) {
         TextView t = new TextView(ctx);
@@ -76,8 +85,30 @@ public final class DatePickerSheet {
 
     private void refresh() {
         refreshing = true;
-        LinearLayout b = sheet.body();
-        b.removeAllViews();
+        if (!built) {
+            LinearLayout body = sheet.body();
+            body.removeAllViews();
+            top = new LinearLayout(ctx);
+            top.setOrientation(LinearLayout.VERTICAL);
+            bottom = new LinearLayout(ctx);
+            bottom.setOrientation(LinearLayout.VERTICAL);
+            dayW = new Wheel(ctx, "יום", s -> { int was = model.day(); model.setDay(was + s); return moved(model.day() != was); });
+            monW = new Wheel(ctx, "חודש", s -> { int was = model.monthIndex(); model.setMonthIndex(was + s); return moved(model.monthIndex() != was); });
+            yearW = new Wheel(ctx, "שנה", s -> { int was = model.year(); model.setYear(was + s); return moved(model.year() != was); });
+            LinearLayout cols = row();
+            cols.setBaselineAligned(false);
+            cols.addView(dayW, weight(1f, 200, 4));
+            cols.addView(monW, weight(1.4f, 200, 4));
+            cols.addView(yearW, weight(1.2f, 200, 4));
+            holder = new FrameLayoutHolder(ctx, cols);
+            body.addView(top);
+            body.addView(holder.view());
+            body.addView(bottom);
+            built = true;
+        }
+        top.removeAllViews();
+        bottom.removeAllViews();
+        LinearLayout b = top;
         boolean heb = model.mode() == Mode.HEBREW;
         LocalDate d = model.date();
 
@@ -102,22 +133,20 @@ public final class DatePickerSheet {
         b.addView(modes);
         space(b, 14);
 
-        // three columns, five rows each; the middle row is the chosen value
-        LinearLayout cols = row();
-        cols.setBaselineAligned(false);
-        FrameLayoutHolder holder = new FrameLayoutHolder(ctx, cols);
+        // three wheels, five rows each; the middle row is the chosen value
         int day = model.day(), dayCount = model.dayCount(), mi = model.monthIndex(), year = model.year();
         List<String> months = model.monthNames();
-        cols.addView(column(5, o -> {
-            int v = day + o;
-            return v >= 1 && v <= dayCount ? model.dayText(v) : "";
-        }, o -> { model.setDay(day + o); refresh(); }), weight(1f, 200, 4));
-        cols.addView(column(5, o -> {
-            int v = mi + o;
-            return v >= 0 && v < months.size() ? months.get(v) : "";
-        }, o -> { model.setMonthIndex(mi + o); refresh(); }), weight(1.4f, 200, 4));
-        cols.addView(column(5, o -> model.yearText(year + o), o -> { model.setYear(year + o); refresh(); }), weight(1.2f, 200, 4));
-        b.addView(holder.view());
+        String[] dl = new String[5], ml = new String[5], yl = new String[5];
+        for (int i = 0; i < 5; i++) {
+            int o = i - 2;
+            dl[i] = day + o >= 1 && day + o <= dayCount ? model.dayText(day + o) : "";
+            ml[i] = mi + o >= 0 && mi + o < months.size() ? months.get(mi + o) : "";
+            yl[i] = model.yearText(year + o);
+        }
+        dayW.setLabels(dl);
+        monW.setLabels(ml);
+        yearW.setLabels(yl);
+        b = bottom;
         space(b, 14);
 
         // quick jump
@@ -187,32 +216,6 @@ public final class DatePickerSheet {
         }
 
         View view() { return f; }
-    }
-
-    private interface Label { String at(int offset); }
-
-    private interface Pick { void at(int offset); }
-
-    private View column(int n, Label label, Pick pick) {
-        LinearLayout col = new LinearLayout(ctx);
-        col.setOrientation(LinearLayout.VERTICAL);
-        for (int o = -2; o <= 2; o++) {
-            final int off = o;
-            String s = label.at(off);
-            TextView t = text(off == 0 ? 22 : 17, off == 0 ? Colors.WHITE : Math.abs(off) == 1 ? Colors.GRAY : 0xFF8A93A3,
-                    off == 0 ? Typeface.DEFAULT_BOLD : Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            t.setText(s);
-            t.setGravity(Gravity.CENTER);
-            t.setSingleLine(true);
-            t.setMinHeight(Ui.dpi(ctx, 40));
-            if (!s.isEmpty() && off != 0) {
-                t.setBackground(Ui.ripple(ctx, 0x00000000, 14));
-                t.setClickable(true);
-                t.setOnClickListener(v -> pick.at(off));
-            }
-            col.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 40)));
-        }
-        return col;
     }
 
     private TextView modePill(String label, Mode m) {

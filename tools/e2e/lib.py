@@ -1,7 +1,7 @@
 """Tiny adb + uiautomator driver. Finds views by text / content-description, so tests need no screenshots."""
 import os, re, subprocess, time, xml.etree.ElementTree as ET
 
-PKG = "com.galaxyjewishcalendar.revived"
+PKG = "com.galaxyjewishcalendar.revived.debug"
 ADB = os.environ.get("ADB", os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"))
 OUT = os.path.join(os.path.dirname(__file__), "out")
 os.makedirs(OUT, exist_ok=True)
@@ -172,7 +172,7 @@ def start(clear=False, extra_wait=0.6, extra=""):
         for p in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"):
             sh(f"pm grant {PKG} android.permission.{p}")
     adb("logcat", "-c")
-    sh(f"am start -n {PKG}/.MainActivity {extra}")
+    sh(f"am start -n {PKG}/com.galaxyjewishcalendar.revived.MainActivity {extra}")
     time.sleep(extra_wait)
     wait("זמני היום", timeout=10)
 

@@ -33,6 +33,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix '.debug' // installs next to the signed release, so testing never touches a real install
+        }
         release {
             minifyEnabled false
             if (System.getenv('KEYSTORE_FILE')) signingConfig signingConfigs.release

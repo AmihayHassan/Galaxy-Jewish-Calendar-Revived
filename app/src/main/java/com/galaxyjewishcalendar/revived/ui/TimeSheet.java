@@ -85,8 +85,8 @@ public final class TimeSheet {
 
         LinearLayout cols = new LinearLayout(ctx);
         cols.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // time reads left to right
-        hourWheel = new Wheel(ctx, "שעות", d -> { h = ((h + d) % 24 + 24) % 24; sync(); });
-        minWheel = new Wheel(ctx, "דקות", d -> { m = ((m + d) % 60 + 60) % 60; sync(); }); // minutes wrap without carrying into the hour
+        hourWheel = new Wheel(ctx, "שעות", d -> { h = ((h + d) % 24 + 24) % 24; sync(); return true; });
+        minWheel = new Wheel(ctx, "דקות", d -> { m = ((m + d) % 60 + 60) % 60; sync(); return true; }); // minutes wrap without carrying into the hour
         cols.addView(hourWheel, Widgets.weight(ctx, 1, -1, 4));
         cols.addView(minWheel, Widgets.weight(ctx, 1, -1, 4));
         b.addView(Widgets.wheelBand(ctx, cols));
@@ -191,119 +191,5 @@ public final class TimeSheet {
         f.setText(two(hour ? h : m));
         syncing = false;
         sync();
-    }
-
-    /** Five-row wheel: drag (40 dp per step, down = previous value) with a short fling, tap a neighbour, or TalkBack scroll actions. */
-    private static final class Wheel extends LinearLayout {
-        private static final int ROWS = 5;
-        private final TextView[] rows = new TextView[ROWS];
-        private final IntConsumer onStep;
-        private final String name;
-        private final int stepPx, slop;
-        private VelocityTracker tracker;
-        private float downY, lastY, acc;
-        private boolean dragging;
-        private int flingLeft, flingTotal, flingDir;
-        private final Runnable fling = new Runnable() {
-            @Override public void run() {
-                if (flingLeft <= 0) return;
-                onStep.accept(flingDir);
-                flingLeft--;
-                if (flingLeft > 0) postDelayed(this, 25 + 20L * (flingTotal - flingLeft) / flingTotal); // slows from 25 to ~45 ms
-            }
-        };
-
-        Wheel(Context c, String name, IntConsumer onStep) {
-            super(c);
-            this.name = name;
-            this.onStep = onStep;
-            stepPx = Ui.dpi(c, 40);
-            slop = ViewConfiguration.get(c).getScaledTouchSlop();
-            setOrientation(VERTICAL);
-            setContentDescription(name);
-            for (int i = 0; i < ROWS; i++) {
-                int off = i - 2;
-                TextView t = Widgets.text(c, off == 0 ? 24 : 19, off == 0 ? Colors.WHITE : Math.abs(off) == 1 ? Colors.GRAY : 0xFF8A93A3,
-                        off == 0 ? Typeface.DEFAULT_BOLD : Widgets.medium());
-                t.setGravity(Gravity.CENTER);
-                t.setSingleLine(true);
-                t.setFontFeatureSettings("tnum");
-                t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-                rows[i] = t;
-                addView(t, new LayoutParams(LayoutParams.MATCH_PARENT, stepPx));
-            }
-        }
-
-        void setLabels(String[] labels) {
-            for (int i = 0; i < ROWS; i++) rows[i].setText(labels[i]);
-            setContentDescription(name + " " + labels[2]);
-        }
-
-        @Override public boolean onTouchEvent(MotionEvent e) {
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    removeCallbacks(fling);
-                    flingLeft = 0;
-                    downY = lastY = e.getY();
-                    acc = 0;
-                    dragging = false;
-                    release();
-                    tracker = VelocityTracker.obtain();
-                    tracker.addMovement(e);
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    if (tracker == null) return true;
-                    tracker.addMovement(e);
-                    if (!dragging && Math.abs(e.getY() - downY) > slop) dragging = true;
-                    if (!dragging) return true;
-                    acc += e.getY() - lastY;
-                    lastY = e.getY();
-                    while (acc >= stepPx) { acc -= stepPx; onStep.accept(-1); }
-                    while (acc <= -stepPx) { acc += stepPx; onStep.accept(1); }
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    if (tracker == null) return true;
-                    if (dragging) {
-                        tracker.addMovement(e);
-                        tracker.computeCurrentVelocity(1000);
-                        float v = tracker.getYVelocity();
-                        flingTotal = flingLeft = Math.min(15, (int) (Math.abs(v) / (stepPx * 6)));
-                        flingDir = v > 0 ? -1 : 1;
-                        if (flingLeft > 0) postDelayed(fling, 25);
-                    } else {
-                        int off = (int) (downY / stepPx) - 2;
-                        for (int i = 0; i < Math.abs(off); i++) onStep.accept(off < 0 ? -1 : 1);
-                    }
-                    release();
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    release();
-                    return true;
-                default:
-                    return true;
-            }
-        }
-
-        private void release() {
-            if (tracker != null) { tracker.recycle(); tracker = null; }
-        }
-
-        @Override protected void onDetachedFromWindow() {
-            removeCallbacks(fling);
-            super.onDetachedFromWindow();
-        }
-
-        @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
-            super.onInitializeAccessibilityNodeInfo(info);
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
-        }
-
-        @Override public boolean performAccessibilityAction(int action, android.os.Bundle args) {
-            if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) { onStep.accept(1); return true; }
-            if (action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) { onStep.accept(-1); return true; }
-            return super.performAccessibilityAction(action, args);
-        }
     }
 }

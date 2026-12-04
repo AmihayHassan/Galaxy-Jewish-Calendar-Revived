@@ -35,18 +35,21 @@ def cell_label(d):
     return f"{d.day} ב{GREG_MONTHS[d.month - 1]} {d.year}"
 
 
-def clear_field(label, value, index=0):
+def clear_field(label, value, index=0, select_all=False):
+    """select_all: the field selects all its text when tapped (time fields), so typing replaces it. Deleting there would also trip the
+    "backspace in an empty minute field goes back to the hour" rule."""
     tap(label, exact=True, index=index)
-    sh("input keyevent KEYCODE_MOVE_END")
-    sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 12))
+    if not select_all:
+        sh("input keyevent KEYCODE_MOVE_END")
+        sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 12))
     type_text(value)
 
 
 def set_time(row_label, hh, mm):
     tap(row_label, exact=True)
     wait("אישור")
-    clear_field("שעה", f"{hh:02d}")
-    clear_field("דקות", f"{mm:02d}")
+    clear_field("שעה", f"{hh:02d}", select_all=True)
+    clear_field("דקות", f"{mm:02d}", select_all=True)
     hide_keyboard()
     tap("אישור", exact=True)
     time.sleep(0.5)
@@ -627,6 +630,67 @@ def t91_random_taps():
 
 
 # ---------- runner ----------
+
+
+def _field(desc):
+    return ([n.text for n in screen() if n.desc == desc] or [""])[0]
+
+
+def _wheel(prefix):
+    return [n for n in screen() if n.desc.startswith(prefix)][0]
+
+
+@test()
+def t32_time_wheel_drag_and_typing_rules():
+    start(clear=True)
+    tap("אירוע חדש")
+    wait("שמירה")
+    time.sleep(0.8)
+    tap("שעת התחלה", exact=True)
+    wait("אישור")
+    time.sleep(0.5)
+    before = int(_field("שעה"))
+    w = _wheel("שעות")
+    row = (w.box[3] - w.box[1]) // 5
+    swipe(w.cx, w.cy, w.cx, w.cy + 3 * row, 400)           # finger down = earlier hours
+    after = int(_field("שעה"))
+    ok((before - after) % 24 in (3, 4, 5), f"hour wheel drag: {before} -> {after}, expected about 3 steps back")
+    tap("שעה", exact=True)
+    type_text("7")                                         # 7 can only be 07: fills the hour and moves on to the minutes
+    ok(_field("שעה") == "07", f"typing 7 gave hour {_field('שעה')!r}, expected '07'")
+    type_text("6")                                         # goes to the minutes, where 6 can only be 06
+    ok(_field("שעה") == "07" and _field("דקות") == "06", f"typing 76 gave {_field('שעה')}:{_field('דקות')}, expected 07:06")
+
+
+@test()
+def t33_date_wheel_drag():
+    start(clear=True)
+    tap("עוד", exact=True)
+    tap("מעבר לתאריך")
+    time.sleep(0.8)
+    w = _wheel("יום ")
+    before = w.desc
+    row = (w.box[3] - w.box[1]) // 5
+    swipe(w.cx, w.cy, w.cx, w.cy + 2 * row, 400)
+    ok(_wheel("יום ").desc != before, "day wheel did not move when dragged")
+    back()
+    wait("חודש קדימה")
+
+
+@test()
+def t34_event_dot_and_today_pill():
+    lib.seed([("E2Edot", 9 * 60, 10 * 60, 0, 1)])
+    start(clear=False)
+    ok(any("יש אירועים" in n.desc for n in screen()), "no day cell reports having events")
+    ok(not has("חזרה להיום"), "the today pill should be hidden while today is shown")
+    cells = [n for n in screen() if n.desc.endswith(", נבחר") is False and n.clickable and n.desc and "," in n.desc and "היום" not in n.desc]
+    ok(bool(cells), "no day cell to tap")
+    tap_xy(cells[0].cx, cells[0].cy)
+    wait("חזרה להיום", timeout=3)
+    tap("חזרה להיום", exact=True)
+    wait("חזרה להיום", gone=True, timeout=3)
+
+
 def main(argv):
     if "--list" in argv:
         for n, f, s in TESTS:
