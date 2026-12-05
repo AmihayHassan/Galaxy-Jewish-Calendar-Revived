@@ -24,7 +24,7 @@ The design is inspired by the Jewish calendar of the old Galaxy devices.
 
 - Month view in Hebrew or Gregorian calendar, with the other date shown small in each day (optional) and holiday names or a dot.
 - Bottom card with the selected day, a line for Shabbat/holiday entry and exit, and the next event.
-- Times of day for the selected day (Or HaChaim: sunrise, latest Shema and prayer, midday, mincha, sunset, nightfall and more).
+- Times of day for the selected day (Or HaChaim: sunrise, latest Shema and prayer, midday, mincha, sunset, nightfall and more). The card says which method it follows; Mincha Gedola is 30 temporal minutes after midday.
 - Candle lighting minutes before sunset: 18 (default), presets, or your own number.
 - Events: one-time, daily, weekly, monthly and yearly (Gregorian or Hebrew), reminders by notification, delete with undo.
 - Go to any date by columns, quick jump or typing.

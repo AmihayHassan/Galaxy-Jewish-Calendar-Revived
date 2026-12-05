@@ -113,6 +113,8 @@ System font. Title 20 sp bold, body 17 sp, secondary 14 sp, button 16 sp bold, t
 
 Spacing steps are 4, 8, 12, 16, 20, 24 dp. Touch targets are at least 48 dp. A page body has 12 to 16 dp side padding, a card 20 dp. Every title bar is 56 dp high.
 
+**Leave enough margin, always.** Nothing touches an edge, a line or a neighbour. Inside a card: at least 14 dp of padding on every side, and 10 to 14 dp above and below a separating line. Between a card and what is around it: 12 dp. Between groups (a date block and a card, a card and a list): 16 dp. Text next to a line or a box edge gets at least 8 dp. When unsure, give more room, not less; a design that looks tight or "broken" is fixed with space, not by shrinking text. Check every new screen at a large font size too.
+
 ## Elevation & Depth
 
 Flat. Depth comes from the three background steps and from a dark scrim (55 % black) behind a card. No shadows on content.
@@ -140,6 +142,7 @@ Hebrew, short, plain words. A button says what it does ("שמירה", "מחיק�
 - **Title bar (`TopBar`):** 56 dp. A round 48 dp button at the start (right): back arrow on a page you navigate to, X on a form or card you leave. Then the title (20 sp bold). Optional actions at the end. Pages use the filled `bar` colour, cards the same bar without the fill. Never build a title bar by hand.
 - **Card (`Sheet`):** for glancing, reading or picking one value: no typing, no card on top of a card, nothing lost when dismissed. Pull down on the title or the top of the list, tap outside, the back gesture, the X, or the wide "סגירה" button at the bottom (thumb reach) all close it. Content that scrolls uses `Sheet.header()` for a fixed title.
 - **Full page:** for typing, several fields, unsaved changes, a live preview or a long scroll: the event form and settings. The form rises from the bottom like a card; settings slides in. Pages are closed only by their button or back, never by a gesture that could throw typed text away; a form with changes asks first.
+- **Collapsible detail card:** secondary details (the place card on the times card: coordinates and elevation) start collapsed behind one tappable row of at least 64 dp with a chevron at the end. Opening grows the height and fades the content (`Motion.reveal`) while the chevron turns 180°; the choice is kept while the app runs. TalkBack gets "מכווץ"/"מורחב", expand and collapse actions, and the details read as one block in full words.
 - **Primary button:** accent pill, 56 dp, one per screen. **Quiet button:** `button-quiet` pill, 48 dp.
 
 ## Do's and Don'ts
@@ -147,6 +150,7 @@ Hebrew, short, plain words. A button says what it does ("שמירה", "מחיק�
 - Do reuse `TopBar`, `Sheet`, `Widgets`, `Motion` and the tokens above.
 - Do add a Robolectric test (`app/src/test/.../ui/`) for new behaviour, and check it fails when the fix is removed.
 - Do keep touch targets at 48 dp and give every control a TalkBack description.
+- Do leave generous margins (see Layout). Separating lines use the `edge` colour so they can be seen, never `divider` on a card.
 - Don't add AppCompat, Material, Compose or another UI library.
 - Don't use a colour, radius or duration that is not in this file.
 - Don't animate with linear or bouncy curves, and don't animate whole unchanged areas.

@@ -83,6 +83,73 @@ public class TimesSheetTest extends AppDriver {
         assertTrue("but it counts as the end of the day", TimesScreen.eff(last) > 22 * 60);
     }
 
+    @Test public void saysWhichMethodTheTimesFollow() {
+        open(12 * 60);
+        assertTrue(dump(), has("חישוב לפי שיטת אור החיים"));
+    }
+
+    /** The details block of the place card (one TalkBack stop, described in full words): its view, on show or not. */
+    private View details() {
+        List<View> out = new ArrayList<>();
+        walk(activity.getWindow().getDecorView(), out);
+        for (View v : out) if (v instanceof ViewGroup && v.isFocusable() && v.getContentDescription() != null && v.getContentDescription().toString().startsWith("קו רוחב")) return v;
+        throw new AssertionError("no details block");
+    }
+
+    /** Every TextView in the window, also those hidden from TalkBack (the cells read as one block through the details description). */
+    private String allText() {
+        List<View> out = new ArrayList<>();
+        walk(activity.getWindow().getDecorView(), out);
+        StringBuilder b = new StringBuilder();
+        for (View v : out) if (v instanceof android.widget.TextView && v.isShown()) b.append(((android.widget.TextView) v).getText()).append('\n');
+        return b.toString();
+    }
+
+    private void motionOn() throws Exception { android.animation.ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, 1f); }
+
+    @Test public void placeCardStartsCollapsedAndOpensOnATap() {
+        open(12 * 60);
+        assertTrue("the row is there\n" + dump(), !findAll("מיקום: ", false).isEmpty());
+        assertTrue("and says it is collapsed\n" + dump(), has(", מכווץ"));
+        assertFalse("details hidden\n" + allText(), details().isShown());
+        assertFalse(allText(), allText().contains("קו רוחב"));
+        tap("מיקום: ");
+        assertTrue("opened\n" + allText(), details().isShown());
+        String d = allText() + dump();
+        for (String label : new String[] {"קו רוחב", "קו אורך", "גובה"}) assertTrue(label + "\n" + d, d.contains(label));
+        assertTrue("and says it is open\n" + dump(), has(", מורחב"));
+        assertTrue("two coordinates in degrees\n" + d, d.split("°", -1).length - 1 >= 2);
+        assertTrue("elevation in metres\n" + d, d.contains("\u00A0מ׳"));
+        assertTrue("latitude letter\n" + d, d.contains("°\u00A0צ׳") || d.contains("°\u00A0ד׳"));
+        assertTrue("longitude letters\n" + d, d.contains("°\u00A0מז׳") || d.contains("°\u00A0מע׳"));
+        assertTrue("TalkBack gets the full words\n" + d, d.contains("מעלות צפון") && d.contains("מעלות מזרח"));
+        tap("מיקום: ");
+        assertFalse("closed again\n" + allText(), details().isShown());
+    }
+
+    @Test public void placeCardOpensSmoothlyNotAllAtOnce() throws Exception {
+        open(12 * 60);
+        motionOn();
+        need("מיקום: ").performClick(); // no idle: the motion has only just started
+        View details = details();
+        assertTrue("on its way in, was alpha " + details.getAlpha(), details.getVisibility() == View.VISIBLE && details.getAlpha() < 0.5f);
+        advance(600);
+        assertEquals(1f, details.getAlpha(), 0.01f);
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, details.getLayoutParams().height);
+        need("מיקום: ").performClick();
+        advance(600);
+        assertEquals("closed at the end", View.GONE, details.getVisibility());
+    }
+
+    @Test public void methodLineIsCentredAboveTheDate() {
+        open(12 * 60);
+        android.widget.TextView method = null;
+        for (View v : findAll("חישוב לפי שיטת אור החיים", false)) if (v instanceof android.widget.TextView && v.isShown()) method = (android.widget.TextView) v;
+        assertTrue("the method line is on show\n" + dump(), method != null);
+        assertEquals("centred", android.view.Gravity.CENTER, method.getGravity());
+        assertTrue("above the date line", top(method, sheet()) < top(need("2026", false, 0), sheet()));
+    }
+
     @Test public void midDayPutsTheLineBetweenPassedAndComingTimes() {
         open(12 * 60);
         ViewGroup list = (ViewGroup) nowLine().getParent();

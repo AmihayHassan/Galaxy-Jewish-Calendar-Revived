@@ -22,7 +22,11 @@ public final class TimesScreen {
     private final Context ctx;
     private final Sheet sheet;
     private final LinearLayout list;
-    private final TextView dayLine, gregLine, placeLine;
+    private final TextView dayLine, gregLine;
+    private TextView placeName, lat, lon, elev;
+    private LinearLayout card, row, details;
+    private ImageView chevron;
+    private boolean expanded; // collapsed to start with; kept while the app runs
     private final LinearLayout col;
 
     public TimesScreen(Context c, Sheet sheet) {
@@ -30,19 +34,141 @@ public final class TimesScreen {
         this.sheet = sheet;
         col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
+        TextView method = text(15, Colors.MUTED, Typeface.DEFAULT); // under the title, centred and bright enough not to be skipped: it says why these times can differ from other sites
+        method.setText("חישוב לפי שיטת אור החיים");
+        method.setGravity(Gravity.CENTER);
+        method.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 4), Ui.dpi(c, 12), Ui.dpi(c, 14));
+        col.addView(method);
         LinearLayout head = new LinearLayout(c);
         head.setOrientation(LinearLayout.VERTICAL);
-        head.setPadding(Ui.dpi(c, 8), 0, Ui.dpi(c, 8), Ui.dpi(c, 12));
+        head.setPadding(Ui.dpi(c, 8), 0, Ui.dpi(c, 8), Ui.dpi(c, 16));
         dayLine = text(20, Colors.WHITE, Typeface.DEFAULT_BOLD);
         gregLine = text(15, Colors.GRAY, Typeface.DEFAULT);
-        placeLine = text(14, Colors.GRAY, Typeface.DEFAULT);
         head.addView(dayLine);
         head.addView(gregLine);
-        head.addView(placeLine);
         col.addView(head);
+        col.addView(placeCard(c), cardParams(c));
         list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
         col.addView(list);
+    }
+
+    private static LinearLayout.LayoutParams cardParams(Context c) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        p.setMargins(Ui.dpi(c, 8), 0, Ui.dpi(c, 8), Ui.dpi(c, 12));
+        return p;
+    }
+
+    /**
+     * The place card. Collapsed to start with: only the row (pin, name, chevron) shows; tapping it opens the details under it (latitude,
+     * longitude, elevation) and tapping again closes them. The choice is remembered while the app runs.
+     */
+    private LinearLayout placeCard(Context c) {
+        card = Widgets.column(c);
+        card.setBackground(Ui.round(c, Colors.BAR, 16));
+        row = Widgets.row(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dpi(c, 64));
+        row.setPadding(Ui.dpi(c, 14), Ui.dpi(c, 12), Ui.dpi(c, 14), Ui.dpi(c, 12));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setForeground(Ui.ripple(c, 0x00000000, 16));
+        ImageView pin = new ImageView(c);
+        pin.setImageResource(R.drawable.ic_pin);
+        pin.setScaleType(ImageView.ScaleType.CENTER);
+        pin.setBackground(Ui.round(c, Colors.SELECTED, 10));
+        pin.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(pin, new LinearLayout.LayoutParams(Ui.dpi(c, 40), Ui.dpi(c, 40)));
+        placeName = text(18, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        placeName.setPadding(0, 0, Ui.dpi(c, 14), 0); // right = start (the pin side) in this always right-to-left screen: the gap goes between pin and name
+        placeName.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(placeName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1)); // wraps to two lines at a big font
+        chevron = new ImageView(c);
+        chevron.setImageResource(R.drawable.ic_chev_down);
+        chevron.setColorFilter(Colors.MUTED);
+        chevron.setScaleType(ImageView.ScaleType.CENTER);
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(chevron, new LinearLayout.LayoutParams(Ui.dpi(c, 32), Ui.dpi(c, 32)));
+        row.setOnClickListener(v -> setExpanded(!expanded, true));
+        row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName("android.widget.Button");
+                info.addAction(expanded ? android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE
+                        : android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND);
+            }
+
+            @Override public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND && !expanded) { setExpanded(true, true); return true; }
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_COLLAPSE && expanded) { setExpanded(false, true); return true; }
+                return super.performAccessibilityAction(host, action, args);
+            }
+        });
+        card.addView(row);
+        details = Widgets.column(c);
+        details.setPadding(Ui.dpi(c, 16), 0, Ui.dpi(c, 16), Ui.dpi(c, 14));
+        details.setVisibility(View.GONE);
+        details.setFocusable(true); // one TalkBack stop, with the full words
+        View line = new View(c);
+        line.setBackgroundColor(Widgets.EDGE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(c, 1));
+        lp.setMargins(0, 0, 0, Ui.dpi(c, 12));
+        details.addView(line, lp);
+        boolean big = c.getResources().getConfiguration().fontScale >= 1.3f; // three columns would squeeze: stack them
+        LinearLayout cells = Widgets.row(c);
+        if (big) cells.setOrientation(LinearLayout.VERTICAL);
+        lat = cell(c, cells, "קו רוחב", false, big, 1.3f);
+        lon = cell(c, cells, "קו אורך", true, big, 1.3f);
+        elev = cell(c, cells, "גובה", true, big, 1f);
+        details.addView(cells);
+        card.addView(details, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return card;
+    }
+
+    private void setExpanded(boolean open, boolean animate) {
+        expanded = open;
+        if (animate) {
+            Motion.reveal(details, open);
+            chevron.animate().cancel();
+            chevron.animate().rotation(open ? 180f : 0f).setDuration(Motion.duration(ctx, Motion.CONTROL)).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+        } else {
+            details.setVisibility(open ? View.VISIBLE : View.GONE);
+            chevron.setRotation(open ? 180f : 0f);
+        }
+        describeRow();
+        row.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED);
+    }
+
+    private void describeRow() {
+        if (row != null && placeName != null) row.setContentDescription("מיקום: " + placeName.getText() + (expanded ? ", מורחב" : ", מכווץ. הקשה מציגה קו רוחב, קו אורך וגובה"));
+    }
+
+    /** "31.768°" without a sign (the direction letter says north/south, east/west). */
+    private static String degrees(double v) { return String.format(Locale.US, "%.3f°", Math.abs(v)); }
+
+    private TextView cell(Context c, LinearLayout into, String label, boolean divider, boolean stacked, float weight) {
+        LinearLayout cell = Widgets.column(c);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView l = text(14, Colors.MUTED, Typeface.DEFAULT);
+        TextView v = text(17, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        v.setPadding(0, Ui.dpi(c, 3), 0, 0);
+        l.setText(label);
+        l.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        l.setGravity(Gravity.CENTER); // a column's children fill its width: centre the text itself
+        v.setGravity(Gravity.CENTER);
+        v.setSingleLine();
+        v.setTextDirection(View.TEXT_DIRECTION_RTL); // number, degree sign, then the direction letter, in that reading order
+        cell.addView(l);
+        cell.addView(v);
+        if (divider && !stacked) {
+            View d = new View(c);
+            d.setBackgroundColor(Widgets.EDGE);
+            into.addView(d, new LinearLayout.LayoutParams(Ui.dpi(c, 1), LinearLayout.LayoutParams.MATCH_PARENT));
+        }
+        into.addView(cell, stacked ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                : new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)); // the two coordinates are wider: their value has a direction word
+        return v;
     }
 
     /** The fixed title row: the same bar as every page, without its fill. */
@@ -127,8 +253,16 @@ public final class TimesScreen {
         boolean isToday = shownToday;
         dayLine.setText(MonthModel.dayName(day) + " · " + MonthModel.hebrewFull(day));
         gregLine.setText(MonthModel.gregorianFull(day));
-        placeLine.setText(String.format(Locale.US, "%s · %.3f°, %.3f° · גובה %d מ׳", where.getLocationName(), where.getLatitude(),
-                where.getLongitude(), Math.round(where.getElevation())));
+        placeName.setText(where.getLocationName());
+        double la = where.getLatitude(), lo = where.getLongitude();
+        String laDir = la >= 0 ? "צפון" : "דרום", loDir = lo >= 0 ? "מזרח" : "מערב"; // a word, never a minus sign
+        lat.setText(degrees(la) + " " + (la >= 0 ? "צ׳" : "ד׳")); // abbreviations only (no room for words); no-break space so the letter never wraps alone
+        lon.setText(degrees(lo) + " " + (lo >= 0 ? "מז׳" : "מע׳"));
+        long el = Math.round(where.getElevation());
+        elev.setText(el + " מ׳"); // metres, short (the user's call; the experts preferred "מטר")
+        describeRow();
+        details.setContentDescription(String.format(Locale.US, "קו רוחב %.3f מעלות %s, קו אורך %.3f מעלות %s, גובה מעל פני הים %d מטרים",
+                Math.abs(la), laDir, Math.abs(lo), loDir, el));
 
         list.removeAllViews();
         List<ZmanimRows.Row> rows = ZmanimRows.of(day, where);
