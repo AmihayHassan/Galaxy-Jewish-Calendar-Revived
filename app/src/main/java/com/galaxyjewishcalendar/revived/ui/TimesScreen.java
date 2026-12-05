@@ -45,24 +45,11 @@ public final class TimesScreen {
         col.addView(list);
     }
 
-    /** The fixed title row: the title at the start (right) and a large close button at the end, where the old back arrow was. */
+    /** The fixed title row: the same bar as every page, without its fill. */
     private View titleBar() {
-        LinearLayout bar = new LinearLayout(ctx);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dpi(ctx, 20), 0, Ui.dpi(ctx, 12), Ui.dpi(ctx, 4));
-        TextView title = text(20, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
-        title.setText("זמני היום");
-        Ui.heading(title);
-        bar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        ImageView close = new ImageView(ctx);
-        close.setImageResource(R.drawable.ic_close);
-        close.setColorFilter(Colors.WHITE);
-        close.setScaleType(ImageView.ScaleType.CENTER);
-        close.setContentDescription("סגירה");
-        close.setBackground(Ui.ripple(ctx, 0x00000000, 24));
-        close.setClickable(true);
-        close.setOnClickListener(v -> sheet.dismiss());
-        bar.addView(close, new LinearLayout.LayoutParams(Ui.dpi(ctx, 48), Ui.dpi(ctx, 48)));
+        TopBar bar = new TopBar(ctx, R.drawable.ic_close, "סגירה", sheet::dismiss, false);
+        bar.setTitle("זמני היום");
+        bar.setLayoutParams(TopBar.size(ctx));
         return bar;
     }
 
@@ -112,6 +99,7 @@ public final class TimesScreen {
         LinearLayout body = sheet.body();
         if (col.getParent() != null) ((android.view.ViewGroup) col.getParent()).removeView(col);
         sheet.header().addView(titleBar());
+        sheet.showCloseButton();
         body.addView(col);
         sheet.claim(this);
         build(true);

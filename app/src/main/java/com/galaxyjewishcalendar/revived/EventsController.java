@@ -95,12 +95,12 @@ final class EventsController {
         if (sheet.isShowing()) sheet.dismiss();
         formOpen = true;
         form.open(e, d, formCallbacks, () -> closeForm(returnToDay));
-        Motion.slideIn(activity, form, root.getWidth());
+        Motion.riseIn(activity, form, root.getHeight());
     }
 
     private void closeForm(LocalDate reopenDay) {
         formOpen = false;
-        Motion.slideOut(activity, form, root.getWidth());
+        Motion.riseOut(activity, form, root.getHeight());
         if (reopenDay != null) day.show(reopenDay);
     }
 

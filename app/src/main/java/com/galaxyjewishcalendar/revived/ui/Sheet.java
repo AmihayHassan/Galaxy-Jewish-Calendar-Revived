@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 /**
  * Bottom sheet over the whole screen: dark scrim (tap to close) and a rounded panel with a handle. One sheet at a time per instance.
@@ -18,6 +19,7 @@ public final class Sheet extends FrameLayout {
     private final LinearLayout panel;
     private final LinearLayout body;
     private final ScrollView scroll;
+    private final TextView closeBtn; // optional wide button at the bottom (within thumb reach); body() turns it off, showCloseButton() on
     private final LinearLayout fixedTop; // content above the scrolling part that never scrolls away (a title); pulling down from it always closes
     private java.util.function.IntConsumer onSwipe; // sideways swipe on the content (+1 = finger moved right), set by whoever built it
     private Runnable onDismiss;
@@ -51,19 +53,41 @@ public final class Sheet extends FrameLayout {
         fixedTop = new LinearLayout(c);
         fixedTop.setOrientation(LinearLayout.VERTICAL);
         panel.addView(fixedTop, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        scroll = new ScrollView(c);
+        scroll = new ScrollView(c) {
+            @Override protected void onMeasure(int w, int h) { // leave room for the close button, which is measured after this
+                int size = MeasureSpec.getSize(h);
+                if (closeBtn.getVisibility() == VISIBLE && MeasureSpec.getMode(h) == MeasureSpec.AT_MOST) h = MeasureSpec.makeMeasureSpec(Math.max(0, size - Ui.dpi(ctx, 68)), MeasureSpec.AT_MOST);
+                super.onMeasure(w, h);
+            }
+        };
         scroll.setVerticalScrollBarEnabled(false);
         body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(Ui.dpi(c, 20), Ui.dpi(c, 4), Ui.dpi(c, 20), Ui.dpi(c, 24));
         scroll.addView(body, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         panel.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        closeBtn = new TextView(c);
+        closeBtn.setText("סגירה");
+        closeBtn.setTextSize(16);
+        closeBtn.setTextColor(Colors.WHITE);
+        closeBtn.setTypeface(Widgets.bold());
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setBackground(Ui.ripple(c, 0xFF2A3442, 24));
+        closeBtn.setClickable(true);
+        closeBtn.setVisibility(GONE);
+        closeBtn.setOnClickListener(v -> dismiss());
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(c, 48));
+        cp.setMargins(Ui.dpi(c, 20), Ui.dpi(c, 8), Ui.dpi(c, 20), Ui.dpi(c, 12));
+        panel.addView(closeBtn, cp);
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         addView(panel, pp);
     }
 
     /** The column the content goes into. Asking for it means new content is coming, so any earlier owner is forgotten. */
-    public LinearLayout body() { owner = null; onSwipe = null; fixedTop.removeAllViews(); return body; }
+    public LinearLayout body() { owner = null; onSwipe = null; fixedTop.removeAllViews(); closeBtn.setVisibility(GONE); return body; }
+
+    /** Adds a wide "close" button at the bottom of this content (call after body()). */
+    public void showCloseButton() { closeBtn.setVisibility(VISIBLE); }
 
     /** The part above the scrolling content (emptied by body()). */
     public LinearLayout header() { return fixedTop; }

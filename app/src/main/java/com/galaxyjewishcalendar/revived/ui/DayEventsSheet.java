@@ -53,6 +53,7 @@ public final class DayEventsSheet {
     private void refresh(int dir) {
         int h0 = sheet.heightNow(); // the panel slides from this height to the new one
         LinearLayout b = sheet.body();
+        sheet.showCloseButton();
         android.graphics.Bitmap before = dir != 0 && sheet.isShowing() ? Motion.snapshot(b) : null;
         sheet.claim(this);
         sheet.setOnSwipe(d -> { day = day.plusDays(d); refresh(d); }); // swipe the sheet for the next / previous day, like the arrows

@@ -8,7 +8,7 @@ Thanks for helping! This is a small, fast, clean-room Hebrew calendar for Androi
 
 - **Bugs and ideas:** open an issue. Say the phone, Android version and what you did; a screenshot helps. Reports in English or Hebrew are fine.
 - **A professional icon:** the launcher icon is a simple generic vector for now. An adaptive icon is two vector drawables in `app/src/main/res/drawable/`: `ic_launcher_foreground.xml` (108x108dp canvas, keep the important part inside the central 66dp) and `ic_launcher_monochrome.xml` (single colour, for themed icons); the background colour is `@color/ic_launcher_background`. Send the vector drawables plus the source (SVG or similar). It must be your own work, offered under GPL-3.0 (or CC0), and must not copy Samsung's or anyone else's artwork.
-- **Effects and animations:** keep them fast (about 200 ms or less, small, eased in and out with the curves in `ui/Motion.java`; the app is tiny and must feel instant), put durations in `ui/Motion.java`, and make them respect the system "remove animations" setting.
+- **Effects and animations:** keep them short (200-260 ms, small, eased in and out with the curves in `ui/Motion.java`; the app is tiny and must feel instant), put durations in `ui/Motion.java`, only move what changed, and make them respect the system "remove animations" setting. The look, spacing and motion rules are in [DESIGN.md](DESIGN.md).
 - **Code fixes:** see below.
 
 ## Rules of the project
@@ -16,6 +16,7 @@ Thanks for helping! This is a small, fast, clean-room Hebrew calendar for Androi
 - **Clean room.** Do not copy code, icons or strings from Samsung's calendar or any other app whose licence does not allow it. Do not look at decompiled code when contributing.
 - Plain Java and plain Android Views: no AppCompat, Material, Compose or other UI library. Avoid new dependencies.
 - The app is in Hebrew and always right to left. Keep the Hebrew wording, large touch targets (48dp or more), high contrast (the user base includes weak eyesight) and TalkBack labels.
+- Every screen follows [DESIGN.md](DESIGN.md): reuse `TopBar` for title bars, `Sheet` for cards, and the tokens in `ui/Colors.java` and `ui/Motion.java`. Cards are for short pick-or-read content; typing and unsaved work belong on a full page.
 - Logic that does not need Android belongs in `calendar/`, `zmanim/` or `events/` with JUnit tests.
 
 ## Before you open a pull request

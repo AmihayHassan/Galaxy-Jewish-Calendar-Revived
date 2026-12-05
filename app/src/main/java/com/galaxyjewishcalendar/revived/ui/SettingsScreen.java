@@ -44,25 +44,9 @@ public final class SettingsScreen extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(Colors.BG);
 
-        LinearLayout bar = new LinearLayout(c);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(Colors.BAR);
-        bar.setPadding(Ui.dpi(c, 4), 0, Ui.dpi(c, 12), 0);
-        addView(bar, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(c, 56)));
-        ImageView back = new ImageView(c);
-        back.setImageResource(R.drawable.ic_chev_right);
-        back.setColorFilter(Colors.WHITE);
-        back.setScaleType(ImageView.ScaleType.CENTER);
-        back.setContentDescription("חזרה");
-        back.setBackground(Ui.ripple(c, 0x00000000, 24));
-        back.setClickable(true);
-        back.setOnClickListener(v -> { if (onBack != null) onBack.run(); });
-        bar.addView(back, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
-        TextView title = text(20, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
-        title.setText("הגדרות");
-        title.setPadding(0, 0, Ui.dpi(c, 8), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
-        Ui.heading(title);
-        bar.addView(title);
+        TopBar bar = new TopBar(c, R.drawable.ic_chev_right, "חזרה", () -> { if (onBack != null) onBack.run(); }, true);
+        bar.setTitle("הגדרות");
+        addView(bar, TopBar.size(c));
 
         ScrollView scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);

@@ -225,7 +225,7 @@ public class ControlMotionTest extends AppDriver {
         launch();
         tapExact("אירועי היום");
         Sheet sheet = all(Sheet.class).get(0);
-        float x = sheet.getWidth() / 2f, y = sheet.getHeight() - 40;
+        float x = sheet.getWidth() / 2f, y = sheet.getHeight() - 260; // above the close button, which now sits at the bottom
         drag(sheet, x, y, x, y + 20, 4, 100);
         assertTrue("a small pull springs back", sheet.isShowing());
         drag(sheet, x, y - 200, x, y + 150, 6, 150); // from the middle of the panel to far below its top

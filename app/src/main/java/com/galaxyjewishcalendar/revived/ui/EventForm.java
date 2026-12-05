@@ -63,20 +63,9 @@ public final class EventForm extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(Colors.BG);
 
-        LinearLayout bar = Widgets.row(c);
-        bar.setBackgroundColor(Colors.BAR);
-        bar.setPadding(Ui.dpi(c, 4), 0, Ui.dpi(c, 8), 0);
-        addView(bar, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(c, 56)));
-        ImageView close = Widgets.icon(c, R.drawable.ic_close, Colors.WHITE, 48);
-        close.setContentDescription("סגירה");
-        close.setBackground(Ui.ripple(c, 0x00000000, 24));
-        close.setClickable(true);
-        close.setOnClickListener(v -> requestLeave());
-        bar.addView(close);
-        heading = Widgets.text(c, 22, Colors.WHITE, Widgets.medium());
-        heading.setPadding(0, 0, Ui.dpi(c, 8), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
-        Ui.heading(heading);
-        bar.addView(heading, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        TopBar bar = new TopBar(c, R.drawable.ic_close, "סגירה", this::requestLeave, true);
+        heading = bar.title();
+        addView(bar, TopBar.size(c));
         deleteBtn = Widgets.text(c, 16, Widgets.DANGER, Widgets.bold());
         deleteBtn.setText("מחק");
         deleteBtn.setGravity(Gravity.CENTER);
@@ -114,7 +103,7 @@ public final class EventForm extends LinearLayout {
             @Override public void onTextChanged(CharSequence s, int a, int b, int c2) { }
             @Override public void afterTextChanged(Editable s) {
                 if (working != null) working.title = s.toString();
-                if (titleError.getVisibility() == VISIBLE && !s.toString().trim().isEmpty()) { titleError.setVisibility(GONE); styleTitle(false); }
+                if (titleError.getVisibility() == VISIBLE && !s.toString().trim().isEmpty()) { Motion.reveal(titleError, false); styleTitle(false); }
             }
         });
         body.addView(titleField, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(c, 56)));
@@ -290,7 +279,7 @@ public final class EventForm extends LinearLayout {
         boolean bad = endBeforeStart();
         endDateBox.setBackground(boxBg(bad && endError.getVisibility() == VISIBLE));
         endTimeBox.setBackground(boxBg(bad && endError.getVisibility() == VISIBLE));
-        if (!bad) endError.setVisibility(GONE);
+        if (!bad) Motion.reveal(endError, false);
         repeatValue.setText(Event.REPEAT_LABEL[working.repeat.ordinal()]);
         reminderValue.setText(Event.REMINDER_LABEL[working.reminder]);
     }
@@ -371,9 +360,9 @@ public final class EventForm extends LinearLayout {
     private void trySave() {
         working.title = titleField.getText().toString().trim();
         boolean noTitle = working.title.isEmpty(), bad = endBeforeStart();
-        titleError.setVisibility(noTitle ? VISIBLE : GONE);
+        Motion.reveal(titleError, noTitle);
         styleTitle(noTitle);
-        endError.setVisibility(bad ? VISIBLE : GONE);
+        Motion.reveal(endError, bad);
         refresh();
         if (noTitle) { titleField.requestFocus(); return; }
         if (bad) return;

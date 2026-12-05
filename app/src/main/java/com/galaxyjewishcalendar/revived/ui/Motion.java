@@ -15,8 +15,8 @@ public final class Motion {
     private Motion() {}
 
     // Durations in ms (expert panel: nothing above 250). Tuned on the real phone later.
-    public static final long FADE_FAST = 100, FADE = 120, MONTH = 150, SHEET_OPEN = 200, SHEET_CLOSE = 150, SCREEN = 200, SCREEN_BACK = 160;
-    public static final float SHIFT_SCREEN = 0.20f, SHIFT_MONTH = 0.25f;
+    public static final long FADE_FAST = 100, FADE = 120, MONTH = 150, SHEET_OPEN = 200, SHEET_CLOSE = 150, SCREEN = 260, SCREEN_BACK = 200;
+    public static final float SHIFT_SCREEN = 0.20f, SHIFT_MONTH = 0.25f, RISE = 0.25f;
 
     // Home screen: month-swipe settle (by release speed, clamped), snap back, today pill, mode toggle, grid fade-through.
     public static final long SETTLE_MIN = 120, SETTLE_MAX = 220, SNAP_BACK = 150, TODAY_IN = 170, TODAY_OUT = 130, TOGGLE = 140, GRID_OUT = 70, GRID_IN = 90;
@@ -94,14 +94,76 @@ public final class Motion {
         if (!enabled(c)) { v.setTranslationX(0); v.setAlpha(1); return; }
         v.setTranslationX(parentWidth * SHIFT_SCREEN);
         v.setAlpha(0f);
-        v.animate().translationX(0).alpha(1f).setDuration(SCREEN).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        v.animate().translationX(0).alpha(1f).setDuration(SCREEN).setInterpolator(FAST_OUT_SLOW_IN).start();
     }
 
     /** Hide a screen layer the same way in reverse. */
+    private static final java.util.WeakHashMap<android.view.View, ValueAnimator> REVEALS = new java.util.WeakHashMap<>();
+
+    /** Shows or hides a line (an error message) by growing / shrinking it and fading, so what is below it glides instead of jumping. */
+    public static void reveal(android.view.View v, boolean show) {
+        if ((v.getVisibility() == android.view.View.VISIBLE) == show && REVEALS.get(v) == null) return;
+        ValueAnimator old = REVEALS.remove(v);
+        int from = old != null ? v.getLayoutParams().height : (show ? 0 : v.getHeight());
+        if (old != null) old.cancel();
+        android.view.View parent = (android.view.View) v.getParent();
+        if (!enabled(v.getContext()) || parent == null || parent.getWidth() == 0) {
+            v.getLayoutParams().height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+            v.setAlpha(1f);
+            v.setVisibility(show ? android.view.View.VISIBLE : android.view.View.GONE);
+            return;
+        }
+        v.getLayoutParams().height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(parent.getWidth(), android.view.View.MeasureSpec.AT_MOST), android.view.View.MeasureSpec.UNSPECIFIED);
+        int full = v.getMeasuredHeight();
+        int to = show ? full : 0;
+        if (show && v.getVisibility() != android.view.View.VISIBLE) { v.setAlpha(0f); v.setVisibility(android.view.View.VISIBLE); from = 0; }
+        ValueAnimator a = ValueAnimator.ofInt(from, to);
+        a.setDuration(show ? ROW_IN : ROW_OUT);
+        a.setInterpolator(FAST_OUT_SLOW_IN);
+        a.addUpdateListener(u -> {
+            int h = (int) u.getAnimatedValue();
+            v.getLayoutParams().height = h;
+            v.setAlpha(full == 0 ? 1f : Math.min(1f, h / (float) full));
+            v.requestLayout();
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+            @Override public void onAnimationCancel(android.animation.Animator x) { cancelled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator x) {
+                if (cancelled) return;
+                REVEALS.remove(v);
+                v.getLayoutParams().height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+                v.setAlpha(1f);
+                if (!show) v.setVisibility(android.view.View.GONE);
+                v.requestLayout();
+            }
+        });
+        REVEALS.put(v, a);
+        a.start();
+    }
+
+    /** A full page that rises from the bottom, like the cards (travels a quarter of the height while fading in). */
+    public static void riseIn(Context c, android.view.View v, int parentHeight) {
+        v.setVisibility(android.view.View.VISIBLE);
+        v.animate().cancel();
+        if (!enabled(c)) { v.setTranslationY(0); v.setAlpha(1); return; }
+        v.setTranslationY(parentHeight * RISE);
+        v.setAlpha(0f);
+        v.animate().translationY(0).alpha(1f).setDuration(CARD_IN).setInterpolator(FAST_OUT_SLOW_IN).start();
+    }
+
+    public static void riseOut(Context c, android.view.View v, int parentHeight) {
+        v.animate().cancel();
+        if (!enabled(c)) { v.setVisibility(android.view.View.GONE); return; }
+        v.animate().translationY(parentHeight * RISE).alpha(0f).setDuration(SCREEN_BACK).setInterpolator(FAST_OUT_SLOW_IN)
+                .withEndAction(() -> { v.setVisibility(android.view.View.GONE); v.setTranslationY(0); v.setAlpha(1f); }).start();
+    }
+
     public static void slideOut(Context c, android.view.View v, int parentWidth) {
         v.animate().cancel();
         if (!enabled(c)) { v.setVisibility(android.view.View.GONE); return; }
         v.animate().translationX(parentWidth * SHIFT_SCREEN).alpha(0f).setDuration(SCREEN_BACK)
-                .setInterpolator(new android.view.animation.AccelerateInterpolator()).withEndAction(() -> v.setVisibility(android.view.View.GONE)).start();
+                .setInterpolator(FAST_OUT_SLOW_IN).withEndAction(() -> v.setVisibility(android.view.View.GONE)).start();
     }
 }
