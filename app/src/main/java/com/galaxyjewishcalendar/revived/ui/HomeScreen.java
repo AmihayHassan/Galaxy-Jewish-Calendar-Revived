@@ -10,9 +10,7 @@ import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -56,6 +54,7 @@ public final class HomeScreen extends LinearLayout {
     private final TextView modeHeb, modeGreg, todayBtn, monthBtn, yearBtn;
     private final SwipeCard card;
     private final FrameLayout gridHost;
+    private final MonthSwipe swipe;
     private final View thumb;
     private final LinearLayout modeRow;
     private ValueAnimator toggleAnim;
@@ -177,6 +176,7 @@ public final class HomeScreen extends LinearLayout {
         LayoutParams gp = new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
         gp.topMargin = Ui.dpi(c, 3);
         body.addView(gridHost, gp);
+        swipe = new MonthSwipe(c, this, gridHost, pager());
 
         // ---- bottom card
         eventRow = new LinearLayout(c);
@@ -340,7 +340,7 @@ public final class HomeScreen extends LinearLayout {
         mode = m;
         anchor = MonthModel.monthStart(mode, selected);
         animateToggle();
-        if (gestureActive()) endGesture();
+        if (swipe.active()) swipe.end();
         MonthModel model = model();
         chrome(model);
         // fade-through: the grid content changes completely, so fade out, swap data, fade in
@@ -367,140 +367,35 @@ public final class HomeScreen extends LinearLayout {
 
     private void shiftMonth(int dir) { land(MonthModel.shiftMonth(mode, anchor, dir), dir); }
 
-    // Sideways swipe: the grid follows the finger and the neighbour month slides in beside it. The screen is right to left,
-    // so a finger moving right is "forward" (like turning a Hebrew book): the next month comes in from the left.
-    private float downX, downY, startTx;
-    private boolean dragging;
-    private int peekDir; // which neighbour the peek grid shows: +1 next, -1 previous, 0 none; it sits at -peekDir * width from the grid
-    private ValueAnimator settler;
-    private VelocityTracker velocity;
+    // Sideways swipe between months lives in MonthSwipe; this is what it needs from the screen.
+    private MonthSwipe.Pager pager() {
+        return new MonthSwipe.Pager() {
+            @Override public MonthGrid grid() { return grid; }
 
-    private boolean downOnGrid; // a month swipe has to start on the calendar itself, not on the card or the title
+            @Override public MonthGrid peek() { return peek; }
 
-    private boolean gestureActive() { return dragging || settler != null || peekDir != 0; }
-
-    private void track(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && velocity != null) { velocity.recycle(); velocity = null; }
-        if (velocity == null) velocity = VelocityTracker.obtain();
-        velocity.addMovement(e);
-    }
-
-    @Override public boolean onInterceptTouchEvent(MotionEvent e) {
-        track(e);
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                downX = e.getRawX(); downY = e.getRawY(); dragging = false;
-                int[] at = new int[2];
-                gridHost.getLocationOnScreen(at);
-                downOnGrid = downX >= at[0] && downX <= at[0] + gridHost.getWidth() && downY >= at[1] && downY <= at[1] + gridHost.getHeight();
-                if (downOnGrid && settler != null) { beginDrag(); return true; } // grabbed while settling
-                break;
-            case MotionEvent.ACTION_MOVE: {
-                float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                if (downOnGrid && Math.abs(dx) > ViewConfiguration.get(ctx).getScaledTouchSlop() && Math.abs(dx) > Math.abs(dy)) { beginDrag(); return true; }
-                break;
+            @Override public void fillPeek(int dir) {
+                LocalDate a = MonthModel.shiftMonth(mode, anchor, dir);
+                peek.setModel(withEventDots(MonthModel.build(mode, a, MonthModel.landOn(mode, a, selected), today)), style);
             }
-            default: break;
-        }
-        return false;
+
+            @Override public void rebuildGrid() { grid.setModel(model(), style); }
+
+            @Override public void commit(int dir) {
+                LocalDate a = MonthModel.shiftMonth(mode, anchor, dir);
+                selected = MonthModel.landOn(mode, a, selected);
+                anchor = a;
+                MonthGrid t = grid; grid = peek; peek = t;
+                grid.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+                peek.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                chrome(model());
+            }
+        };
     }
 
-    private void beginDrag() {
-        if (settler != null) { settler.removeAllListeners(); settler.removeAllUpdateListeners(); settler.cancel(); settler = null; }
-        grid.animate().cancel();
-        grid.setAlpha(1);
-        grid.setModel(model(), style); // a cancelled fade or slide may have left the grid half done
-        startTx = grid.getTranslationX();
-        dragging = true;
-        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-    }
+    @Override public boolean onInterceptTouchEvent(MotionEvent e) { return swipe.intercept(e); }
 
-    @Override public boolean onTouchEvent(MotionEvent e) {
-        track(e);
-        if (!dragging) return super.onTouchEvent(e);
-        int a = e.getActionMasked();
-        if (a == MotionEvent.ACTION_MOVE) drag(startTx + e.getRawX() - downX);
-        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-            velocity.computeCurrentVelocity(1000);
-            release(velocity.getXVelocity(), a == MotionEvent.ACTION_UP);
-            velocity.recycle();
-            velocity = null;
-            dragging = false;
-        }
-        return true;
-    }
-
-    private void drag(float tx) {
-        float w = grid.getWidth();
-        tx = Math.max(-w, Math.min(w, tx));
-        int side = tx > 0 ? 1 : tx < 0 ? -1 : 0;
-        if (side != 0 && side != peekDir) showPeek(side);
-        place(tx);
-    }
-
-    /** Grid at {@code tx}, the neighbour one width beyond it on the side the grid is moving away from. */
-    private void place(float tx) {
-        grid.setTranslationX(tx);
-        peek.setTranslationX(tx - peekDir * grid.getWidth());
-    }
-
-    private void showPeek(int dir) {
-        peekDir = dir;
-        LocalDate a = MonthModel.shiftMonth(mode, anchor, dir);
-        peek.setModel(withEventDots(MonthModel.build(mode, a, MonthModel.landOn(mode, a, selected), today)), style);
-        peek.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        peek.setTranslationX(grid.getTranslationX() - dir * grid.getWidth()); // before it becomes visible
-        peek.setVisibility(VISIBLE);
-    }
-
-    private void release(float vx, boolean allowCommit) {
-        float tx = grid.getTranslationX(), w = grid.getWidth();
-        int dir = tx > 0 ? 1 : tx < 0 ? -1 : 0;
-        // distance counts from where this grab started (so grabbing a settling grid and letting go does not flip months)
-        boolean far = (tx - startTx) * dir > Motion.COMMIT_FRACTION * w, fast = vx * dir > Ui.dp(ctx, Motion.FLING_DP);
-        boolean commit = allowCommit && dir != 0 && dir == peekDir && (far || fast);
-        if (commit) {
-            tx -= dir * w; // the neighbour becomes the grid; start from where it is now
-            commit(dir);
-            place(tx);
-        }
-        float dist = Math.abs(tx);
-        long ms = !commit ? Motion.SNAP_BACK
-                : Math.max(Motion.SETTLE_MIN, Math.min(Motion.SETTLE_MAX, (long) (1000 * dist / Math.max(1f, vx * dir > 0 ? Math.abs(vx) : 0f))));
-        if (!Motion.enabled(ctx) || dist == 0) { endGesture(); return; }
-        ValueAnimator a = ValueAnimator.ofFloat(tx, 0f);
-        a.setDuration(ms);
-        a.setInterpolator(Motion.SETTLE);
-        a.addUpdateListener(v -> place((float) v.getAnimatedValue()));
-        a.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator x) { settler = null; endGesture(); }
-        });
-        settler = a;
-        a.start();
-    }
-
-    /** The swiped-to month becomes the current one: new state and chrome now, the grids just swap roles. */
-    private void commit(int dir) {
-        LocalDate a = MonthModel.shiftMonth(mode, anchor, dir);
-        selected = MonthModel.landOn(mode, a, selected);
-        anchor = a;
-        MonthGrid t = grid; grid = peek; peek = t;
-        peekDir = -dir; // the old month is now on the other side
-        grid.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        peek.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        chrome(model());
-    }
-
-    /** Everything back to rest: grid centred, neighbour hidden, no running settle. */
-    private void endGesture() {
-        if (settler != null) { settler.removeAllListeners(); settler.removeAllUpdateListeners(); settler.cancel(); settler = null; }
-        dragging = false;
-        peekDir = 0;
-        peek.setVisibility(INVISIBLE);
-        peek.setTranslationX(0);
-        grid.setTranslationX(0);
-        grid.setAlpha(1);
-    }
+    @Override public boolean onTouchEvent(MotionEvent e) { return swipe.touch(e) || super.onTouchEvent(e); }
 
     private void shiftYear(int dir) { land(MonthModel.shiftYear(mode, anchor, dir), 0); } // year jumps only crossfade
 
@@ -544,7 +439,7 @@ public final class HomeScreen extends LinearLayout {
 
     /** Show the current state. {@code dir}: +1 next month, -1 previous, 0 no month slide. */
     public void render(int dir) {
-        if (gestureActive()) endGesture();
+        if (swipe.active()) swipe.end();
         MonthModel m = model();
         grid.setModel(m, style);
         chrome(m);
