@@ -24,7 +24,7 @@ The design is inspired by the Jewish calendar of the old Galaxy devices.
 
 - Month view in Hebrew or Gregorian calendar, with the other date shown small in each day (optional) and holiday names or a dot.
 - Bottom card with the selected day, a line for Shabbat/holiday entry and exit, and the next event.
-- Times of day for the selected day (Or HaChaim: sunrise, latest Shema and prayer, midday, mincha, sunset, nightfall and more). The card says which method it follows; Mincha Gedola is 30 temporal minutes after midday.
+- Times of day for the selected day (Or HaChaim: sunrise, latest Shema and prayer, midday, mincha, sunset, nightfall and more). The card says which method it follows, right under the title; a place card (closed until you tap it) shows the place name, latitude, longitude (directions as צ׳ ד׳ מז׳ מע׳) and elevation. Mincha Gedola is 30 temporal minutes after midday.
 - Candle lighting minutes before sunset: 18 (default), presets, or your own number.
 - Events: one-time, daily, weekly, monthly and yearly (Gregorian or Hebrew), reminders by notification, delete with undo.
 - Go to any date by columns, quick jump or typing.
@@ -44,7 +44,7 @@ The only permission that matters is location (to pick the place for the times an
 Needs JDK 17 and the Android SDK (platform 35).
 
 ```
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
 The APK is created in `app/build/outputs/apk/debug/`. Create `local.properties` with `sdk.dir=<path to your Android SDK>` if Gradle cannot find it.
@@ -54,7 +54,8 @@ The launcher icon is a simple generic vector calendar (`app/src/main/res/drawabl
 ### Tests
 
 - Unit and UI tests: `./gradlew testDebugUnitTest` (about 30 s, no phone). Besides the calendar, zmanim, events and `.ics` logic, it drives the real screens on the JVM with Robolectric (`app/src/test/.../ui/App*Test.java`): launch, swipe, wheels, creating, editing and deleting events, settings, export. Robolectric has no real pixels, text measurement or keyboard.
-- On-device tests (slower; for what only a real screen shows): connect a phone with USB debugging, install the debug APK and run `python tools/e2e/e2e.py` (Python 3, `adb` on the path or in the SDK folder). It drives the real app through uiautomator and prints one PASS/FAIL line per test; see the header of `tools/e2e/e2e.py`.
+- Lint: `./gradlew lintDebug`. CI runs it with the tests, and a lint error fails the build (for example a call to an Android function newer than Android 8).
+- On-device tests (slower; for what only a real screen shows): connect a phone with USB debugging, install the debug APK and run `python tools/e2e/e2e.py` (Python 3, `adb` on the path or in the SDK folder). It drives the real app through uiautomator and prints one PASS/FAIL line per test; see the header of `tools/e2e/e2e.py`. `python tools/e2e/screens.py` retakes the README screenshots the same way (fake time, Jerusalem, sample events).
 
 ## Contributing
 

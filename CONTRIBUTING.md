@@ -18,6 +18,7 @@ Thanks for helping! This is a small, fast, clean-room Hebrew calendar for Androi
 - The app is in Hebrew and always right to left. Keep the Hebrew wording, large touch targets (48dp or more), high contrast (the user base includes weak eyesight) and TalkBack labels.
 - Every screen follows [DESIGN.md](DESIGN.md): reuse `TopBar` for title bars, `Sheet` for cards, and the tokens in `ui/Colors.java` and `ui/Motion.java`. Cards are for short pick-or-read content; typing and unsaved work belong on a full page.
 - Logic that does not need Android belongs in `calendar/`, `zmanim/` or `events/` with JUnit tests.
+- Ask for today's date or the time of day through `Today`, never `LocalDate.now()` or `LocalTime.now()`, so a test can set the clock. A lint error fails the build.
 
 ## Before you open a pull request
 
@@ -38,7 +39,7 @@ A pull request is finished only when the documentation matches the change. In th
 
 **Who decides.** Anyone may open a pull request, from a fork or a branch. Only the maintainer reviews, approves and merges, and only the maintainer creates tags and releases. Please do not push to `main`, add dependencies, or touch the release workflow or signing without discussing it in an issue first.
 
-**Releases and versions.** Releases are built only by GitHub Actions from a `vX.Y.Z` tag, on a clean machine, never on a developer's computer. The version comes from the tag. Patch (`0.1.x`) for fixes and ordinary improvements; minor (`0.x.0`) only for a really significant change; major only for a rewrite.
+**Releases and versions.** Releases are built only by GitHub Actions from a `vX.Y.Z` tag, on a clean machine, never on a developer's computer. The version comes from the tag. Patch (`0.2.x`) for fixes and ordinary improvements; minor (`0.x.0`) only for a really significant change; major only for a rewrite.
 
 **If an AI agent wrote the change,** say so in the PR description and list what it ran (build, unit tests, on-device tests). Agents must follow every rule in this file, must not invent test results, and must never include secrets, keys or personal data (for example a real location in a screenshot).
 
@@ -52,7 +53,7 @@ A pull request is finished only when the documentation matches the change. In th
 
 - **באגים ורעיונות:** פתחו issue. כתבו איזה טלפון, איזו גרסת אנדרואיד ומה עשיתם; צילום מסך עוזר. אפשר בעברית או באנגלית.
 - **אייקון מקצועי:** האייקון הנוכחי הוא וקטור כללי פשוט. אייקון אדפטיבי הוא שני קבצי וקטור ב־`app/src/main/res/drawable/`: `ic_launcher_foreground.xml` (קנבס 108x108dp, החלק החשוב בתוך 66dp המרכזיים) ו־`ic_launcher_monochrome.xml` (צבע אחד, לאייקונים נושאיים); צבע הרקע הוא `@color/ic_launcher_background`. שלחו את קבצי הווקטור יחד עם המקור (SVG וכדומה). העבודה חייבת להיות שלכם, ברישיון GPL-3.0 (או CC0), ואסור שתעתיק יצירה של סמסונג או של מישהו אחר.
-- **אפקטים ואנימציות:** שיהיו מהירים (בערך 200 מילישניות ומטה, קטנות, עם האצה והאטה לפי העקומות ב־`ui/Motion.java`; האפליקציה זעירה וצריכה להרגיש מיידית), עם משכים בקובץ `ui/Motion.java`, ובהתחשבות בהגדרת המערכת "הסר אנימציות".
+- **אפקטים ואנימציות:** שיהיו מהירים (בערך 200–260 מילישניות, קטנות, עם האצה והאטה לפי העקומות ב־`ui/Motion.java`; האפליקציה זעירה וצריכה להרגיש מיידית), עם משכים בקובץ `ui/Motion.java`, ובהתחשבות בהגדרת המערכת "הסר אנימציות".
 - **תיקוני קוד:** ראו להלן.
 
 ### כללי הפרויקט
@@ -60,7 +61,9 @@ A pull request is finished only when the documentation matches the change. In th
 - **Clean room.** אין להעתיק קוד, אייקונים או מחרוזות מלוח השנה של סמסונג או מכל אפליקציה אחרת שהרישיון שלה אינו מתיר זאת, ואין להשתמש בקוד מפוענח.
 - Java פשוט ו־Views פשוטים של אנדרואיד: בלי AppCompat, Material, Compose או ספריית ממשק אחרת. כדאי להימנע מתלויות חדשות.
 - האפליקציה בעברית ותמיד מימין לשמאל. שמרו על הנוסח העברי, על כפתורים גדולים (48dp ומעלה), על ניגודיות גבוהה (חלק מהמשתמשים עם ראייה חלשה) ועל תוויות ל־TalkBack.
+- כל מסך עוקב אחרי [DESIGN.md](DESIGN.md): משתמשים ב־`TopBar` לשורות כותרת, ב־`Sheet` לכרטיסים, ובערכים של `ui/Colors.java` ו־`ui/Motion.java`. כרטיסים הם לתוכן קצר לבחירה או לקריאה; הקלדה ועבודה שלא נשמרה שייכות לעמוד מלא.
 - לוגיקה שאינה תלויה באנדרואיד שייכת ל־`calendar/`, `zmanim/` או `events/` עם בדיקות JUnit.
+- תאריך היום ושעת היום נשאלים דרך `Today`, לא דרך `LocalDate.now()` או `LocalTime.now()`, כדי שבדיקה תוכל לקבוע את השעון. שגיאת lint מכשילה את הבנייה.
 
 ### לפני pull request
 
@@ -81,6 +84,6 @@ pull request הוא גמור רק כשהתיעוד תואם את השינוי. �
 
 **מי מחליט.** כל אחד יכול לפתוח pull request, מ־fork או מענף. רק המתחזק בודק, מאשר וממזג, ורק הוא יוצר תגיות וגרסאות. בבקשה אל תדחפו ל־`main`, אל תוסיפו תלויות ואל תיגעו בתהליך השחרור או בחתימה בלי לדון בכך קודם ב־issue.
 
-**גרסאות ושחרורים.** גרסאות נבנות רק ב־GitHub Actions מתג `vX.Y.Z`, על מכונה נקייה, ולעולם לא במחשב של מפתח. מספר הגרסה בא מהתג. תיקון (`0.1.x`) לתיקונים ולשיפורים רגילים; משנית (`0.x.0`) רק לשינוי משמעותי באמת; ראשית רק לכתיבה מחדש.
+**גרסאות ושחרורים.** גרסאות נבנות רק ב־GitHub Actions מתג `vX.Y.Z`, על מכונה נקייה, ולעולם לא במחשב של מפתח. מספר הגרסה בא מהתג. תיקון (`0.2.x`) לתיקונים ולשיפורים רגילים; משנית (`0.x.0`) רק לשינוי משמעותי באמת; ראשית רק לכתיבה מחדש.
 
 **אם סוכן בינה מלאכותית כתב את השינוי,** ציינו זאת בתיאור ה־PR ורשמו מה הוא הריץ (בנייה, בדיקות יחידה, בדיקות על מכשיר). סוכנים חייבים לציית לכל כלל בקובץ הזה, אסור להם להמציא תוצאות בדיקה, ואסור שיכללו סודות, מפתחות או מידע אישי (למשל מיקום אמיתי בצילום מסך).

@@ -1,6 +1,6 @@
 name: Release APK
 
-# Runs only when a version tag is pushed (git tag v0.1.0 && git push origin v0.1.0). Nothing runs on ordinary pushes.
+# Runs only when a version tag is pushed (git tag v0.2.1 && git push origin v0.2.1). Nothing runs on ordinary pushes.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
