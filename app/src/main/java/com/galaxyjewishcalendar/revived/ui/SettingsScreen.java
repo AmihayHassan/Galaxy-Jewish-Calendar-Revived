@@ -92,10 +92,9 @@ public final class SettingsScreen extends LinearLayout {
         android.graphics.Bitmap old = previewStrip == null ? null : Motion.snapshot(previewStrip); // the preview cross-fades to its new look
         if (onChange != null) onChange.run();
         build();
-        if (old != null) { // the old week fades out while the new one fades in, slowly enough to be seen
-            LinearLayout strip = previewStrip;
-            Motion.ghost(strip, old, 0, Motion.PREVIEW, true, f -> { for (int i = 0; i < strip.getChildCount(); i++) strip.getChildAt(i).setAlpha(f); });
-        }
+        // The old picture fades out over the new, fully drawn week: what did not change is the same colour under and over it, so it
+        // stays steady; only what changed fades (fading the new week in as well made everything dip halfway).
+        if (old != null) Motion.ghost(previewStrip, old, 0, Motion.PREVIEW, true, null);
     }
 
     private TextView text(float sp, int color, Typeface face) {
