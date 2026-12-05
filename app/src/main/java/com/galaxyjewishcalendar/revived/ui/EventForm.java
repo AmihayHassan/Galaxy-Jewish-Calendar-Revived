@@ -14,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import com.galaxyjewishcalendar.revived.R;
+import com.galaxyjewishcalendar.revived.Today;
 import com.galaxyjewishcalendar.revived.calendar.HolidayInfo;
 import com.galaxyjewishcalendar.revived.calendar.Letters;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel;
@@ -236,7 +237,7 @@ public final class EventForm extends LinearLayout {
         isNew = e == null;
         rolledEnd = false;
         if (isNew) {
-            LocalTime n = LocalTime.now();
+            LocalTime n = Today.time();
             int start = n.getHour() * 60 + n.getMinute();
             LocalDateTime end = LocalDateTime.of(day, LocalTime.of(start / 60, start % 60)).plusHours(1);
             working = new Event(0, "", day, start, end.toLocalDate(), end.getHour() * 60 + end.getMinute(), Repeat.ONCE, 1);

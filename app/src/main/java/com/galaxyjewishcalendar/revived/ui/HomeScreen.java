@@ -17,6 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.galaxyjewishcalendar.revived.Prefs;
 import com.galaxyjewishcalendar.revived.R;
+import com.galaxyjewishcalendar.revived.Today;
 import com.galaxyjewishcalendar.revived.calendar.HolidayInfo;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel.Mode;
@@ -47,7 +48,7 @@ public final class HomeScreen extends LinearLayout {
     private GeoLocation place = new GeoLocation("Jerusalem", 31.7683, 35.2137, 780, TimeZone.getDefault()); // placeholder until the place screen
 
     private Mode mode = Mode.HEBREW;
-    private LocalDate today = LocalDate.now(), selected = today, anchor = MonthModel.monthStart(Mode.HEBREW, today);
+    private LocalDate today = Today.date(), selected = today, anchor = MonthModel.monthStart(Mode.HEBREW, today);
     private int lastTier = -1;
     private long lastNav;
 
@@ -414,7 +415,7 @@ public final class HomeScreen extends LinearLayout {
 
     /** Call when the screen comes back: the day may have changed while the app was away. */
     public void refreshToday() {
-        LocalDate now = LocalDate.now();
+        LocalDate now = Today.date();
         if (!now.equals(today)) {
             boolean wasToday = selected.equals(today);
             today = now;
@@ -513,7 +514,7 @@ public final class HomeScreen extends LinearLayout {
             evDay = selected;
             evIdx = 0;
             if (selected.equals(today)) {
-                java.time.LocalTime now = java.time.LocalTime.now();
+                java.time.LocalTime now = Today.time();
                 int nowMin = now.getHour() * 60 + now.getMinute();
                 evIdx = evs.size() - 1;
                 for (int i = 0; i < evs.size(); i++) {

@@ -11,6 +11,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import com.galaxyjewishcalendar.revived.Prefs;
 import com.galaxyjewishcalendar.revived.R;
+import com.galaxyjewishcalendar.revived.Today;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel;
 import com.galaxyjewishcalendar.revived.calendar.ShabbatLine;
 import com.galaxyjewishcalendar.revived.zmanim.MomentTimes;
@@ -30,7 +31,7 @@ public final class SettingsScreen extends LinearLayout {
     private int tier = Tier.A;
     private MonthModel.Mode mode = MonthModel.Mode.HEBREW;
     private GeoLocation place;
-    private LocalDate selected = LocalDate.now();
+    private LocalDate selected = Today.date();
     private LocalDate previewDay = selected; // the day marked as selected in the preview (it only lives in the preview)
     // what each switch and option showed before the last rebuild: a rebuilt control starts from that and eases to its new state
     private final java.util.Map<String, Boolean> shown = new java.util.HashMap<>();
@@ -101,7 +102,7 @@ public final class SettingsScreen extends LinearLayout {
     private void preview() {
         heading("תצוגה מקדימה");
         LinearLayout card = card();
-        MonthModel model = MonthModel.build(mode, MonthModel.monthStart(mode, previewDay), previewDay, LocalDate.now());
+        MonthModel model = MonthModel.build(mode, MonthModel.monthStart(mode, previewDay), previewDay, Today.date());
         int row = 0; // the week of the day shown as selected
         for (int i = 0; i < model.cells.size(); i++) if (model.cells.get(i).date.equals(previewDay)) row = i / 7;
         CellStyle style = new CellStyle(tier, prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(76f));
@@ -138,7 +139,7 @@ public final class SettingsScreen extends LinearLayout {
         foot.addView(cap, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         TextView today = Widgets.outline(ctx, "היום", Colors.WHITE, 44);
         today.setContentDescription("הצג את היום הנוכחי בתצוגה המקדימה");
-        today.setOnClickListener(v -> { previewDay = LocalDate.now(); build(); });
+        today.setOnClickListener(v -> { previewDay = Today.date(); build(); });
         today.setPadding(Ui.dpi(ctx, 24), 0, Ui.dpi(ctx, 24), 0);
         foot.addView(today, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dpi(ctx, 44)));
         card.addView(foot);
@@ -146,7 +147,7 @@ public final class SettingsScreen extends LinearLayout {
 
     /** The coming Friday's candle time with the minutes chosen below. */
     private View candleLine() {
-        LocalDate f = LocalDate.now();
+        LocalDate f = Today.date();
         while (f.getDayOfWeek() != DayOfWeek.FRIDAY) f = f.plusDays(1);
         ShabbatLine.Moment mo = ShabbatLine.of(f.getYear(), f.getMonthValue(), f.getDayOfMonth());
         String time = mo == null || place == null ? "" : MomentTimes.time(mo, f, place, prefs.candleMinutes());

@@ -19,6 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.time.LocalTime;
 import java.util.Locale;
+import com.galaxyjewishcalendar.revived.Today;
 import java.util.function.IntConsumer;
 
 /** Time picker sheet: drag/fling wheels, quick buttons and typed fields (with entry rules). Minutes since midnight in and out. */
@@ -93,7 +94,7 @@ public final class TimeSheet {
         Widgets.gap(ctx, b, 14);
 
         LinearLayout quick = Widgets.row(ctx);
-        quick.addView(quickButton("עכשיו", () -> { LocalTime n = LocalTime.now(); set(n.getHour() * 60 + n.getMinute()); }), Widgets.weight(ctx, 1, 48, 4));
+        quick.addView(quickButton("עכשיו", () -> { LocalTime n = Today.time(); set(n.getHour() * 60 + n.getMinute()); }), Widgets.weight(ctx, 1, 48, 4));
         quick.addView(quickButton("+15 דק׳", () -> set(h * 60 + m + 15)), Widgets.weight(ctx, 1, 48, 4));
         quick.addView(quickButton("+שעה", () -> set(h * 60 + m + 60)), Widgets.weight(ctx, 1, 48, 4));
         b.addView(quick);

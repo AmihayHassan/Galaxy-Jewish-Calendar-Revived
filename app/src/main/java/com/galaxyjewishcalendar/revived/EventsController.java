@@ -106,7 +106,7 @@ final class EventsController {
 
     private final EventForm.Callbacks formCallbacks = new EventForm.Callbacks() {
         @Override public void pickDate(String title, LocalDate current, Consumer<LocalDate> done) {
-            picker.show(title, home.mode(), current, LocalDate.now(), done);
+            picker.show(title, home.mode(), current, Today.date(), done);
         }
 
         @Override public void pickTime(String title, int minutes, java.util.function.IntConsumer done) { timeSheet.show(title, minutes, done); }

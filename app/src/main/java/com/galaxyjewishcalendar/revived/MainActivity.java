@@ -118,5 +118,5 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     private void slideOut(View v) { Motion.slideOut(this, v, root.getWidth()); }
 
     @Override public void openNew() { events.openNew(home.selectedDate()); }
-    @Override public void openPicker() { events.openPicker(home.mode(), home.selectedDate(), LocalDate.now(), home::goTo); }
+    @Override public void openPicker() { events.openPicker(home.mode(), home.selectedDate(), Today.date(), home::goTo); }
 }

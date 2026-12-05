@@ -8,6 +8,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.galaxyjewishcalendar.revived.R;
+import com.galaxyjewishcalendar.revived.Today;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
@@ -257,7 +258,7 @@ public final class TimesScreen {
 
         list.removeAllViews();
         List<ZmanimRows.Row> rows = ZmanimRows.of(day, where);
-        LocalTime now = fakeNow != null ? fakeNow : LocalTime.now();
+        LocalTime now = fakeNow != null ? fakeNow : Today.time();
         int nowMin = now.getHour() * 60 + now.getMinute();
         String hhmm = String.format(Locale.US, "%02d:%02d", now.getHour(), now.getMinute());
         boolean placed = false;
