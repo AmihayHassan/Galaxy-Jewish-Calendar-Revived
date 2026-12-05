@@ -22,7 +22,6 @@ public final class Sheet extends FrameLayout {
     private final TextView closeBtn; // optional wide button at the bottom (within thumb reach); body() turns it off, showCloseButton() on
     private final LinearLayout fixedTop; // content above the scrolling part that never scrolls away (a title); pulling down from it always closes
     private java.util.function.IntConsumer onSwipe; // sideways swipe on the content (+1 = finger moved right), set by whoever built it
-    private Runnable onDismiss;
     private boolean closing;
     private Object owner; // who put the current content in (see claim); body() starts fresh content, so it clears this
 
@@ -105,8 +104,6 @@ public final class Sheet extends FrameLayout {
     public boolean isShowing(Object who) { return isShowing() && owner == who; }
 
     public boolean isShowing() { return getVisibility() == VISIBLE && !closing; }
-
-    public void setOnDismiss(Runnable r) { onDismiss = r; }
 
     public void show() {
         if (isShowing()) return; // content was rebuilt in place
@@ -263,7 +260,6 @@ public final class Sheet extends FrameLayout {
             closing = false;
             owner = null;
             body.removeAllViews();
-            if (onDismiss != null) onDismiss.run();
         };
         if (!Motion.enabled(ctx)) { done.run(); return; }
         scrim.animate().alpha(0f).setDuration(Motion.SHEET_CLOSE).start();

@@ -370,9 +370,6 @@ public final class EventForm extends LinearLayout {
         cb.save(working.copy(), isNew);
     }
 
-    /** True when the form is hidden away from the user and holds an unfinished edit (used by the host for the back button). */
-    public boolean isDirty() { return dirty(); }
-
     /** The wording for the discard question. */
     public String discardText() { return isNew ? "האירוע החדש לא יישמר." : "השינויים באירוע לא יישמרו."; }
 

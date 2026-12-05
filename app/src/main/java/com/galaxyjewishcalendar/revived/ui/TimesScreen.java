@@ -7,7 +7,6 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.util.TypedValue;
 import com.galaxyjewishcalendar.revived.R;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
@@ -34,7 +33,7 @@ public final class TimesScreen {
         this.sheet = sheet;
         col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
-        TextView method = text(15, Colors.MUTED, Typeface.DEFAULT); // under the title, centred and bright enough not to be skipped: it says why these times can differ from other sites
+        TextView method = Widgets.text(ctx, 15, Colors.MUTED, Typeface.DEFAULT); // under the title, centred and bright enough not to be skipped: it says why these times can differ from other sites
         method.setText("חישוב לפי שיטת אור החיים");
         method.setGravity(Gravity.CENTER);
         method.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 4), Ui.dpi(c, 12), Ui.dpi(c, 14));
@@ -42,8 +41,8 @@ public final class TimesScreen {
         LinearLayout head = new LinearLayout(c);
         head.setOrientation(LinearLayout.VERTICAL);
         head.setPadding(Ui.dpi(c, 8), 0, Ui.dpi(c, 8), Ui.dpi(c, 16));
-        dayLine = text(20, Colors.WHITE, Typeface.DEFAULT_BOLD);
-        gregLine = text(15, Colors.GRAY, Typeface.DEFAULT);
+        dayLine = Widgets.text(ctx, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        gregLine = Widgets.text(ctx, 15, Colors.GRAY, Typeface.DEFAULT);
         head.addView(dayLine);
         head.addView(gregLine);
         col.addView(head);
@@ -79,7 +78,7 @@ public final class TimesScreen {
         pin.setBackground(Ui.round(c, Colors.SELECTED, 10));
         pin.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(pin, new LinearLayout.LayoutParams(Ui.dpi(c, 40), Ui.dpi(c, 40)));
-        placeName = text(18, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        placeName = Widgets.text(ctx, 18, Colors.WHITE, Typeface.DEFAULT_BOLD);
         placeName.setPadding(0, 0, Ui.dpi(c, 14), 0); // right = start (the pin side) in this always right-to-left screen: the gap goes between pin and name
         placeName.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(placeName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1)); // wraps to two lines at a big font
@@ -149,8 +148,8 @@ public final class TimesScreen {
     private TextView cell(Context c, LinearLayout into, String label, boolean divider, boolean stacked, float weight) {
         LinearLayout cell = Widgets.column(c);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView l = text(14, Colors.MUTED, Typeface.DEFAULT);
-        TextView v = text(17, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView l = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
+        TextView v = Widgets.text(ctx, 17, Colors.WHITE, Typeface.DEFAULT_BOLD);
         v.setPadding(0, Ui.dpi(c, 3), 0, 0);
         l.setText(label);
         l.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -177,14 +176,6 @@ public final class TimesScreen {
         bar.setTitle("זמני היום");
         bar.setLayoutParams(TopBar.size(ctx));
         return bar;
-    }
-
-    private TextView text(float sp, int color, Typeface face) {
-        TextView t = new TextView(ctx);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        t.setTypeface(face);
-        return t;
     }
 
     private static int tint(String kind) {
@@ -266,7 +257,7 @@ public final class TimesScreen {
 
         list.removeAllViews();
         List<ZmanimRows.Row> rows = ZmanimRows.of(day, where);
-        LocalTime now = fakeNow != null ? fakeNow : LocalTime.ofInstant(java.time.Instant.ofEpochMilli(System.currentTimeMillis()), java.time.ZoneId.systemDefault());
+        LocalTime now = fakeNow != null ? fakeNow : LocalTime.now();
         int nowMin = now.getHour() * 60 + now.getMinute();
         String hhmm = String.format(Locale.US, "%02d:%02d", now.getHour(), now.getMinute());
         boolean placed = false;
@@ -278,7 +269,7 @@ public final class TimesScreen {
                 list.addView(nowView);
             }
             if (!r.section.isEmpty()) {
-                TextView s = text(14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+                TextView s = Widgets.text(ctx, 14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
                 s.setText(r.section);
                 Ui.heading(s);
                 s.setPadding(Ui.dpi(ctx, 8), Ui.dpi(ctx, 14), Ui.dpi(ctx, 8), Ui.dpi(ctx, 4));
@@ -320,17 +311,17 @@ public final class TimesScreen {
         LinearLayout texts = new LinearLayout(ctx);
         texts.setOrientation(LinearLayout.VERTICAL);
         boolean key = r.kind.equals("sun") || r.kind.equals("mid") || r.kind.equals("set");
-        TextView name = text(17, Colors.WHITE, Typeface.create("sans-serif-medium", key ? Typeface.BOLD : Typeface.NORMAL));
+        TextView name = Widgets.text(ctx, 17, Colors.WHITE, Typeface.create("sans-serif-medium", key ? Typeface.BOLD : Typeface.NORMAL));
         name.setText(r.name);
         texts.addView(name);
         if (!r.sub.isEmpty()) {
-            TextView sub = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+            TextView sub = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
             sub.setText(r.sub);
             texts.addView(sub);
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
-        TextView time = text(20, Colors.WHITE, Typeface.create("sans-serif-medium", key ? Typeface.BOLD : Typeface.NORMAL));
+        TextView time = Widgets.text(ctx, 20, Colors.WHITE, Typeface.create("sans-serif-medium", key ? Typeface.BOLD : Typeface.NORMAL));
         time.setText(r.time);
         time.setTextDirection(View.TEXT_DIRECTION_LTR);
         time.setFontFeatureSettings("tnum");
@@ -351,7 +342,7 @@ public final class TimesScreen {
         View line = new View(ctx);
         line.setBackgroundColor(Colors.ACCENT);
         l.addView(line, new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 2), 1));
-        TextView t = text(14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView t = Widgets.text(ctx, 14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText("עכשיו " + hhmm);
         t.setPadding(Ui.dpi(ctx, 10), 0, 0, 0);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);

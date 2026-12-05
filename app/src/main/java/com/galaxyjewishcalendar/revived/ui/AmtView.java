@@ -14,8 +14,6 @@ abstract class AmtView extends View {
 
     AmtView(Context c) { super(c); }
 
-    boolean isOn() { return on; }
-
     /** Called with every step of the change (the row uses it to fade its own words along). */
     void setOnAmt(Consumer<Float> l) { listener = l; }
 

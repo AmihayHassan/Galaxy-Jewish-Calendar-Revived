@@ -66,14 +66,6 @@ public final class DatePickerSheet {
     /** A wheel step happened (redraw) or hit the end of its range. */
     private boolean moved(boolean changed) { if (changed) refresh(); return changed; }
 
-    private TextView text(float sp, int color, Typeface face) {
-        TextView t = new TextView(ctx);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        t.setTypeface(face);
-        return t;
-    }
-
     private LinearLayout row() {
         LinearLayout r = new LinearLayout(ctx);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -126,11 +118,11 @@ public final class DatePickerSheet {
         LocalDate d = model.date();
 
         LinearLayout head = row();
-        TextView titleView = text(20, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView titleView = Widgets.text(ctx, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
         titleView.setText(title);
         Ui.heading(titleView);
         head.addView(titleView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView other = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        TextView other = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
         other.setText(MonthModel.dayName(d) + " · " + (heb ? MonthModel.gregorianFull(d) : MonthModel.hebrewFull(d)));
         other.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         head.addView(other);
@@ -162,7 +154,7 @@ public final class DatePickerSheet {
 
         // quick jump
         LinearLayout qh = row();
-        TextView ql = text(13, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        TextView ql = Widgets.text(ctx, 13, Colors.DISABLED_TEXT, Typeface.DEFAULT);
         ql.setText("קפיצה מהירה");
         qh.addView(ql, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         TextView todayBtn = pill("היום", Colors.SELECTED, Colors.WHITE, 32, 14);
@@ -184,7 +176,7 @@ public final class DatePickerSheet {
         space(b, 14);
 
         // typed date
-        TextView tl = text(13, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        TextView tl = Widgets.text(ctx, 13, Colors.DISABLED_TEXT, Typeface.DEFAULT);
         tl.setText("הקלדת תאריך");
         b.addView(tl);
         space(b, 6);
@@ -230,7 +222,7 @@ public final class DatePickerSheet {
     }
 
     private TextView pill(String label, int bg, int fg, int heightDp, float sp) {
-        TextView t = text(sp, fg, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView t = Widgets.text(ctx, sp, fg, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText(label);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(Ui.dpi(ctx, heightDp));
@@ -247,7 +239,7 @@ public final class DatePickerSheet {
     }
 
     private TextView outline(String label) {
-        TextView t = text(15, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView t = Widgets.text(ctx, 15, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText(label);
         t.setGravity(Gravity.CENTER);
         t.setBackground(ring(0xFF3D424D, 24));

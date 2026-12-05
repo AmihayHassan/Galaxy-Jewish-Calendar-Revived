@@ -2,7 +2,6 @@ package com.galaxyjewishcalendar.revived.ui;
 
 import android.content.Context;
 import android.graphics.Typeface;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -81,16 +80,8 @@ public final class SettingsScreen extends LinearLayout {
         if (old != null) Motion.ghost(previewStrip, old, 0, Motion.PREVIEW, true, null);
     }
 
-    private TextView text(float sp, int color, Typeface face) {
-        TextView t = new TextView(ctx);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        t.setTypeface(face);
-        return t;
-    }
-
     private void heading(String s) {
-        TextView t = text(14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView t = Widgets.text(ctx, 14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText(s);
         Ui.heading(t);
         LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
@@ -160,7 +151,7 @@ public final class SettingsScreen extends LinearLayout {
         ShabbatLine.Moment mo = ShabbatLine.of(f.getYear(), f.getMonthValue(), f.getDayOfMonth());
         String time = mo == null || place == null ? "" : MomentTimes.time(mo, f, place, prefs.candleMinutes());
         if (time.isEmpty()) return new View(ctx);
-        TextView t = text(16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView t = Widgets.text(ctx, 16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText("בשישי הקרוב (" + f.getDayOfMonth() + "/" + f.getMonthValue() + "): " + mo.label + " ‎" + time);
         t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 2), Ui.dpi(ctx, 16), Ui.dpi(ctx, 10));
         return t;
@@ -221,13 +212,13 @@ public final class SettingsScreen extends LinearLayout {
     private LinearLayout group(LinearLayout parent, String title, String subtitle) {
         LinearLayout g = new LinearLayout(ctx);
         g.setOrientation(VERTICAL);
-        TextView t = text(17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView t = Widgets.text(ctx, 17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText(title);
         Ui.heading(t);
         t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 14), Ui.dpi(ctx, 16), Ui.dpi(ctx, subtitle == null ? 2 : 0));
         g.addView(t);
         if (subtitle != null) {
-            TextView s = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+            TextView s = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
             s.setText(subtitle);
             s.setPadding(Ui.dpi(ctx, 16), 0, Ui.dpi(ctx, 16), Ui.dpi(ctx, 4));
             g.addView(s);
@@ -244,7 +235,7 @@ public final class SettingsScreen extends LinearLayout {
     }
 
     private TextView caption(String s) {
-        TextView t = text(14, Colors.MUTED, Typeface.DEFAULT);
+        TextView t = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
         t.setText(s);
         t.setLineSpacing(0, 1.15f);
         t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 8), Ui.dpi(ctx, 16), Ui.dpi(ctx, 14));
@@ -262,14 +253,14 @@ public final class SettingsScreen extends LinearLayout {
         row.setOnClickListener(l);
         LinearLayout texts = new LinearLayout(ctx);
         texts.setOrientation(VERTICAL);
-        TextView t = text(17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView t = Widgets.text(ctx, 17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText(title);
-        TextView h = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        TextView h = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
         h.setText(help);
         texts.addView(t);
         texts.addView(h);
         row.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        TextView word = text(14, Colors.DISABLED_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        TextView word = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD));
         word.setText(on ? "פעיל" : "כבוי");
         word.setPadding(Ui.dpi(ctx, 8), 0, Ui.dpi(ctx, 10), 0);
         row.addView(word);
@@ -305,9 +296,9 @@ public final class SettingsScreen extends LinearLayout {
         row.setOnClickListener(v -> pick.run());
         LinearLayout texts = new LinearLayout(ctx);
         texts.setOrientation(VERTICAL);
-        TextView t = text(16, Colors.WHITE, Typeface.create("sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
+        TextView t = Widgets.text(ctx, 16, Colors.WHITE, Typeface.create("sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
         t.setText(title);
-        TextView h = text(14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        TextView h = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
         h.setText(help);
         h.setLineSpacing(0, 1.1f);
         texts.addView(t);
@@ -337,7 +328,7 @@ public final class SettingsScreen extends LinearLayout {
         row.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 4), Ui.dpi(ctx, 16), Ui.dpi(ctx, 16));
         row.addView(stepButton("−5", "הפחת 5 דקות", value - 5));
         row.addView(stepButton("−1", "הפחת דקה", value - 1));
-        TextView num = text(24, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView num = Widgets.text(ctx, 24, Colors.WHITE, Typeface.DEFAULT_BOLD);
         num.setText(value + " דק׳");
         num.setGravity(Gravity.CENTER);
         num.setBackground(Ui.round(ctx, Colors.BG, 28));
@@ -351,7 +342,7 @@ public final class SettingsScreen extends LinearLayout {
     }
 
     private View stepButton(String label, String description, int target) {
-        TextView b = text(16, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView b = Widgets.text(ctx, 16, Colors.WHITE, Typeface.DEFAULT_BOLD);
         b.setText(label);
         b.setTextDirection(View.TEXT_DIRECTION_LTR);
         b.setGravity(Gravity.CENTER);

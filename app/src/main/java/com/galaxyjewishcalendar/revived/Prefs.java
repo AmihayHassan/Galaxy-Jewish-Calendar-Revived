@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 /** The few user settings. Changes apply at once; nothing is ever overwritten by the screen size. */
 public final class Prefs {
     public static final String HOL_NONE = "none", HOL_DOT = "dot", HOL_NAME = "name";
-    public static final String ICON_NEW = "new", ICON_CLASSIC = "classic";
     public static final int CANDLE_DEFAULT = 18, CANDLE_MIN = 1, CANDLE_MAX = 60;
 
     private final SharedPreferences p;
@@ -20,9 +19,6 @@ public final class Prefs {
     /** How holidays show in the cells: HOL_NONE, HOL_DOT or HOL_NAME. */
     public String holidayStyle() { return p.getString("hol", HOL_NAME); }
     public void setHolidayStyle(String v) { p.edit().putString("hol", v).apply(); }
-
-    public String icon() { return p.getString("icon", ICON_NEW); }
-    public void setIcon(String v) { p.edit().putString("icon", v).apply(); }
 
     /** Candle lighting: minutes before sunset. */
     public int candleMinutes() { return p.getInt("candle", CANDLE_DEFAULT); }

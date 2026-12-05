@@ -15,7 +15,7 @@ public final class Motion {
     private Motion() {}
 
     // Durations in ms (expert panel: nothing above 250). Tuned on the real phone later.
-    public static final long FADE_FAST = 100, FADE = 120, MONTH = 150, SHEET_OPEN = 200, SHEET_CLOSE = 150, SCREEN = 260, SCREEN_BACK = 200;
+    public static final long FADE = 120, MONTH = 150, SHEET_OPEN = 200, SHEET_CLOSE = 150, SCREEN = 260, SCREEN_BACK = 200;
     public static final float SHIFT_SCREEN = 0.20f, SHIFT_MONTH = 0.25f, RISE = 0.25f;
 
     // Home screen: month-swipe settle (by release speed, clamped), snap back, today pill, mode toggle, grid fade-through.
@@ -23,7 +23,7 @@ public final class Motion {
     public static final float COMMIT_FRACTION = 0.25f, FLING_DP = 500, TODAY_SCALE = 0.8f;
     // Elements that appear and disappear: vertical, small, text never fades out.
     public static final long ROW_IN = 240, ROW_OUT = 200, SELECT_IN = 160, SELECT_OUT = 120, TEXT_IN = 120, SNACK_IN = 180, SNACK_OUT = 130, PRESS_IN = 80, PRESS_OUT = 120;
-    public static final float ROW_SHIFT_DP = 20, TEXT_SHIFT_DP = 6, SNACK_SHIFT_DP = 24, PRESS_SCALE = 0.94f, TEXT_FROM_ALPHA = 0.55f, SELECT_FROM_SCALE = 0.92f;
+    public static final float TEXT_SHIFT_DP = 6, SNACK_SHIFT_DP = 24, PRESS_SCALE = 0.94f, TEXT_FROM_ALPHA = 0.55f, SELECT_FROM_SCALE = 0.92f;
     // v0.1.7: switches, option marks, sliding labels and the day change all use one ease-in-out curve; the day change is a small cross-slide.
     public static final long PREVIEW = 420, CARD_IN = 260, CONTROL = 200, RESIZE = 260;
     public static final float CARD_SHIFT_DP = 32, LABEL_SHIFT_DP = 18;

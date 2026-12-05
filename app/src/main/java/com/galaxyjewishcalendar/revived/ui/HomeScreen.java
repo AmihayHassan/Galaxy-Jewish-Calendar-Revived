@@ -203,10 +203,10 @@ public final class HomeScreen extends LinearLayout {
         dateBlock.setOnClickListener(v -> host().openTimes());
         row.addView(dateBlock, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
 
-        names = text(15, Colors.kindTint(""), Typeface.create("sans-serif-medium", Typeface.BOLD));
+        names = Widgets.text(ctx, 15, Colors.kindTint(""), Typeface.create("sans-serif-medium", Typeface.BOLD));
         names.setMinLines(ctx.getResources().getConfiguration().fontScale >= 1.5f ? 2 : 1); // the slot never changes height
-        heb = text(24, Colors.WHITE, Typeface.DEFAULT_BOLD);
-        greg = text(14, Colors.GRAY, Typeface.DEFAULT);
+        heb = Widgets.text(ctx, 24, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        greg = Widgets.text(ctx, 14, Colors.GRAY, Typeface.DEFAULT);
         dateBlock.addView(names);
         dateBlock.addView(heb);
         dateBlock.addView(greg);
@@ -214,8 +214,8 @@ public final class HomeScreen extends LinearLayout {
         momentRow = new LinearLayout(c);
         momentRow.setGravity(Gravity.CENTER_VERTICAL);
         momentRow.setMinimumHeight(Ui.dpi(c, 32)); // reserved even on days without a line, so nothing jumps
-        momentLabel = text(16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
-        momentTime = text(16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        momentLabel = Widgets.text(ctx, 16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        momentTime = Widgets.text(ctx, 16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
         momentTime.setTextDirection(View.TEXT_DIRECTION_LTR);
         momentTime.setPadding(0, 0, Ui.dpi(c, 6), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
         momentChevron = new ImageView(c);
@@ -250,16 +250,16 @@ public final class HomeScreen extends LinearLayout {
         View stripe = new View(c);
         stripe.setBackground(Ui.round(c, 0xFF8DBBF5, 2));
         eventRow.addView(stripe, new LinearLayout.LayoutParams(Ui.dpi(c, 4), LayoutParams.MATCH_PARENT));
-        eventTitle = text(15, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        eventTitle = Widgets.text(ctx, 15, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.NORMAL));
         eventTitle.setSingleLine(true);
         eventTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         eventTitle.setPadding(Ui.dpi(c, 10), 0, Ui.dpi(c, 10), 0);
         eventRow.addView(eventTitle, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        eventTime = text(14, Colors.MUTED, Typeface.DEFAULT);
+        eventTime = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
         eventTime.setTextDirection(View.TEXT_DIRECTION_LTR);
         eventTime.setFontFeatureSettings("tnum");
         eventRow.addView(eventTime);
-        eventMore = text(13, Colors.ON_ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        eventMore = Widgets.text(ctx, 13, Colors.ON_ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
         eventMore.setBackground(Ui.round(c, Colors.ACCENT, 11));
         eventMore.setPadding(Ui.dpi(c, 9), Ui.dpi(c, 2), Ui.dpi(c, 9), Ui.dpi(c, 2));
         LinearLayout.LayoutParams moreP = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
@@ -332,14 +332,6 @@ public final class HomeScreen extends LinearLayout {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 52), 1);
         p.setMargins(Ui.dpi(ctx, 3), 0, Ui.dpi(ctx, 3), 0);
         return p;
-    }
-
-    private TextView text(float sp, int color, Typeface face) {
-        TextView t = new TextView(ctx);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        t.setTypeface(face);
-        return t;
     }
 
     // ---------- actions ----------

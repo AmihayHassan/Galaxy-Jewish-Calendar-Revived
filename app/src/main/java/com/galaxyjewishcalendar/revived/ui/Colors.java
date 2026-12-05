@@ -12,7 +12,7 @@ public final class Colors {
     public static final int RING_SELECTED = 0xFF8FC1FF, RING_TODAY = 0xFF6AA9FF, RING_BOTH = 0xFFFFD166;
     public static final int FRIDAY = 0xFF009FF2, SATURDAY = 0xFFD43F16, FRIDAY_HEADER = 0xFF2563EA, SATURDAY_HEADER = 0xFFFF0000;
     public static final int OUT_OF_MONTH = 0xFF6F7B8F, OUT_SUB = 0xFF6B6B6B, SUB_SELECTED = 0xFFD6E6FF, LINE = 0xFFC3D6F5;
-    public static final int DISABLED_EDGE = 0xFF4A505C, DISABLED_TEXT = 0xFFAAB1BE;
+    public static final int DISABLED_TEXT = 0xFFAAB1BE;
 
     /** Day number colour by kind ("hol", "fast", "erev", "rc"), sampled from the original phone. */
     public static int kindStrong(String kind) {

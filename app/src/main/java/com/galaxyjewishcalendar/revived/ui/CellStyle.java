@@ -27,8 +27,4 @@ public final class CellStyle {
     }
 
     public boolean twoLinesAllowed() { return tier == Tier.A; }
-
-    public boolean sameAs(CellStyle o) {
-        return o != null && tier == o.tier && showSub == o.showSub && holidayStyle.equals(o.holidayStyle) && nudgeDp == o.nudgeDp;
-    }
 }

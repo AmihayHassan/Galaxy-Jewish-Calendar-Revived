@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 import com.galaxyjewishcalendar.revived.ui.Colors;
 import com.galaxyjewishcalendar.revived.ui.HomeScreen;
 import com.galaxyjewishcalendar.revived.ui.Motion;
@@ -91,8 +90,6 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == com.galaxyjewishcalendar.revived.place.PlaceProvider.REQUEST_CODE) place.refresh(home::setPlace);
     }
-
-    private void soon(String what) { Toast.makeText(this, what + " - בשלב הבא", Toast.LENGTH_SHORT).show(); }
 
     @Override public void openTimes() { times.show(home.selectedDate(), home.place(), home.isSelectedToday()); }
 
