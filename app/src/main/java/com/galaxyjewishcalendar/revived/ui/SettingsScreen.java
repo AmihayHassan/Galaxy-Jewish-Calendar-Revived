@@ -92,7 +92,10 @@ public final class SettingsScreen extends LinearLayout {
         android.graphics.Bitmap old = previewStrip == null ? null : Motion.snapshot(previewStrip); // the preview cross-fades to its new look
         if (onChange != null) onChange.run();
         build();
-        if (old != null) Motion.ghost(previewStrip, old, 0, null);
+        if (old != null) { // the old week fades out while the new one fades in, slowly enough to be seen
+            LinearLayout strip = previewStrip;
+            Motion.ghost(strip, old, 0, Motion.PREVIEW, true, f -> { for (int i = 0; i < strip.getChildCount(); i++) strip.getChildAt(i).setAlpha(f); });
+        }
     }
 
     private TextView text(float sp, int color, Typeface face) {
@@ -156,7 +159,7 @@ public final class SettingsScreen extends LinearLayout {
         // the explanation on the right, the "today" button on the left, side by side
         LinearLayout foot = new LinearLayout(ctx);
         foot.setGravity(Gravity.CENTER_VERTICAL);
-        foot.setPadding(0, 0, Ui.dpi(ctx, 16), Ui.dpi(ctx, 8));
+        foot.setPadding(Ui.dpi(ctx, 16), 0, Ui.dpi(ctx, 16), Ui.dpi(ctx, 8)); // left: the button keeps off the card edge
         TextView cap = caption("כך ייראה השבוע, לפי ההגדרות שלמטה. לחצו על יום כדי לראות איך הוא נראה כשהוא נבחר");
         foot.addView(cap, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         TextView today = Widgets.outline(ctx, "היום", Colors.WHITE, 44);

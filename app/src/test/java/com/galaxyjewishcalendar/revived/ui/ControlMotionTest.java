@@ -270,4 +270,23 @@ public class ControlMotionTest extends AppDriver {
         assertEquals("same row", cap.getParent(), today.getParent());
         assertTrue("the button is at the left, the text at the right", today.getLeft() < cap.getLeft());
     }
+
+    @Test public void previewCrossFadesWhenTheHolidayStyleChanges() throws Exception {
+        launch();
+        settings();
+        motionOn();
+        need("נקודה", false, 0).performClick();
+        java.util.List<CellView> cells = all(CellView.class);
+        CellView cell = cells.get(cells.size() - 1); // the settings preview comes after the home grid
+        assertEquals("the new week starts clear while the old picture fades out over it", 0f, cell.getAlpha(), 0.001f);
+        advance(1000);
+        assertEquals(1f, cell.getAlpha(), 0.001f);
+    }
+
+    @Test public void settingsTodayButtonKeepsAMarginFromTheCardEdge() {
+        launch();
+        settings();
+        View today = need("היום", true, 0);
+        assertTrue("margin at the left, " + today.getLeft(), today.getLeft() >= 12 * density());
+    }
 }

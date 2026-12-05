@@ -25,7 +25,7 @@ public final class Motion {
     public static final long ROW_IN = 240, ROW_OUT = 200, SELECT_IN = 160, SELECT_OUT = 120, TEXT_IN = 120, SNACK_IN = 180, SNACK_OUT = 130, PRESS_IN = 80, PRESS_OUT = 120;
     public static final float ROW_SHIFT_DP = 20, TEXT_SHIFT_DP = 6, SNACK_SHIFT_DP = 24, PRESS_SCALE = 0.94f, TEXT_FROM_ALPHA = 0.55f, SELECT_FROM_SCALE = 0.92f;
     // v0.1.7: switches, option marks, sliding labels and the day change all use one ease-in-out curve; the day change is a small cross-slide.
-    public static final long CARD_IN = 260, CONTROL = 200, RESIZE = 260;
+    public static final long PREVIEW = 420, CARD_IN = 260, CONTROL = 200, RESIZE = 260;
     public static final float CARD_SHIFT_DP = 32, LABEL_SHIFT_DP = 18;
     public static final TimeInterpolator SETTLE = new DecelerateInterpolator(1.5f), // no overshoot
             FAST_OUT_SLOW_IN = new PathInterpolator(0.4f, 0f, 0.2f, 1f),
@@ -55,6 +55,11 @@ public final class Motion {
      * it drifts by {@code dx} px; {@code onFrame} gets 0..1 so the new content can fade and slide in at the same time.
      */
     public static void ghost(android.view.ViewGroup host, android.graphics.Bitmap old, float dx, java.util.function.Consumer<Float> onFrame) {
+        ghost(host, old, dx, CARD_IN, false, onFrame);
+    }
+
+    /** As above with its own duration; {@code symmetric} fades the old look out in step with the new one fading in (a true cross-fade in place). */
+    public static void ghost(android.view.ViewGroup host, android.graphics.Bitmap old, float dx, long ms, boolean symmetric, java.util.function.Consumer<Float> onFrame) {
         ValueAnimator prev = GHOSTS.remove(host);
         if (prev != null) prev.cancel();
         if (old == null) return;
@@ -62,11 +67,11 @@ public final class Motion {
         d.setBounds(0, 0, old.getWidth(), old.getHeight());
         host.getOverlay().add(d);
         ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        a.setDuration(CARD_IN);
+        a.setDuration(ms);
         a.setInterpolator(FAST_OUT_SLOW_IN);
         a.addUpdateListener(u -> {
             float f = (float) u.getAnimatedValue();
-            d.setAlpha((int) (255 * Math.max(0f, 1 - 1.4f * f))); // the old look is gone a little before the new one has arrived
+            d.setAlpha((int) (255 * Math.max(0f, symmetric ? 1 - f : 1 - 1.4f * f))); // the old look is gone a little before the new one has arrived
             d.setBounds((int) (dx * f), 0, (int) (dx * f) + old.getWidth(), old.getHeight());
             if (onFrame != null) onFrame.accept(f);
             host.invalidate();
