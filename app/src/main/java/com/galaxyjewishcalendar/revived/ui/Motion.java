@@ -3,7 +3,6 @@ package com.galaxyjewishcalendar.revived.ui;
 import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.provider.Settings;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.PathInterpolator;
 
@@ -32,10 +31,7 @@ public final class Motion {
             LINEAR_OUT_SLOW_IN = new PathInterpolator(0f, 0f, 0.2f, 1f),
             FAST_OUT_LINEAR_IN = new PathInterpolator(0.4f, 0f, 1f, 1f);
 
-    public static boolean enabled(Context c) {
-        if (android.os.Build.VERSION.SDK_INT >= 26) return ValueAnimator.areAnimatorsEnabled();
-        return Settings.Global.getFloat(c.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
-    }
+    public static boolean enabled(Context c) { return ValueAnimator.areAnimatorsEnabled(); }
 
     /** Duration to use: the given one, or 0 (instant) when motion is off. */
     public static long duration(Context c, long ms) { return enabled(c) ? ms : 0; }

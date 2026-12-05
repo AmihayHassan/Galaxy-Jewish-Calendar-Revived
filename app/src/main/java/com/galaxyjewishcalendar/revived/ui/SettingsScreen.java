@@ -174,7 +174,7 @@ public final class SettingsScreen extends LinearLayout {
             card.addView(caption("במסך בגודל הזה לא נכנסים התאריך הנוסף ושמות החגים. אפשר להשתמש בנקודה או להסתיר."));
         }
 
-        card.addView(divider());
+        card.addView(Widgets.divider(ctx));
         LinearLayout hol = group(card, "שמות חגים בלוח", null);
         String style = prefs.holidayStyle();
         boolean small = tier == Tier.C || tier == Tier.D;
@@ -184,7 +184,7 @@ public final class SettingsScreen extends LinearLayout {
         if (!small) hol.addView(radio("hol:name", "שם החג", "השם כתוב בתוך היום", style.equals(Prefs.HOL_NAME), () -> { prefs.setHolidayStyle(Prefs.HOL_NAME); changed(); }));
         else if (tier == Tier.C) hol.addView(caption("שמות מלאים של חגים לא נכנסים במסך בגודל הזה, ולכן מוצגת נקודה."));
 
-        card.addView(divider());
+        card.addView(Widgets.divider(ctx));
         LinearLayout candle = group(card, "הדלקת נרות בערב שבת", "כמה דקות לפני השקיעה");
         candle.addView(candleLine());
         int cur = prefs.candleMinutes();
@@ -225,13 +225,6 @@ public final class SettingsScreen extends LinearLayout {
         }
         parent.addView(g, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         return g;
-    }
-
-    private View divider() {
-        View v = new View(ctx);
-        v.setBackgroundColor(Colors.DIVIDER);
-        v.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 1)));
-        return v;
     }
 
     private TextView caption(String s) {

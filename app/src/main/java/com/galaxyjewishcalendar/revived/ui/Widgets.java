@@ -30,6 +30,14 @@ public final class Widgets {
 
     public static Typeface bold() { return Typeface.create("sans-serif-medium", Typeface.BOLD); }
 
+    /** A 1 dp separating line across a column (colour {@code divider}; on a card use {@link #EDGE} instead). */
+    public static View divider(Context c) {
+        View v = new View(c);
+        v.setBackgroundColor(Colors.DIVIDER);
+        v.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(c, 1)));
+        return v;
+    }
+
     public static Typeface medium() { return Typeface.create("sans-serif-medium", Typeface.NORMAL); }
 
     public static LinearLayout row(Context c) {

@@ -9,6 +9,7 @@ import android.graphics.RectF;
 public final class SwitchView extends AmtView {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
+    private final float[] tick = new float[8];
 
     public SwitchView(Context c) {
         super(c);
@@ -52,7 +53,15 @@ public final class SwitchView extends AmtView {
             p.setColor(Colors.SELECTED);
             p.setAlpha((int) (255 * amt));
             float u = Ui.dp(ctx, 1) * amt;
-            c.drawLines(new float[] {cx - 6 * u, h / 2, cx - 2 * u, h / 2 + 4 * u, cx - 2 * u, h / 2 + 4 * u, cx + 6 * u, h / 2 - 5 * u}, p);
+            tick[0] = cx - 6 * u;
+            tick[1] = h / 2;
+            tick[2] = cx - 2 * u;
+            tick[3] = h / 2 + 4 * u;
+            tick[4] = cx - 2 * u;
+            tick[5] = h / 2 + 4 * u;
+            tick[6] = cx + 6 * u;
+            tick[7] = h / 2 - 5 * u;
+            c.drawLines(tick, p);
         }
     }
 }

@@ -42,6 +42,16 @@ android {
         }
     }
 
+    lint {
+        abortOnError true // a real lint error fails the build (an API newer than minSdk would crash old phones)
+        // Switched off on purpose, each for the same reason on every hit:
+        disable 'ViewConstructor' // custom views are only ever built in code, never inflated from XML
+        disable 'SetTextI18n' // one language (Hebrew); text is composed in code
+        disable 'ClickableViewAccessibility' // the touch handlers are swipe and drag surfaces; the tap targets inside them are separate views with descriptions
+        disable 'LockedOrientationActivity', 'DiscouragedApi' // portrait only, by design (the month grid)
+        disable 'ObsoleteSdkInt' // only left: the launcher icon folder is named -v26, and AAPT does not accept a bare 'anydpi' name
+    }
+
     testOptions {
         unitTests.returnDefaultValues = true
         unitTests.includeAndroidResources = true // Robolectric loads the app's resources

@@ -26,6 +26,9 @@ jobs:
       - name: Unit and UI tests
         run: ./gradlew testDebugUnitTest
 
+      - name: Lint
+        run: ./gradlew lintDebug
+
       - name: Test report on failure
         if: failure()
         uses: actions/upload-artifact@v4

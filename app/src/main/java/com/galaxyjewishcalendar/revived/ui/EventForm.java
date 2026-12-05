@@ -115,7 +115,7 @@ public final class EventForm extends LinearLayout {
         LinearLayout when = card(c);
         when.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 4), Ui.dpi(c, 16), Ui.dpi(c, 4));
         when.addView(dateTimeRow("מתחיל", true));
-        when.addView(divider());
+        when.addView(Widgets.divider(ctx));
         when.addView(dateTimeRow("מסתיים", false));
         endError = error("שעת הסיום מוקדמת מההתחלה");
         when.addView(endError);
@@ -127,7 +127,7 @@ public final class EventForm extends LinearLayout {
         opts.setPadding(Ui.dpi(c, 16), 0, Ui.dpi(c, 16), 0);
         repeatValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
         opts.addView(optionLine(R.drawable.ic_repeat, "חזרה", repeatValue, () -> { hideKeyboard(); if (cb != null) cb.pickRepeat(working, i -> { working.repeat = Repeat.values()[i]; refresh(); }); }));
-        opts.addView(divider());
+        opts.addView(Widgets.divider(ctx));
         reminderValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
         opts.addView(optionLine(R.drawable.ic_bell, "תזכורת", reminderValue, () -> { hideKeyboard(); if (cb != null) cb.pickReminder(working, i -> { working.reminder = i; refresh(); }); }));
         body.addView(opts);
@@ -147,13 +147,6 @@ public final class EventForm extends LinearLayout {
         LinearLayout l = Widgets.column(c);
         l.setBackground(Ui.round(c, Colors.CARD, 20));
         return l;
-    }
-
-    private View divider() {
-        View v = new View(ctx);
-        v.setBackgroundColor(Colors.DIVIDER);
-        v.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 1)));
-        return v;
     }
 
     private TextView error(String msg) {
