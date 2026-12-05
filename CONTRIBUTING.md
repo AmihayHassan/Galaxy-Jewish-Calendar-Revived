@@ -21,7 +21,7 @@ Thanks for helping! This is a small, fast, clean-room Hebrew calendar for Androi
 
 ## Before you open a pull request
 
-1. Build and run the unit and UI tests (no phone needed): `./gradlew testDebugUnitTest assembleDebug` (JDK 17, Android SDK 35). UI flows are Robolectric tests in `app/src/test/.../ui/`; extend `AppDriver`.
+1. Build and run the unit and UI tests (no phone needed): `./gradlew testDebugUnitTest lintDebug assembleDebug` (JDK 17, Android SDK 35). UI flows are Robolectric tests in `app/src/test/.../ui/`; extend `AppDriver`.
 2. Only if you touched something a real screen decides (layout, fonts, the keyboard, animation feel) and have a phone: `python tools/e2e/e2e.py` (see the header of that file).
 3. Keep the pull request small and about one thing; describe what you changed and how you checked it. Include a screenshot for visual changes.
 
@@ -64,7 +64,7 @@ A pull request is finished only when the documentation matches the change. In th
 
 ### לפני pull request
 
-1. בנו והריצו את בדיקות היחידה והממשק (בלי טלפון): `./gradlew testDebugUnitTest assembleDebug` (JDK 17, Android SDK 35). זרימות הממשק הן בדיקות Robolectric ב־`app/src/test/.../ui/`; הרחיבו את `AppDriver`.
+1. בנו והריצו את בדיקות היחידה והממשק (בלי טלפון): `./gradlew testDebugUnitTest lintDebug assembleDebug` (JDK 17, Android SDK 35). זרימות הממשק הן בדיקות Robolectric ב־`app/src/test/.../ui/`; הרחיבו את `AppDriver`.
 2. רק אם שיניתם משהו שמסך אמיתי קובע (פריסה, גופנים, מקלדת, תחושת האנימציה) ויש לכם טלפון: `python tools/e2e/e2e.py` (ראו את ראש הקובץ).
 3. שמרו על pull request קטן ועל נושא אחד; תארו מה שיניתם ואיך בדקתם, והוסיפו צילום מסך לשינוי חזותי.
 
