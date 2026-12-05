@@ -127,6 +127,33 @@ public class TimesSheetTest extends AppDriver {
         assertFalse("closed again\n" + allText(), details().isShown());
     }
 
+    /** The tops (in the window) of the three cells' labels, in the order latitude, longitude, elevation; the card must be open. */
+    private int[] cellTops() {
+        List<View> out = new ArrayList<>();
+        walk(activity.getWindow().getDecorView(), out);
+        int[] tops = new int[3];
+        String[] labels = {"קו רוחב", "קו אורך", "גובה"};
+        for (int i = 0; i < 3; i++) {
+            for (View v : out) if (v instanceof android.widget.TextView && v.isShown() && ((android.widget.TextView) v).getText().toString().equals(labels[i])) tops[i] = top(v, sheet());
+        }
+        return tops;
+    }
+
+    @Test public void atNormalFontTheThreeCellsShareOneRow() {
+        open(12 * 60);
+        tap("מיקום: ");
+        int[] tops = cellTops();
+        assertTrue("one row, tops " + java.util.Arrays.toString(tops), tops[0] == tops[1] && tops[1] == tops[2]);
+    }
+
+    @Test public void atABigFontTheCellsStackInsteadOfSqueezing() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f);
+        open(12 * 60);
+        tap("מיקום: ");
+        int[] tops = cellTops();
+        assertTrue("stacked, tops " + java.util.Arrays.toString(tops), tops[0] < tops[1] && tops[1] < tops[2]);
+    }
+
     @Test public void placeCardOpensSmoothlyNotAllAtOnce() throws Exception {
         open(12 * 60);
         motionOn();
