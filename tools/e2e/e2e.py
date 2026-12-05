@@ -169,6 +169,20 @@ def t05_times_screen():
 
 
 @test()
+def t05b_times_card_now_line_and_pull_down():
+    start(clear=True)
+    tap("זמני היום", exact=True)
+    wait("עכשיו", timeout=6)  # the card opens already scrolled to the now line
+    ok(has("סגירה", exact=True), "close button missing")
+    title = find("זמני היום", exact=True)
+    ok(title, "card title missing")
+    x, y = title[0].cx, title[0].cy
+    swipe(x, y, x, y + 1400, 150)  # a pull down on the title closes the card
+    wait("חודש קדימה")
+    ok(not has("עכשיו"), "card still open after the pull")
+
+
+@test()
 def t06_menu_and_settings():
     start(clear=True)
     tap("עוד", exact=True)

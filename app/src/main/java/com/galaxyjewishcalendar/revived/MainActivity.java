@@ -20,6 +20,7 @@ import android.view.animation.DecelerateInterpolator;
 public class MainActivity extends Activity implements HomeScreen.Host {
     private HomeScreen home;
     private TimesScreen times;
+    private com.galaxyjewishcalendar.revived.ui.Sheet timesSheet;
     private SettingsScreen settings;
     private Prefs prefs;
     private EventsController events;
@@ -50,14 +51,13 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         home = new HomeScreen(this, prefs);
         home.setHost(this);
         root.addView(home, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        times = new TimesScreen(this);
-        times.setVisibility(View.GONE);
+        timesSheet = new com.galaxyjewishcalendar.revived.ui.Sheet(this);
+        times = new TimesScreen(this, timesSheet);
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent().hasExtra("fakeNowMin")) {
             int m = getIntent().getIntExtra("fakeNowMin", 0);
             times.fakeNow = java.time.LocalTime.of(m / 60 % 24, m % 60);
         }
-        times.setOnBack(this::closeTimes);
-        root.addView(times, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(timesSheet, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         settings = new SettingsScreen(this, prefs);
         settings.setVisibility(View.GONE);
         settings.setOnBack(this::closeSettings);
@@ -94,27 +94,12 @@ public class MainActivity extends Activity implements HomeScreen.Host {
 
     private void soon(String what) { Toast.makeText(this, what + " - בשלב הבא", Toast.LENGTH_SHORT).show(); }
 
-    @Override public void openTimes() {
-        times.show(home.selectedDate(), home.place(), home.isSelectedToday());
-        times.setVisibility(View.VISIBLE);
-        times.animate().cancel();
-        if (!Motion.enabled(this)) { times.setTranslationX(0); times.setAlpha(1); return; }
-        times.setTranslationX(root.getWidth() * Motion.SHIFT_SCREEN); // RTL: forward moves in from the right edge
-        times.setAlpha(0f);
-        times.animate().translationX(0).alpha(1f).setDuration(Motion.SCREEN).setInterpolator(new DecelerateInterpolator()).start();
-    }
-
-    private void closeTimes() {
-        times.animate().cancel();
-        if (!Motion.enabled(this)) { times.setVisibility(View.GONE); return; }
-        times.animate().translationX(root.getWidth() * Motion.SHIFT_SCREEN).alpha(0f).setDuration(Motion.SCREEN_BACK)
-                .setInterpolator(new AccelerateInterpolator()).withEndAction(() -> times.setVisibility(View.GONE)).start();
-    }
+    @Override public void openTimes() { times.show(home.selectedDate(), home.place(), home.isSelectedToday()); }
 
     @Override public void onBackPressed() {
         if (events.onBack()) return;
         if (settings.getVisibility() == View.VISIBLE) closeSettings();
-        else if (times.getVisibility() == View.VISIBLE) closeTimes();
+        else if (timesSheet.isShowing()) timesSheet.dismiss();
         else super.onBackPressed();
     }
     @Override public java.util.List<com.galaxyjewishcalendar.revived.events.Event> allEvents() { return events == null ? java.util.Collections.emptyList() : events.allEvents(); }

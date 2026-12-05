@@ -44,6 +44,15 @@ public class OrHaChaimCalendarTest {
         assertTrue(Math.abs(minutes(z.getSunset()) - (16 * 60 + 38)) <= 2);
     }
 
+    /** Or HaChaim: mincha gedola is always 30 TEMPORAL minutes after midday: shorter than 30 real minutes in winter, longer in summer. */
+    @Test public void minchaGedolaIsHalfATemporalHourAfterMidday() {
+        long winter = (tlv(2026, 12, 5).getMinchaGedola().getTime() - tlv(2026, 12, 5).getChatzos().getTime()) / 60000;
+        long summer = (tlv(2026, 6, 21).getMinchaGedola().getTime() - tlv(2026, 6, 21).getChatzos().getTime()) / 60000;
+        assertTrue("winter gap " + winter, winter >= 24 && winter <= 26);
+        assertTrue("summer gap " + summer, summer >= 34 && summer <= 36);
+        assertEquals("5 Dec 2026 Tel Aviv, as the luach site shows", 11 * 60 + 58, minutes(tlv(2026, 12, 5).getMinchaGedola()), 1);
+    }
+
     @Test public void orderOfTheDayIsSane() {
         OrHaChaimCalendar z = tlv(2026, 6, 15);
         Date[] order = {z.getAlosHashachar(), z.getMisheyakir(), z.getSunrise(), z.getSofZmanShmaGRA(), z.getSofZmanTfilaGRA(),

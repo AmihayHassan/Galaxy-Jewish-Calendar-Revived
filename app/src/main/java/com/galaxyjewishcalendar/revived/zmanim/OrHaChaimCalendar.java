@@ -43,11 +43,8 @@ public class OrHaChaimCalendar extends ComplexZmanimCalendar {
     @Override public Date getSofZmanTfilaGRA() { return round(super.getSofZmanTfilaGRA()); }
     /** The luach's midday is halfway between sunrise and sunset (6 temporal hours), not true solar noon. */
     @Override public Date getChatzos() { return round(hours(getSeaLevelSunrise(), 6)); }
-    /** 30 minutes after midday, fixed or temporal, whichever is later (as the luach does). */
-    @Override public Date getMinchaGedola() {
-        Date temporal = super.getMinchaGedola(), fixed = getMinchaGedola30Minutes();
-        return round(temporal == null || (fixed != null && fixed.after(temporal)) ? fixed : temporal);
-    }
+    /** Always 30 temporal minutes (half a temporal hour) after midday, so about 25 real minutes in winter and about 35 in summer. */
+    @Override public Date getMinchaGedola() { return round(hours(getSeaLevelSunrise(), 6.5)); }
     @Override public Date getMinchaKetana() { return round(super.getMinchaKetana()); }
     @Override public Date getPlagHamincha() { return round(hours(tzaisRaw(), -1.25)); }
     @Override public Date getTzais() { return round(tzaisRaw()); }

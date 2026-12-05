@@ -18,6 +18,7 @@ public final class Sheet extends FrameLayout {
     private final LinearLayout panel;
     private final LinearLayout body;
     private final ScrollView scroll;
+    private final LinearLayout fixedTop; // content above the scrolling part that never scrolls away (a title); pulling down from it always closes
     private java.util.function.IntConsumer onSwipe; // sideways swipe on the content (+1 = finger moved right), set by whoever built it
     private Runnable onDismiss;
     private boolean closing;
@@ -47,6 +48,9 @@ public final class Sheet extends FrameLayout {
         hp.topMargin = Ui.dpi(c, 12);
         hp.bottomMargin = Ui.dpi(c, 8);
         panel.addView(handle, hp);
+        fixedTop = new LinearLayout(c);
+        fixedTop.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(fixedTop, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
         body = new LinearLayout(c);
@@ -59,7 +63,13 @@ public final class Sheet extends FrameLayout {
     }
 
     /** The column the content goes into. Asking for it means new content is coming, so any earlier owner is forgotten. */
-    public LinearLayout body() { owner = null; onSwipe = null; return body; }
+    public LinearLayout body() { owner = null; onSwipe = null; fixedTop.removeAllViews(); return body; }
+
+    /** The part above the scrolling content (emptied by body()). */
+    public LinearLayout header() { return fixedTop; }
+
+    /** Scrolls the content to {@code y} at once. */
+    public void scrollBodyTo(int y) { scroll.scrollTo(0, y); }
 
     /** Lets the current content answer a sideways swipe (+1 = the finger moved right, -1 = left). New content (body()) starts without one. */
     public void setOnSwipe(java.util.function.IntConsumer l) { onSwipe = l; }
@@ -105,6 +115,7 @@ public final class Sheet extends FrameLayout {
         private final int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
         private float downX, downY, dragFrom;
         private int mode; // 0 undecided, 1 pulling down, 2 sideways
+        private boolean fromTop; // the finger landed on the handle or the fixed header, not on the scrolling content
         private android.view.VelocityTracker vt;
 
         Panel(Context c) { super(c); }
@@ -120,17 +131,18 @@ public final class Sheet extends FrameLayout {
                 case android.view.MotionEvent.ACTION_DOWN:
                     downX = e.getRawX();
                     downY = e.getRawY();
+                    fromTop = e.getY() < scroll.getTop();
                     mode = 0;
                     if (vt != null) vt.recycle();
                     vt = android.view.VelocityTracker.obtain();
-                    vt.addMovement(e);
+                    track(vt, e);
                     return false;
                 case android.view.MotionEvent.ACTION_MOVE: {
                     if (vt == null) return false;
-                    vt.addMovement(e);
+                    track(vt, e);
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     if (mode == 0 && !closing) {
-                        if (dy > slop && dy > Math.abs(dx) && scroll.getScrollY() == 0) { mode = 1; dragFrom = e.getRawY(); animate().cancel(); }
+                        if (dy > slop && dy > Math.abs(dx) && (fromTop || scroll.getScrollY() == 0)) { mode = 1; dragFrom = e.getRawY(); animate().cancel(); }
                         else if (onSwipe != null && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy)) mode = 2;
                     }
                     if (mode == 1) {
@@ -144,7 +156,7 @@ public final class Sheet extends FrameLayout {
                 case android.view.MotionEvent.ACTION_CANCEL: {
                     boolean was = mode != 0;
                     if (vt != null && was) {
-                        vt.addMovement(e);
+                        track(vt, e);
                         vt.computeCurrentVelocity(1000);
                         boolean up = e.getActionMasked() == android.view.MotionEvent.ACTION_UP;
                         if (mode == 1) {
@@ -161,6 +173,14 @@ public final class Sheet extends FrameLayout {
                 }
                 default: return mode != 0;
             }
+        }
+
+        /** Speed is measured on screen coordinates: the panel moves with the finger, so its own coordinates barely change and would read as no speed. */
+        private void track(android.view.VelocityTracker v, android.view.MotionEvent e) {
+            android.view.MotionEvent c = android.view.MotionEvent.obtain(e);
+            c.setLocation(e.getRawX(), e.getRawY());
+            v.addMovement(c);
+            c.recycle();
         }
 
         @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
