@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -375,6 +376,14 @@ public final class TimesScreen {
             TextView rem = Widgets.text(ctx, 14, Colors.ACCENT, Widgets.bold());
             rem.setText(has);
             texts.addView(rem);
+            if (r.key.equals(justChanged)) { // just set: it fades in
+                justChanged = null;
+                if (Motion.enabled(ctx)) {
+                    rem.setAlpha(0f);
+                    rem.setTranslationY(Ui.dpi(ctx, 4));
+                    rem.animate().alpha(1f).translationY(0f).setDuration(Motion.ROW_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+                }
+            }
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
@@ -404,13 +413,21 @@ public final class TimesScreen {
             pp.topMargin = Ui.dpi(ctx, 3);
             item.addView(panel, pp);
             panels.put(r.key, panel);
-            if (open) { fill(panel, r); panel.setVisibility(View.VISIBLE); }
+            if (open) { buildPanel(panel, r); panel.setVisibility(View.VISIBLE); }
             row.setClickable(true);
             row.setForeground(Ui.ripple(ctx, 0x00000000, 12));
             row.setOnClickListener(v -> toggle(r));
         }
         return item;
     }
+
+    // The open panel's controls are built once and changed in place, so every change can animate.
+    private Segmented side;
+    private final FrameLayout[] chips = new FrameLayout[QUICK.length];
+    private TextView onceBtn;
+    private boolean xExact, onceOn;
+    private ZmanimRows.Row panelRow;
+    private String justChanged; // the time whose reminder was just set: its new subtitle fades in
 
     /** Opens this time's options and closes the one that was open. */
     private void toggle(ZmanimRows.Row r) {
@@ -419,10 +436,11 @@ public final class TimesScreen {
         if (old != null) closePanel(old);
         if (openKey == null) return;
         int[] last = reminders.lastOffset();
-        xAfter = last[0] == 1;
-        xMinutes = last[1];
+        xExact = last[1] == 0;
+        xAfter = xExact || last[0] == 1;
+        xMinutes = xExact ? 5 : last[1];
         LinearLayout p = panels.get(openKey);
-        fill(p, r);
+        buildPanel(p, r);
         Motion.reveal(p, true);
         final String shown = openKey;
         sheet.postDelayed(() -> { if (shown.equals(openKey) && p.isAttachedToWindow()) sheet.scrollIntoView(p, Ui.dpi(ctx, 16)); }, Motion.duration(ctx, 300) + 40); // once it has grown
@@ -438,42 +456,49 @@ public final class TimesScreen {
         if (c != null) { c.animate().cancel(); c.animate().rotation(0f).setDuration(Motion.duration(ctx, Motion.CONTROL)).setInterpolator(Motion.FAST_OUT_SLOW_IN).start(); }
     }
 
-    /** The options under an open time: before/after, how many minutes, then once (for the day on show) or every day. */
-    private void fill(LinearLayout p, ZmanimRows.Row r) {
+    private int mode() { return xExact ? 1 : xAfter ? 2 : 0; } // לפני | בזמן | אחרי (right to left)
+
+    /** The options under an open time: before / at the time / after, how many minutes, then once (for the day on show) or every day. */
+    private void buildPanel(LinearLayout p, ZmanimRows.Row r) {
         p.removeAllViews();
-        Segmented side = new Segmented(ctx, new String[] {"לפני", "אחרי"}, 44);
-        side.select(xAfter ? 1 : 0, false);
-        side.setOnPick(i -> { xAfter = i == 1; fill(p, r); });
+        panelRow = r;
+        side = new Segmented(ctx, new String[] {"לפני", "בזמן", "אחרי"}, 44);
+        side.select(mode(), false);
+        side.setOnPick(i -> { xExact = i == 1; if (i != 1) xAfter = i == 2; refreshPanel(true); });
         p.addView(side, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         Widgets.gap(ctx, p, 10);
-        LinearLayout chips = Widgets.row(ctx);
-        for (int m : QUICK) {
-            TextView c = Widgets.text(ctx, 15, m == xMinutes ? Colors.ON_ACCENT : Colors.WHITE, Widgets.bold());
-            c.setText(String.valueOf(m));
-            c.setGravity(Gravity.CENTER);
-            c.setBackground(m == xMinutes ? Ui.ripple(ctx, Colors.ACCENT, 22) : Widgets.ring(ctx, 0x00000000, Widgets.EDGE, 22));
+        LinearLayout row = Widgets.row(ctx);
+        for (int i = 0; i < QUICK.length; i++) {
+            final int m = QUICK[i];
+            boolean on = !xExact && m == xMinutes;
+            FrameLayout c = new FrameLayout(ctx); // a ring, with the accent fill fading in over it when chosen
+            c.setBackground(Widgets.ring(ctx, 0x00000000, Widgets.EDGE, 22));
+            View fill = new View(ctx);
+            fill.setBackground(Ui.round(ctx, Colors.ACCENT, 22));
+            fill.setAlpha(on ? 1f : 0f);
+            c.addView(fill, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            TextView t = Widgets.text(ctx, 15, on ? Colors.ON_ACCENT : Colors.WHITE, Widgets.bold());
+            t.setText(String.valueOf(m));
+            t.setGravity(Gravity.CENTER);
+            c.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            c.setForeground(Ui.ripple(ctx, 0x00000000, 22));
             c.setClickable(true);
             c.setContentDescription(m + " דקות");
-            c.setOnClickListener(v -> { xMinutes = m; fill(p, r); });
+            c.setOnClickListener(v -> { xExact = false; xMinutes = m; refreshPanel(true); }); // from "בזמן" the segment returns to the last side
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 44), 1);
             lp.setMargins(Ui.dpi(ctx, 3), 0, Ui.dpi(ctx, 3), 0);
-            chips.addView(c, lp);
+            row.addView(c, lp);
+            chips[i] = c;
         }
-        p.addView(chips);
+        p.addView(row);
         Widgets.gap(ctx, p, 12);
-        LocalDate day = shownDay;
-        long at = r.millis < 0 ? -1 : r.millis + (xAfter ? 1 : -1) * xMinutes * 60000L;
-        boolean canOnce = at > Today.millis(); // a moment that has passed would never ring
-        String dayWord = shownToday ? "היום" : ZmanReminderText.shortDay(day);
-        TextView once = Widgets.primary(ctx, "פעם אחת · " + dayWord, 52);
-        once.setContentDescription(canOnce ? "תזכורת פעם אחת, " + dayWord : "פעם אחת, הזמן כבר עבר");
-        once.setEnabled(canOnce);
-        once.setAlpha(canOnce ? 1f : 0.4f);
-        once.setOnClickListener(v -> { if (canOnce) done(r, day); });
-        p.addView(once, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 52)));
+        onceBtn = Widgets.primary(ctx, "", 52);
+        onceBtn.setOnClickListener(v -> { if (onceOn) done(panelRow, shownDay); });
+        updateOnce(false);
+        p.addView(onceBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 52)));
         Widgets.gap(ctx, p, 8);
         TextView daily = Widgets.outline(ctx, "כל יום", Colors.WHITE, 52);
-        daily.setOnClickListener(v -> done(r, null));
+        daily.setOnClickListener(v -> done(panelRow, null));
         p.addView(daily, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 52)));
         Widgets.gap(ctx, p, 4);
         TextView more = Widgets.text(ctx, 16, Colors.ACCENT, Widgets.bold());
@@ -482,13 +507,55 @@ public final class TimesScreen {
         more.setMinHeight(Ui.dpi(ctx, 48));
         more.setClickable(true);
         more.setBackground(Ui.ripple(ctx, 0x00000000, 24));
-        more.setOnClickListener(v -> reminders.more(r.key, xAfter, xMinutes, day));
+        more.setOnClickListener(v -> reminders.more(panelRow.key, xExact || xAfter, xExact ? 0 : xMinutes, shownDay));
         p.addView(more, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 48)));
     }
 
+    /** A choice changed: the segment glides, the chosen chip fades in and the old one out, the once button fades to what is possible. */
+    private void refreshPanel(boolean animate) {
+        side.select(mode(), animate);
+        for (int i = 0; i < chips.length; i++) {
+            boolean on = !xExact && QUICK[i] == xMinutes;
+            View fill = chips[i].getChildAt(0);
+            TextView t = (TextView) chips[i].getChildAt(1);
+            int to = on ? Colors.ON_ACCENT : Colors.WHITE, from = t.getCurrentTextColor();
+            fill.animate().cancel();
+            if (!animate || !Motion.enabled(ctx)) { fill.setAlpha(on ? 1f : 0f); t.setTextColor(to); continue; }
+            fill.animate().alpha(on ? 1f : 0f).setDuration(Motion.CONTROL).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            a.setDuration(Motion.CONTROL);
+            a.addUpdateListener(u -> t.setTextColor(AmtView.mix(from, to, (float) u.getAnimatedValue())));
+            a.start();
+        }
+        updateOnce(animate);
+    }
+
+    /** The once button says the clock time it would ring at; a moment that has passed cannot be chosen (it would never ring). */
+    private void updateOnce(boolean animate) {
+        ZmanimRows.Row r = panelRow;
+        long at = r.millis < 0 ? -1 : r.millis + (xExact ? 0 : (xAfter ? 1 : -1) * xMinutes * 60000L);
+        boolean can = at > Today.millis();
+        onceOn = can;
+        String dayWord = shownToday ? "היום" : ZmanReminderText.shortDay(shownDay);
+        String clock = can ? String.format(Locale.US, "%tR", java.time.Instant.ofEpochMilli(at).atZone(shownWhere.getTimeZone().toZoneId())) : "";
+        onceBtn.setText(can ? "פעם אחת · " + dayWord + ", " + clock : "השעה עברה");
+        onceBtn.setContentDescription(can ? "תזכורת פעם אחת, " + dayWord + ", בשעה " + clock : "פעם אחת, הזמן כבר עבר");
+        onceBtn.setEnabled(can);
+        onceBtn.animate().cancel();
+        if (animate && Motion.enabled(ctx)) onceBtn.animate().alpha(can ? 1f : 0.4f).setDuration(Motion.CONTROL).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+        else onceBtn.setAlpha(can ? 1f : 0.4f);
+    }
+
+    /** Close the panel first, then save, so the message and the new subtitle come after the motion instead of on top of it. */
     private void done(ZmanimRows.Row r, LocalDate onceDay) {
+        final String key = r.key;
+        final boolean after = xExact || xAfter;
+        final int minutes = xExact ? 0 : xMinutes;
         openKey = null;
-        reminders.create(r.key, xAfter, xMinutes, onceDay); // the host saves, says so, and calls refresh()
+        justChanged = key;
+        closePanel(key);
+        long wait = Motion.duration(ctx, Motion.ROW_OUT);
+        sheet.postDelayed(() -> reminders.create(key, after, minutes, onceDay), wait == 0 ? 0 : wait + 20); // the host saves, says so, and calls refresh()
     }
 
     /** The reminders changed somewhere: redraw the rows (their subtitles), keeping the scroll position. */

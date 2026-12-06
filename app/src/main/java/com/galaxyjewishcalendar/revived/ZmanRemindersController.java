@@ -14,6 +14,7 @@ import com.galaxyjewishcalendar.revived.ui.Sheet;
 import com.galaxyjewishcalendar.revived.ui.Snack;
 import com.galaxyjewishcalendar.revived.ui.ZmanReminderForm;
 import com.galaxyjewishcalendar.revived.ui.ZmanReminderList;
+import com.galaxyjewishcalendar.revived.zmanim.ZmanReminderTimes;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.LocalDate;
@@ -99,7 +100,9 @@ final class ZmanRemindersController {
                 Reminders.scheduleZman(activity, saved);
                 askNotifications();
                 changed();
-                snack.show("נקבעה תזכורת: " + ZmanReminderText.summary(saved) + " · " + ZmanReminderText.days(saved), () -> { deleteQuietly(saved); changed(); });
+                long next = ZmanReminderTimes.next(saved, System.currentTimeMillis(), place.get());
+                String when = next < 0 ? "" : "\nהקרובה: " + ZmanReminderText.when(next, place.get().getTimeZone().toZoneId());
+                snack.show("נקבעה תזכורת: " + ZmanReminderText.summary(saved) + " · " + ZmanReminderText.days(saved) + when, () -> { deleteQuietly(saved); changed(); });
             }
 
             @Override public void more(String key, boolean after, int minutes, LocalDate day) {

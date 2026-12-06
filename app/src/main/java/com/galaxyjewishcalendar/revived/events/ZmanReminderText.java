@@ -37,7 +37,7 @@ public final class ZmanReminderText {
 
     /** "5 דקות אחרי צאת הכוכבים". */
     public static String summary(ZmanReminder r) {
-        return r.minutes == 0 ? zmanName(r.key) : offset(r) + " " + zmanName(r.key);
+        return r.minutes == 0 ? "בזמן " + zmanName(r.key) : offset(r) + " " + zmanName(r.key);
     }
 
     /** "יום שני, 7 בדצמבר, 17:03". */

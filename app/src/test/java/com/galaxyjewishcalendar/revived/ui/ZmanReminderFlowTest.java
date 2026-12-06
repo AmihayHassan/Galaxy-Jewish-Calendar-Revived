@@ -153,7 +153,7 @@ public class ZmanReminderFlowTest extends AppDriver {
         tap(AppFlowTest.cellLabel(day));
         tapExact("זמני היום");
         tap("שקיעה, ");
-        tapExact("פעם אחת · " + ZmanReminderText.shortDay(day));
+        tap("פעם אחת · " + ZmanReminderText.shortDay(day) + ", "); // the button also says the clock time it will ring at
         ZmanReminder r = saved().get(0);
         assertTrue(r.once && r.on && r.dated());
         assertEquals(day.toEpochDay(), r.date);
@@ -174,6 +174,40 @@ public class ZmanReminderFlowTest extends AppDriver {
         tapExact("כל יום");
         ZmanReminder second = saved().get(1);
         assertTrue(!second.after && second.minutes == 15);
+    }
+
+    @Test public void theMiddleOptionRingsExactlyAtTheTime() {
+        pinned();
+        tapExact("זמני היום");
+        tap("שקיעה, ");
+        tapExact("בזמן");
+        assertTrue("the minute chips stay where they are", hasExact("30"));
+        tapExact("כל יום");
+        ZmanReminder r = saved().get(0);
+        assertEquals(0, r.minutes);
+        assertTrue(dump(), has("תזכורת: בדיוק בזמן · כל יום"));
+    }
+
+    @Test public void aChipWhileOnTheMiddleOptionGoesBackToTheLastSide() {
+        pinned();
+        tapExact("זמני היום");
+        tap("שקיעה, ");
+        tapExact("לפני");
+        tapExact("בזמן");
+        tapExact("10");
+        tapExact("כל יום");
+        ZmanReminder r = saved().get(0);
+        assertTrue("back to before, 10 minutes", !r.after && r.minutes == 10);
+    }
+
+    @Test public void theOnceButtonShowsTheClockTimeAndFollowsTheChoice() {
+        pinned();
+        tapExact("זמני היום");
+        tap("שקיעה, ");
+        String before = ((android.widget.TextView) need("פעם אחת · היום, ", false, 0)).getText().toString();
+        tapExact("בזמן");
+        String exact = ((android.widget.TextView) need("פעם אחת · היום, ", false, 0)).getText().toString();
+        assertTrue(before + " vs " + exact, !before.equals(exact) && exact.matches(".*\\d\\d:\\d\\d"));
     }
 
     @Test public void aMomentThatHasPassedCannotBeOnce() {
