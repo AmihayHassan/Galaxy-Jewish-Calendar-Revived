@@ -71,9 +71,16 @@ public class ZmanReminderFlowTest extends AppDriver {
         assertFalse("the day chips are folded away until asked for", hasExact("ש"));
         tapExact("בחירת ימים");
         assertTrue("Saturday is a day like the others", hasExact("ש"));
-        tap("גם בשבת וחג");
+        tap("לא להתריע בשבת ובחג");
+        assertTrue("allowing it asks first", has("להתריע גם בשבת ובחג?"));
+        tapExact("להישאר בלי התראה בשבת");
         tapExact("שמירה");
-        assertTrue(saved().get(0).shabbat);
+        assertFalse("the answer no keeps Shabbat quiet", saved().get(0).shabbat);
+        tapExact("תזכורת חדשה");
+        tap("לא להתריע בשבת ובחג");
+        tapExact("להתריע גם בשבת");
+        tapExact("שמירה");
+        assertTrue(saved().get(1).shabbat);
     }
 
     @Test public void aSimpleOneTimeNotificationIsOneTapAway() {
@@ -176,21 +183,19 @@ public class ZmanReminderFlowTest extends AppDriver {
         tap("תזכורות לזמני היום");
         tap("הדלקת נרות");
         assertTrue("it has a real moment on that Friday", has("הקרובה:"));
-        assertFalse(dump(), hasExact("בחירת ימים") || hasExact("ימים א׳–ה׳") || has("גם בשבת וחג"));
+        assertFalse(dump(), hasExact("בחירת ימים") || hasExact("ימים א׳–ה׳") || has("לא להתריע בשבת ובחג"));
         tap("הזמן, ");
         assertTrue(dump(), has("הדלקת נרות") && has("כניסת שבת") && has(ZmanReminderText.shortDay(friday)));
     }
 
-    @Test public void saturdayShowsOnlyWhereItCanMeanSomething() {
+    @Test public void allSevenDaysAreThereWhateverTheTime() {
         pinned();
         new ZmanReminderStore(RuntimeEnvironment.getApplication()).save(new ZmanReminder(0, "netz", true, 5, 0x03, false, true));
         tapExact("עוד");
         tapExact("הגדרות");
         tap("תזכורות לזמני היום");
         tap("5 דקות אחרי הנץ החמה");
-        assertFalse("sunrise on Shabbat is silent while the switch is off", hasExact("ש"));
-        tap("גם בשבת וחג");
-        assertTrue(hasExact("ש"));
+        assertTrue(dump(), hasExact("ש") && hasExact("א"));
     }
 
     @Test public void aLongPressOnATimeStartsAReminderForIt() {

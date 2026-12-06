@@ -70,6 +70,10 @@ final class ZmanRemindersController {
                 if (key.equals(ZmanimRows.CANDLES)) pickEveSheet(current, done);
                 else dayPicker.show("יום התזכורת", mode.get(), current, Today.date(), done);
             }
+            @Override public void confirmShabbat(Runnable allow) {
+                choices.confirm("להתריע גם בשבת ובחג?", "התזכורת תצלצל גם בשבת וביום טוב. אם אתם שומרים שבת, כדאי להשאיר אותה כבויה בימים האלה.",
+                        "להישאר בלי התראה בשבת", null, "להתריע גם בשבת", true, allow);
+            }
             @Override public void save(ZmanReminder r, ZmanOffset offset) { saveFromForm(r, offset); }
             @Override public void delete(ZmanReminder r) { confirmDelete(r); }
             @Override public void leave(boolean dirty) {

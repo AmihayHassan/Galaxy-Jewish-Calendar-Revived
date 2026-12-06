@@ -16,8 +16,6 @@ import com.galaxyjewishcalendar.revived.zmanim.ZmanReminderTimes;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.LocalDate;
-import java.util.Arrays;
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -30,6 +28,8 @@ public final class ZmanReminderForm extends LinearLayout {
         void pickZman(String currentKey, Consumer<String> done);
         /** The day of a one-time reminder of this time (for candle lighting only the evenings that have it). */
         void pickDay(String key, LocalDate current, Consumer<LocalDate> done);
+        /** The user turned "no notification on Shabbat and holidays" off: the host asks first and calls {@code allow} on a yes. */
+        void confirmShabbat(Runnable allow);
         void save(ZmanReminder r, ZmanOffset offset);
         void delete(ZmanReminder r);
         /** The user asked to leave; the host asks about discarding when {@code dirty}, then calls {@link #leaveNow}. */
@@ -37,9 +37,7 @@ public final class ZmanReminderForm extends LinearLayout {
     }
 
     private static final String[] DAY_LETTER = {"א", "ב", "ג", "ד", "ה", "ו", "ש"};
-    private static final int SATURDAY = 1 << 6, SEARCH_DAYS = 16;
-    // with the switch off, Saturday only means something for the times after Shabbat ends
-    private static final List<String> NIGHT = Arrays.asList("tzeit", "tzeitRt", "chatzotNight");
+    private static final int SEARCH_DAYS = 16;
 
     private final Context ctx;
     private final TextView heading, deleteBtn, summaryTitle, summaryDays, summaryNext, zmanValue, dayValue, saveBtn;
@@ -146,7 +144,7 @@ public final class ZmanReminderForm extends LinearLayout {
         // Shabbat
         LinearLayout sh = card();
         shabbatCard = sh;
-        shabbatRow = new SwitchRow(c, "גם בשבת וחג", "", false, () -> { shabbat = !shabbat; sync(true); });
+        shabbatRow = new SwitchRow(c, "לא להתריע בשבת ובחג", "", true, this::toggleShabbat);
         sh.addView(shabbatRow);
         body.addView(sh);
 
@@ -190,6 +188,12 @@ public final class ZmanReminderForm extends LinearLayout {
 
     public void setDay(LocalDate d) { day = d; sync(true); }
 
+    /** Not notifying on Shabbat and holidays is the safe default; allowing it needs a second, explicit yes. */
+    private void toggleShabbat() {
+        if (shabbat) { shabbat = false; sync(true); }
+        else if (cb != null) cb.confirmShabbat(() -> { shabbat = true; sync(true); });
+    }
+
     private void pickDays(int mask) { once = false; days = mask; customDays = false; sync(true); }
 
     private ZmanReminder draft(boolean oneTime, long date) { return original.with(key, offset.ringAfter(), offset.ringMinutes(), days, shabbat, oneTime, date); }
@@ -219,8 +223,7 @@ public final class ZmanReminderForm extends LinearLayout {
 
     // ---------- keeping the views in step ----------
     private void sync(boolean animate) {
-        boolean candles = candles(), saturdayMeans = shabbat || NIGHT.contains(key);
-        if (customDays && !saturdayMeans) days &= ~SATURDAY;
+        boolean candles = candles();
         if (once && (day == null || !ahead(day))) day = firstDay(); // a one-time reminder is always on a day it can still ring
         ZmanReminder w = working();
         long next = place == null ? -1 : ZmanReminderTimes.next(w, System.currentTimeMillis(), place, candleMinutes);
@@ -244,7 +247,6 @@ public final class ZmanReminderForm extends LinearLayout {
         show(customRow, !candles, animate);
         show(dayBox, !once && customDays && !candles, animate);
         for (int i = 0; i < 7; i++) dayChips[i].set((days >> i & 1) != 0, animate);
-        showSaturday(saturdayMeans, animate);
         show(dateRow, once, animate);
         if (day != null) {
             set(dayValue, ZmanReminderText.dayWord(day), animate);
@@ -252,25 +254,14 @@ public final class ZmanReminderForm extends LinearLayout {
         }
 
         show(shabbatCard, !once && !candles, animate);
-        shabbatRow.set(shabbat, shabbat ? "התזכורת תופעל גם בשבת ובחגים"
-                : "כבוי: התזכורת לא תופעל משקיעת יום שישי ועד צאת השבת, וגם לא בחגים. זמן שלפני השקיעה בערב שבת כן יופעל", animate);
+        shabbatRow.set(!shabbat, shabbat ? "כבוי: התזכורת תופעל גם בשבת ובחגים"
+                : "אין התראה משקיעת יום שישי ועד צאת השבת, וגם לא בחגים. זמן שלפני השקיעה בערב שבת כן יופעל", animate);
     }
 
     private static void set(TextView t, String s, boolean animate) { if (animate) Motion.swap(t, s); else t.setText(s); }
 
     private static void show(View v, boolean on, boolean animate) {
         if (animate) Motion.reveal(v, on); else v.setVisibility(on ? VISIBLE : GONE);
-    }
-
-    /** The Saturday chip is only there when it can mean something. */
-    private void showSaturday(boolean on, boolean animate) {
-        FillChip sat = dayChips[6];
-        if ((sat.getVisibility() == VISIBLE) == on) return;
-        sat.setVisibility(on ? VISIBLE : GONE);
-        if (on && animate && Motion.enabled(ctx)) {
-            sat.setAlpha(0f);
-            sat.animate().alpha(1f).setDuration(Motion.CONTROL).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
-        }
     }
 
     // ---------- building ----------
