@@ -23,6 +23,11 @@ public final class ZmanReminderStore {
         return out;
     }
 
+    /** The offset chosen last, so the next quick reminder starts from it: {after ? 1 : 0, minutes}. */
+    public int[] lastOffset() { return new int[] {p.getBoolean("zmanLastAfter", true) ? 1 : 0, p.getInt("zmanLastMinutes", 5)}; }
+
+    public void rememberOffset(boolean after, int minutes) { p.edit().putBoolean("zmanLastAfter", after).putInt("zmanLastMinutes", minutes).apply(); }
+
     public ZmanReminder get(long id) {
         for (ZmanReminder r : all()) if (r.id == id) return r;
         return null;

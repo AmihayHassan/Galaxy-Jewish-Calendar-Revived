@@ -20,19 +20,26 @@ public final class ZmanReminder {
     public final boolean on;
     /** Fires once, the next time the time comes, and then switches itself off. */
     public final boolean once;
+    /** For a one-time reminder: the day it is for, as an epoch day; 0 = no day, the next time the time comes. */
+    public final long date;
 
-    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on) { this(id, key, after, minutes, days, shabbat, on, false); }
+    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on) { this(id, key, after, minutes, days, shabbat, on, false, 0); }
 
-    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on, boolean once) {
-        this.once = once;
+    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on, boolean once) { this(id, key, after, minutes, days, shabbat, on, once, 0); }
+
+    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on, boolean once, long date) {
+        this.once = once; this.date = date;
         this.id = id; this.key = key; this.after = after;
         this.minutes = Math.max(0, Math.min(MAX_MINUTES, minutes));
         this.days = days & EVERY_DAY; this.shabbat = shabbat; this.on = on;
     }
 
-    public ZmanReminder with(String key, boolean after, int minutes, int days, boolean shabbat, boolean once) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once); }
-    public ZmanReminder withOn(boolean on) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once); }
-    ZmanReminder withId(long id) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once); }
+    public ZmanReminder with(String key, boolean after, int minutes, int days, boolean shabbat, boolean once, long date) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once, date); }
+    public ZmanReminder withOn(boolean on) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once, date); }
+    ZmanReminder withId(long id) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once, date); }
+
+    /** A one-time reminder for one chosen day. */
+    public boolean dated() { return once && date > 0; }
 
     /** Signed offset from the time, in milliseconds. */
     public long offsetMillis() { return (after ? 1 : -1) * minutes * 60000L; }
@@ -40,10 +47,10 @@ public final class ZmanReminder {
     public boolean hasDay(int dayOfWeekSundayIs0) { return (days >> dayOfWeekSundayIs0 & 1) != 0; }
 
     JSONObject toJson() throws JSONException {
-        return new JSONObject().put("id", id).put("key", key).put("after", after).put("min", minutes).put("days", days).put("shabbat", shabbat).put("on", on).put("once", once);
+        return new JSONObject().put("id", id).put("key", key).put("after", after).put("min", minutes).put("days", days).put("shabbat", shabbat).put("on", on).put("once", once).put("date", date);
     }
 
     static ZmanReminder fromJson(JSONObject o) throws JSONException {
-        return new ZmanReminder(o.getLong("id"), o.getString("key"), o.getBoolean("after"), o.getInt("min"), o.getInt("days"), o.getBoolean("shabbat"), o.getBoolean("on"), o.optBoolean("once", false));
+        return new ZmanReminder(o.getLong("id"), o.getString("key"), o.getBoolean("after"), o.getInt("min"), o.getInt("days"), o.getBoolean("shabbat"), o.getBoolean("on"), o.optBoolean("once", false), o.optLong("date", 0));
     }
 }

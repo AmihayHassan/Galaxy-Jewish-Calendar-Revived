@@ -71,6 +71,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         settings.setReminders(zmanReminders::openList, zmanReminders::summary);
         times.setReminders(zmanReminders.forTimes());
         zmanReminders.setOnListClosed(settings::rebuild);
+        zmanReminders.setOnChanged(times::refresh);
         com.galaxyjewishcalendar.revived.events.Reminders.ensureChannel(this);
         com.galaxyjewishcalendar.revived.events.Reminders.scheduleAll(this);
         // edge to edge: keep content clear of the system bars

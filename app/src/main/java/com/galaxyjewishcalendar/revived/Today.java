@@ -14,6 +14,8 @@ public final class Today {
 
     public static LocalTime time() { return LocalTime.now(clock); }
 
+    public static long millis() { return clock.millis(); }
+
     /** Tests only: a fixed or moving clock. Pass {@code null} to go back to the real one. */
     public static void use(Clock c) { clock = c != null ? c : Clock.systemDefaultZone(); }
 }

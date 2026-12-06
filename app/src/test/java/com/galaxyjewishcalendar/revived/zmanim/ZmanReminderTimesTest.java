@@ -38,6 +38,14 @@ public class ZmanReminderTimesTest {
         assertEquals(zman(LocalDate.of(2026, 12, 7), "tzeit") + 5 * 60000L, at);
     }
 
+    @Test public void aDatedOnceFiresOnThatDayEvenOnShabbatAndNotAfter() {
+        LocalDate shabbat = LocalDate.of(2026, 12, 5);
+        ZmanReminder r = new ZmanReminder(1, "tzeit", true, 5, ZmanReminder.EVERY_DAY, false, true, true, shabbat.toEpochDay());
+        long at = zman(shabbat, "tzeit") + 5 * 60000L;
+        assertEquals("the day the user chose, with no Shabbat filter", at, ZmanReminderTimes.next(r, ms(12, 1, 8, 0), JERUSALEM));
+        assertEquals("once it has passed there is nothing more", -1, ZmanReminderTimes.next(r, at + 1, JERUSALEM));
+    }
+
     @Test public void fridayTzeitIsSkippedBecauseItIsAlreadyShabbat() {
         long at = ZmanReminderTimes.next(tzeit5(ZmanReminder.EVERY_DAY, false), ms(12, 4, 12, 0), JERUSALEM);
         assertEquals("the end of Shabbat is the next one", LocalDate.of(2026, 12, 5), dayOf(at));

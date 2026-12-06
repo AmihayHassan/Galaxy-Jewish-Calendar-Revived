@@ -254,7 +254,7 @@ public final class SettingsScreen extends LinearLayout {
         // the number is its own left-to-right run, so "0.2.2-beta" keeps its order in the right-to-left line
         t.setText("גרסה " + android.text.BidiFormatter.getInstance(true).unicodeWrap(v, android.text.TextDirectionHeuristics.LTR));
         t.setGravity(Gravity.CENTER);
-        t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 20), Ui.dpi(ctx, 16), Ui.dpi(ctx, 28));
+        t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 16), Ui.dpi(ctx, 16), Ui.dpi(ctx, 12));
         return t;
     }
 

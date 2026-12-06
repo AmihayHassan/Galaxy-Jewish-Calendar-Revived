@@ -10,6 +10,7 @@ import android.widget.TextView;
 import com.galaxyjewishcalendar.revived.R;
 import com.galaxyjewishcalendar.revived.Today;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel;
+import com.galaxyjewishcalendar.revived.events.ZmanReminderText;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.LocalDate;
@@ -29,11 +30,17 @@ public final class TimesScreen {
     private boolean expanded; // collapsed to start with; kept while the app runs
     private final LinearLayout col;
 
-    /** What the bells of the card do: the list of reminders, a new one for one time, and which times already have one. */
+    /** What the card does with reminders: open the list; say what a time already has; create one in two taps; open the full form. */
     public interface Reminders {
         void openList();
-        void newFor(String key);
-        java.util.Set<String> keysWithReminders();
+        /** Short words for what this time already has ("5 דקות אחרי · כל יום"), or "". */
+        String labelFor(String key);
+        /** The offset used last: {after ? 1 : 0, minutes}. */
+        int[] lastOffset();
+        /** {@code onceDay} null = every day; otherwise once, on that day. */
+        void create(String key, boolean after, int minutes, java.time.LocalDate onceDay);
+        /** The full form, prefilled; the day is offered as the once-day. */
+        void more(String key, boolean after, int minutes, java.time.LocalDate day);
     }
 
     private Reminders reminders;
@@ -187,7 +194,19 @@ public final class TimesScreen {
         TopBar bar = new TopBar(ctx, R.drawable.ic_close, "סגירה", sheet::dismiss, false);
         bar.setTitle("זמני היום");
         bar.setLayoutParams(TopBar.size(ctx));
-        if (reminders != null) bar.addView(bell(true, "תזכורות לזמני היום", () -> { sheet.dismiss(); reminders.openList(); }), new LinearLayout.LayoutParams(Ui.dpi(ctx, 48), Ui.dpi(ctx, 48)));
+        if (reminders != null) {
+            ImageView b = new ImageView(ctx);
+            b.setImageResource(R.drawable.ic_bell);
+            b.setColorFilter(Colors.ACCENT);
+            b.setScaleType(ImageView.ScaleType.CENTER);
+            b.setBackground(Ui.ripple(ctx, 0x00000000, 24));
+            b.setClickable(true);
+            b.setContentDescription("תזכורות לזמני היום");
+            b.setOnClickListener(v -> reminders.openList()); // the list slides over this card, and going back returns here
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dpi(ctx, 48), Ui.dpi(ctx, 48));
+            lp.setMarginEnd(Ui.dpi(ctx, 12));
+            bar.addView(b, lp);
+        }
         return bar;
     }
 
@@ -226,6 +245,7 @@ public final class TimesScreen {
         shownDay = day;
         shownWhere = where;
         shownToday = isToday;
+        openKey = null;
         LinearLayout body = sheet.body();
         if (col.getParent() != null) ((android.view.ViewGroup) col.getParent()).removeView(col);
         sheet.header().addView(titleBar());
@@ -269,6 +289,8 @@ public final class TimesScreen {
                 Math.abs(la), laDir, Math.abs(lo), loDir, el));
 
         list.removeAllViews();
+        panels.clear();
+        chevrons.clear();
         List<ZmanimRows.Row> rows = ZmanimRows.of(day, where);
         LocalTime now = fakeNow != null ? fakeNow : Today.time();
         int nowMin = now.getHour() * 60 + now.getMinute();
@@ -305,15 +327,32 @@ public final class TimesScreen {
         }
     }
 
+    private static final int[] QUICK = {5, 10, 15, 30, 60};
+    private String openKey; // the one time whose reminder options are open; kept across the minute tick
+    private boolean xAfter = true;
+    private int xMinutes = 5;
+    private final java.util.Map<String, LinearLayout> panels = new java.util.HashMap<>();
+    private final java.util.Map<String, ImageView> chevrons = new java.util.HashMap<>();
+
+    /** One time of the day: tap to open its reminder options (before/after, minutes, once for this day or every day). */
     private View row(ZmanimRows.Row r, boolean past) {
+        boolean expandable = reminders != null && !r.key.isEmpty();
+        String has = expandable ? reminders.labelFor(r.key) : "";
+        LinearLayout item = new LinearLayout(ctx);
+        item.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ip.topMargin = Ui.dpi(ctx, 3);
+        item.setLayoutParams(ip);
+
         LinearLayout row = new LinearLayout(ctx);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(Ui.dpi(ctx, 56));
         row.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 8), Ui.dpi(ctx, 16), Ui.dpi(ctx, 8));
         row.setBackground(Ui.round(ctx, tint(r.kind), 12));
-        row.setAlpha(past ? 0.85f : 1f); // past rows are only slightly dimmer (weak eyesight)
+        item.setAlpha(past ? 0.85f : 1f); // past rows are only slightly dimmer (weak eyesight)
         row.setFocusable(true);
-        row.setContentDescription(r.name + (r.sub.isEmpty() ? "" : ", " + r.sub) + ", " + r.time);
+        boolean open = expandable && r.key.equals(openKey);
+        row.setContentDescription(r.name + (r.sub.isEmpty() ? "" : ", " + r.sub) + ", " + r.time + (has.isEmpty() ? "" : ", " + has) + (expandable ? (open ? ", מורחב" : ", לחצו להוספת תזכורת") : ""));
 
         View dotView = new View(ctx);
         dotView.setBackground(Ui.round(ctx, dot(r.kind), 5));
@@ -332,6 +371,11 @@ public final class TimesScreen {
             sub.setText(r.sub);
             texts.addView(sub);
         }
+        if (!has.isEmpty()) { // the reminder this time already has
+            TextView rem = Widgets.text(ctx, 14, Colors.ACCENT, Widgets.bold());
+            rem.setText(has);
+            texts.addView(rem);
+        }
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
         TextView time = Widgets.text(ctx, 20, Colors.WHITE, Typeface.create("sans-serif-medium", key ? Typeface.BOLD : Typeface.NORMAL));
@@ -339,31 +383,116 @@ public final class TimesScreen {
         time.setTextDirection(View.TEXT_DIRECTION_LTR);
         time.setFontFeatureSettings("tnum");
         row.addView(time);
-        if (reminders != null) {
-            boolean has = reminders.keysWithReminders().contains(r.key);
-            String what = r.name + (r.key.endsWith("Mga") || r.key.endsWith("Gra") ? ", " + r.sub : "");
-            row.addView(bell(has, has ? "יש תזכורת ל" + what + ", לחצו לרשימת התזכורות" : "תזכורת ל" + what,
-                    () -> { sheet.dismiss(); if (has) reminders.openList(); else reminders.newFor(r.key); }), new LinearLayout.LayoutParams(Ui.dpi(ctx, 48), Ui.dpi(ctx, 48)));
+        item.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        if (expandable) {
+            ImageView chev = new ImageView(ctx);
+            chev.setImageResource(R.drawable.ic_chev_down);
+            chev.setColorFilter(Colors.MUTED);
+            chev.setScaleType(ImageView.ScaleType.CENTER);
+            chev.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            chev.setRotation(open ? 180f : 0f);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dpi(ctx, 28), Ui.dpi(ctx, 28));
+            cp.setMarginStart(Ui.dpi(ctx, 6));
+            row.addView(chev, cp);
+            chevrons.put(r.key, chev);
+            LinearLayout panel = Widgets.column(ctx);
+            panel.setBackground(Ui.round(ctx, Colors.BAR, 12));
+            panel.setPadding(Ui.dpi(ctx, 14), Ui.dpi(ctx, 14), Ui.dpi(ctx, 14), Ui.dpi(ctx, 10));
+            panel.setVisibility(View.GONE);
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            pp.topMargin = Ui.dpi(ctx, 3);
+            item.addView(panel, pp);
+            panels.put(r.key, panel);
+            if (open) { fill(panel, r); panel.setVisibility(View.VISIBLE); }
+            row.setClickable(true);
+            row.setForeground(Ui.ripple(ctx, 0x00000000, 12));
+            row.setOnClickListener(v -> toggle(r));
         }
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Ui.dpi(ctx, 3);
-        row.setLayoutParams(lp);
-        return row;
+        return item;
     }
 
-    /** A round 48 dp bell button; bright when {@code lit}. */
-    private View bell(boolean lit, String description, Runnable click) {
-        ImageView b = new ImageView(ctx);
-        b.setImageResource(R.drawable.ic_bell);
-        b.setColorFilter(lit ? Colors.ACCENT : Colors.DISABLED_TEXT);
-        b.setScaleType(ImageView.ScaleType.CENTER);
-        b.setBackground(Ui.ripple(ctx, 0x00000000, 24));
-        b.setClickable(true);
-        b.setContentDescription(description);
-        b.setOnClickListener(v -> click.run());
-        return b;
+    /** Opens this time's options and closes the one that was open. */
+    private void toggle(ZmanimRows.Row r) {
+        String old = openKey;
+        openKey = r.key.equals(old) ? null : r.key;
+        if (old != null) closePanel(old);
+        if (openKey == null) return;
+        int[] last = reminders.lastOffset();
+        xAfter = last[0] == 1;
+        xMinutes = last[1];
+        LinearLayout p = panels.get(openKey);
+        fill(p, r);
+        Motion.reveal(p, true);
+        final String shown = openKey;
+        sheet.postDelayed(() -> { if (shown.equals(openKey) && p.isAttachedToWindow()) sheet.scrollIntoView(p, Ui.dpi(ctx, 16)); }, Motion.duration(ctx, 300) + 40); // once it has grown
+        ImageView c = chevrons.get(openKey);
+        c.animate().cancel();
+        c.animate().rotation(180f).setDuration(Motion.duration(ctx, Motion.CONTROL)).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
     }
+
+    private void closePanel(String key) {
+        LinearLayout p = panels.get(key);
+        if (p != null) Motion.reveal(p, false);
+        ImageView c = chevrons.get(key);
+        if (c != null) { c.animate().cancel(); c.animate().rotation(0f).setDuration(Motion.duration(ctx, Motion.CONTROL)).setInterpolator(Motion.FAST_OUT_SLOW_IN).start(); }
+    }
+
+    /** The options under an open time: before/after, how many minutes, then once (for the day on show) or every day. */
+    private void fill(LinearLayout p, ZmanimRows.Row r) {
+        p.removeAllViews();
+        Segmented side = new Segmented(ctx, new String[] {"לפני", "אחרי"}, 44);
+        side.select(xAfter ? 1 : 0, false);
+        side.setOnPick(i -> { xAfter = i == 1; fill(p, r); });
+        p.addView(side, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        Widgets.gap(ctx, p, 10);
+        LinearLayout chips = Widgets.row(ctx);
+        for (int m : QUICK) {
+            TextView c = Widgets.text(ctx, 15, m == xMinutes ? Colors.ON_ACCENT : Colors.WHITE, Widgets.bold());
+            c.setText(String.valueOf(m));
+            c.setGravity(Gravity.CENTER);
+            c.setBackground(m == xMinutes ? Ui.ripple(ctx, Colors.ACCENT, 22) : Widgets.ring(ctx, 0x00000000, Widgets.EDGE, 22));
+            c.setClickable(true);
+            c.setContentDescription(m + " דקות");
+            c.setOnClickListener(v -> { xMinutes = m; fill(p, r); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 44), 1);
+            lp.setMargins(Ui.dpi(ctx, 3), 0, Ui.dpi(ctx, 3), 0);
+            chips.addView(c, lp);
+        }
+        p.addView(chips);
+        Widgets.gap(ctx, p, 12);
+        LocalDate day = shownDay;
+        long at = r.millis < 0 ? -1 : r.millis + (xAfter ? 1 : -1) * xMinutes * 60000L;
+        boolean canOnce = at > Today.millis(); // a moment that has passed would never ring
+        String dayWord = shownToday ? "היום" : ZmanReminderText.shortDay(day);
+        TextView once = Widgets.primary(ctx, "פעם אחת · " + dayWord, 52);
+        once.setContentDescription(canOnce ? "תזכורת פעם אחת, " + dayWord : "פעם אחת, הזמן כבר עבר");
+        once.setEnabled(canOnce);
+        once.setAlpha(canOnce ? 1f : 0.4f);
+        once.setOnClickListener(v -> { if (canOnce) done(r, day); });
+        p.addView(once, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 52)));
+        Widgets.gap(ctx, p, 8);
+        TextView daily = Widgets.outline(ctx, "כל יום", Colors.WHITE, 52);
+        daily.setOnClickListener(v -> done(r, null));
+        p.addView(daily, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 52)));
+        Widgets.gap(ctx, p, 4);
+        TextView more = Widgets.text(ctx, 16, Colors.ACCENT, Widgets.bold());
+        more.setText("אפשרויות נוספות");
+        more.setGravity(Gravity.CENTER);
+        more.setMinHeight(Ui.dpi(ctx, 48));
+        more.setClickable(true);
+        more.setBackground(Ui.ripple(ctx, 0x00000000, 24));
+        more.setOnClickListener(v -> reminders.more(r.key, xAfter, xMinutes, day));
+        p.addView(more, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 48)));
+    }
+
+    private void done(ZmanimRows.Row r, LocalDate onceDay) {
+        openKey = null;
+        reminders.create(r.key, xAfter, xMinutes, onceDay); // the host saves, says so, and calls refresh()
+    }
+
+    /** The reminders changed somewhere: redraw the rows (their subtitles), keeping the scroll position. */
+    public void refresh() { if (shownDay != null && sheet.isShowing(this)) build(false); }
 
     private View nowDivider(String hhmm) {
         LinearLayout l = new LinearLayout(ctx);

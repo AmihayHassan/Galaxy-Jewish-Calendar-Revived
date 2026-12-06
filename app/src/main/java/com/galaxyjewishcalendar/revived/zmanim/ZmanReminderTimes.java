@@ -18,6 +18,7 @@ public final class ZmanReminderTimes {
 
     /** Millis of the next firing after {@code now}, or -1 when there is none soon (every day filtered out, or the time does not exist there). */
     public static long next(ZmanReminder r, long now, GeoLocation where) {
+        if (r.dated()) { long at = momentOn(r, LocalDate.ofEpochDay(r.date), where); return at > now ? at : -1; } // the user picked this day: no weekday or Shabbat filter
         ZoneId zone = where.getTimeZone().toZoneId();
         LocalDate first = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().minusDays(1); // a time just after midnight can belong to the evening before
         for (int i = 0; i <= SEARCH_DAYS; i++) {
@@ -32,6 +33,8 @@ public final class ZmanReminderTimes {
     }
 
     /** The moment the time (plus offset) has on this date, or -1 when the sun never gets there. */
+    public static long momentOn(ZmanReminder r, LocalDate day, GeoLocation where) { return at(r, day, where); }
+
     static long at(ZmanReminder r, LocalDate day, GeoLocation where) {
         for (ZmanimRows.Row row : ZmanimRows.of(day, where)) if (row.key.equals(r.key)) return row.millis < 0 ? -1 : row.millis + r.offsetMillis();
         return -1;

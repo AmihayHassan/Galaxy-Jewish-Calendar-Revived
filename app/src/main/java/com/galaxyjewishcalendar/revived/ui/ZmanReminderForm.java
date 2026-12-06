@@ -39,6 +39,7 @@ public final class ZmanReminderForm extends LinearLayout {
     // the working copy
     private String key;
     private boolean after, shabbat, once;
+    private long date; // the day a one-time reminder is for (epoch day), 0 = the next time the time comes
     private int minutes, days;
     private boolean customDays;
 
@@ -84,7 +85,7 @@ public final class ZmanReminderForm extends LinearLayout {
     public void open(ZmanReminder r, GeoLocation place) {
         original = r;
         this.place = place;
-        key = r.key; after = r.after; minutes = r.minutes; shabbat = r.shabbat; once = r.once;
+        key = r.key; after = r.after; minutes = r.minutes; shabbat = r.shabbat; once = r.once; date = r.date;
         days = r.days;
         customDays = !once && days != ZmanReminder.EVERY_DAY && days != ZmanReminder.WEEKDAYS;
         heading.setText(r.id > 0 ? "עריכת תזכורת" : "תזכורת חדשה");
@@ -94,7 +95,7 @@ public final class ZmanReminderForm extends LinearLayout {
 
     public void setZman(String k) { key = k; render(); }
 
-    private ZmanReminder working() { return original.with(key, after, minutes, effectiveDays(), shabbat, once); }
+    private ZmanReminder working() { return original.with(key, after, minutes, effectiveDays(), shabbat, once, once ? date : 0); }
 
     /** In a hand-picked set Saturday only counts when Shabbat is allowed (its chip is hidden otherwise). "Every day" keeps Saturday: its evening, after Shabbat, still fires. */
     private int effectiveDays() { return customDays && !shabbat ? days & 0x3F : days; }
@@ -102,7 +103,7 @@ public final class ZmanReminderForm extends LinearLayout {
     public boolean dirty() {
         ZmanReminder w = working();
         if (original.id <= 0) return true;
-        return !w.key.equals(original.key) || w.after != original.after || w.minutes != original.minutes || w.days != original.days || w.shabbat != original.shabbat || w.once != original.once;
+        return !w.key.equals(original.key) || w.after != original.after || w.minutes != original.minutes || w.days != original.days || w.shabbat != original.shabbat || w.once != original.once || w.date != original.date;
     }
 
     public void requestLeave() { if (cb != null) cb.leave(dirty()); }
@@ -153,7 +154,7 @@ public final class ZmanReminderForm extends LinearLayout {
         heading("חזרה");
         LinearLayout daysCard = card();
         daysCard.setPadding(Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8));
-        daysCard.addView(Widgets.optionRow(ctx, "פעם אחת", "בפעם הבאה שהזמן מגיע, ואז התזכורת נכבית", once, () -> { once = true; customDays = false; render(); }));
+        daysCard.addView(Widgets.optionRow(ctx, date > 0 ? "פעם אחת · " + ZmanReminderText.shortDay(java.time.LocalDate.ofEpochDay(date)) : "פעם אחת", date > 0 ? "רק ביום הזה, ואז התזכורת נמחקת" : "בפעם הבאה שהזמן מגיע, ואז התזכורת נמחקת", once, () -> { once = true; customDays = false; render(); }));
         daysCard.addView(Widgets.optionRow(ctx, "כל יום", "", !once && !customDays && days == ZmanReminder.EVERY_DAY, () -> { once = false; days = ZmanReminder.EVERY_DAY; customDays = false; render(); }));
         daysCard.addView(Widgets.optionRow(ctx, "ימים א׳–ה׳", "", !once && !customDays && days == ZmanReminder.WEEKDAYS, () -> { once = false; days = ZmanReminder.WEEKDAYS; customDays = false; render(); }));
         daysCard.addView(Widgets.optionRow(ctx, "בחירת ימים", "", !once && customDays, () -> { once = false; customDays = true; render(); }));
