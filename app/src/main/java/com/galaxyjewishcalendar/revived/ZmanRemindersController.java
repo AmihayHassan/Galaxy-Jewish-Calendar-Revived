@@ -119,8 +119,11 @@ final class ZmanRemindersController {
         return new ZmanReminder(0, key, o.ringAfter(), o.ringMinutes(), ZmanReminder.EVERY_DAY, false, true);
     }
 
-    /** A new reminder of the given time, from a long press on it in the times card. */
-    void openNew(String key) { openForm(fresh(key)); }
+    /** A new reminder of the given time, from a long press on it in the times card: it starts exactly at the time (the last minutes stay remembered). */
+    void openNew(String key) {
+        ZmanOffset last = store.lastOffset();
+        openForm(new ZmanReminder(0, key, true, 0, ZmanReminder.EVERY_DAY, false, true), last.withExact(true));
+    }
 
     private void deleteQuietly(ZmanReminder r) {
         store.delete(r.id);
@@ -128,9 +131,13 @@ final class ZmanRemindersController {
     }
 
     private void openForm(ZmanReminder r) {
-        formOpen = true;
         ZmanOffset last = store.lastOffset();
-        form.open(r, place.get(), prefs.candleMinutes(), r.id > 0 ? ZmanOffset.of(r, last.minutes) : last);
+        openForm(r, r.id > 0 ? ZmanOffset.of(r, last.minutes) : last);
+    }
+
+    private void openForm(ZmanReminder r, ZmanOffset start) {
+        formOpen = true;
+        form.open(r, place.get(), prefs.candleMinutes(), start);
         Motion.riseIn(activity, form, root.getHeight());
     }
 

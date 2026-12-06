@@ -198,9 +198,10 @@ public class ZmanReminderFlowTest extends AppDriver {
         tapExact("זמני היום");
         assertTrue(need("שקיעה, ").performLongClick());
         idle();
-        assertTrue(dump(), has("תזכורת חדשה לזמני היום") && has("5 דקות אחרי שקיעה"));
+        assertTrue(dump(), has("תזכורת חדשה לזמני היום") && has("בזמן שקיעה"));
         tapExact("שמירה");
         assertEquals("shkia", saved().get(0).key);
+        assertEquals("on the time, not minutes away", 0, saved().get(0).minutes);
         assertTrue("the list shows what was set", has("הקרובה:"));
     }
 
