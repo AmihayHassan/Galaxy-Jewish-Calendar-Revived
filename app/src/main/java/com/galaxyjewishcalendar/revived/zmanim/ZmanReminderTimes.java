@@ -25,6 +25,7 @@ public final class ZmanReminderTimes {
             long at = at(r, first.plusDays(i), where, candleMinutes);
             if (at <= now) continue;
             LocalDate fireDay = Instant.ofEpochMilli(at).atZone(zone).toLocalDate();
+            if (r.key.equals(ZmanimRows.CANDLES)) return at; // the calendar decides which evenings: no weekday or Shabbat filter
             if (!r.hasDay(fireDay.getDayOfWeek().getValue() % 7)) continue; // Monday = 1 … Sunday = 7, so % 7 gives Sunday = 0
             if (!r.shabbat && inShabbat(at, fireDay, where)) continue;
             return at;

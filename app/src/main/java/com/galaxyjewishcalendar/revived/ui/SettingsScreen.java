@@ -5,8 +5,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -89,6 +87,15 @@ public final class SettingsScreen extends LinearLayout {
         if (old != null) Motion.ghost(previewStrip, old, 0, Motion.PREVIEW, true, null);
     }
 
+    /** Show another day as selected; the week slides like the day card on the home screen. */
+    private void movePreview(LocalDate d) {
+        int dir = d.isAfter(previewDay) ? 1 : d.isBefore(previewDay) ? -1 : 0;
+        android.graphics.Bitmap before = dir == 0 ? null : Motion.snapshot(previewStrip);
+        previewDay = d;
+        build();
+        if (before != null) Motion.crossSlide(previewStrip, before, dir);
+    }
+
     private void heading(String s) {
         TextView t = Widgets.text(ctx, 14, Colors.ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
         t.setText(s);
@@ -130,7 +137,7 @@ public final class SettingsScreen extends LinearLayout {
             views[c].bind(shown, style, two);
             views[c].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             views[c].setClickable(true);
-            views[c].setOnClickListener(v -> { previewDay = shown.date; build(); }); // see how this day looks when it is selected
+            views[c].setOnClickListener(v -> movePreview(shown.date)); // see how this day looks when it is selected
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 76), 1);
             lp.setMargins(Ui.dpi(ctx, 1.5f), 0, Ui.dpi(ctx, 1.5f), 0);
             strip.addView(views[c], lp); // first child is Sunday, at the right
@@ -147,7 +154,7 @@ public final class SettingsScreen extends LinearLayout {
         foot.addView(cap, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         TextView today = Widgets.outline(ctx, "היום", Colors.WHITE, 44);
         today.setContentDescription("הצג את היום הנוכחי בתצוגה המקדימה");
-        today.setOnClickListener(v -> { previewDay = Today.date(); build(); });
+        today.setOnClickListener(v -> movePreview(Today.date()));
         today.setPadding(Ui.dpi(ctx, 24), 0, Ui.dpi(ctx, 24), 0);
         foot.addView(today, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dpi(ctx, 44)));
         card.addView(foot);
@@ -175,7 +182,7 @@ public final class SettingsScreen extends LinearLayout {
 
         if (tier != Tier.D) {
             String other = mode == MonthModel.Mode.HEBREW ? "הצג גם את התאריך הלועזי" : "הצג גם את התאריך העברי";
-            card.addView(switchRow("other", other, "מופיע בקטן בתוך כל יום", prefs.showOtherDate(), v -> {
+            card.addView(switchRow("other", other, "מופיע בקטן בתוך כל יום", prefs.showOtherDate(), () -> {
                 prefs.setShowOtherDate(!prefs.showOtherDate());
                 changed();
             }));
@@ -284,83 +291,20 @@ public final class SettingsScreen extends LinearLayout {
         return t;
     }
 
-    /** Row with title, help text, the words on/off and the switch. The whole row is one TalkBack switch. */
-    private View switchRow(String key, String title, String help, boolean on, OnClickListener l) {
-        LinearLayout row = new LinearLayout(ctx);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(Ui.dpi(ctx, 72));
-        row.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 10), Ui.dpi(ctx, 16), Ui.dpi(ctx, 10));
-        row.setBackground(Ui.ripple(ctx, 0x00000000, 16));
-        row.setClickable(true);
-        row.setOnClickListener(l);
-        LinearLayout texts = new LinearLayout(ctx);
-        texts.setOrientation(VERTICAL);
-        TextView t = Widgets.text(ctx, 17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
-        t.setText(title);
-        TextView h = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
-        h.setText(help);
-        texts.addView(t);
-        texts.addView(h);
-        row.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        TextView word = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD));
-        word.setText(on ? "פעיל" : "כבוי");
-        word.setPadding(Ui.dpi(ctx, 8), 0, Ui.dpi(ctx, 10), 0);
-        row.addView(word);
-        SwitchView sv = new SwitchView(ctx);
+    /** The shared switch row; it eases from what the previous build of this screen showed. */
+    private View switchRow(String key, String title, String help, boolean on, Runnable toggle) {
         Boolean was = shown.put(key, on);
-        sv.setOn(was == null ? on : was, false);
-        if (was != null && was != on) sv.setOn(on, true); // eases from what the previous build showed
-        int onColor = Colors.WHITE, offColor = Colors.DISABLED_TEXT;
-        sv.setOnAmt(a -> word.setTextColor(AmtView.mix(offColor, onColor, a)));
-        word.setTextColor(AmtView.mix(offColor, onColor, sv.amt));
-        row.addView(sv);
-        row.setContentDescription(title + ", " + help);
-        row.setAccessibilityDelegate(new AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName("android.widget.Switch");
-                info.setCheckable(true);
-                info.setChecked(on);
-                info.setText(title + ", " + help + ", " + (on ? "פעיל" : "כבוי"));
-            }
-        });
-        return row;
+        SwitchRow r = new SwitchRow(ctx, title, help, was == null ? on : was, toggle);
+        if (was != null && was != on) r.set(on, help, true);
+        return r;
     }
 
-    /** Radio row: title, help text and a 24 dp circle; selected = bold title, filled ring with a check. */
+    /** The shared radio row (the same one the event form and the reminders use); it eases from what the previous build showed. */
     private View radio(String key, String title, String help, boolean sel, Runnable pick) {
-        LinearLayout row = new LinearLayout(ctx);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(Ui.dpi(ctx, 64));
-        row.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 10), Ui.dpi(ctx, 16), Ui.dpi(ctx, 10));
-        row.setBackground(Ui.ripple(ctx, 0x00000000, 0));
-        row.setClickable(true);
-        row.setOnClickListener(v -> pick.run());
-        LinearLayout texts = new LinearLayout(ctx);
-        texts.setOrientation(VERTICAL);
-        TextView t = Widgets.text(ctx, 16, Colors.WHITE, Typeface.create("sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
-        t.setText(title);
-        TextView h = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
-        h.setText(help);
-        h.setLineSpacing(0, 1.1f);
-        texts.addView(t);
-        texts.addView(h);
-        row.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        RadioMark ring = new RadioMark(ctx, 0xFF0D0F14);
         Boolean was = shown.put(key, sel);
-        ring.setOn(was == null ? sel : was, false);
-        if (was != null && was != sel) ring.setOn(sel, true); // the ring fills and the check draws in
-        row.addView(ring);
-        row.setContentDescription(title + ", " + help);
-        row.setAccessibilityDelegate(new AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName("android.widget.RadioButton");
-                info.setCheckable(true);
-                info.setChecked(sel);
-            }
-        });
-        return row;
+        OptionRow r = new OptionRow(ctx, title, help, was == null ? sel : was, pick);
+        if (was != null && was != sel) r.select(sel, true);
+        return Widgets.inset(r);
     }
 
     /** -5, -1, number, +1, +5 (the same look as the date picker's quick jump). */

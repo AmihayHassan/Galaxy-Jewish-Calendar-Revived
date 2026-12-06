@@ -490,12 +490,7 @@ public final class HomeScreen extends LinearLayout {
         dateBlock.setContentDescription(MonthModel.dayName(selected) + ", " + MonthModel.hebrewFull(selected) + ". "
                 + (hasLine ? mo.label + " בשעה " + time + ". " : "") + "פתיחת זמני היום");
 
-        if (before != null && cardDir != 0) {
-            float shift = Ui.dp(ctx, Motion.CARD_SHIFT_DP) * cardDir;
-            Motion.ghost(dateBlock, before, shift, f -> { // the old picture fades out toward the later side while the new text arrives from the other
-                for (int i = 0; i < dateBlock.getChildCount(); i++) { dateBlock.getChildAt(i).setAlpha(f); dateBlock.getChildAt(i).setTranslationX(-shift * (1 - f)); }
-            });
-        }
+        if (before != null && cardDir != 0) Motion.crossSlide(dateBlock, before, cardDir);
 
         renderNextEvent();
     }
@@ -592,12 +587,7 @@ public final class HomeScreen extends LinearLayout {
         return b;
     }
 
-    private void ghostRow(android.graphics.Bitmap before) {
-        float shift = Ui.dp(ctx, Motion.CARD_SHIFT_DP) * cardDir;
-        Motion.ghost(eventRow, before, shift, f -> {
-            for (int i = 0; i < eventRow.getChildCount(); i++) { eventRow.getChildAt(i).setAlpha(f); eventRow.getChildAt(i).setTranslationX(-shift * (1 - f)); }
-        });
-    }
+    private void ghostRow(android.graphics.Bitmap before) { Motion.crossSlide(eventRow, before, cardDir); }
 
     private void syncToggle() {
         boolean heb = mode == Mode.HEBREW;

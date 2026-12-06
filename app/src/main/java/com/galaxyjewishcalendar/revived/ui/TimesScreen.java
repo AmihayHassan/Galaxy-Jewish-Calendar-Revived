@@ -30,9 +30,13 @@ public final class TimesScreen {
     private final LinearLayout col;
 
     private Runnable onReminders;
+    private java.util.function.Consumer<String> onNewReminder;
 
     /** The bell in the title: opens the time-of-day reminders. */
     public void setOnReminders(Runnable r) { onReminders = r; }
+
+    /** A long press on a time starts a new reminder of that time (the key is {@link ZmanimRows.Row#key}). */
+    public void setOnNewReminder(java.util.function.Consumer<String> r) { onNewReminder = r; }
 
     public TimesScreen(Context c, Sheet sheet) {
         ctx = c;
@@ -320,6 +324,11 @@ public final class TimesScreen {
         row.setAlpha(past ? 0.85f : 1f); // past rows are only slightly dimmer (weak eyesight)
         row.setFocusable(true);
         row.setContentDescription(r.name + (r.sub.isEmpty() ? "" : ", " + r.sub) + ", " + r.time);
+        if (onNewReminder != null) row.setOnLongClickListener(v -> { // hold a time to set a reminder for it
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            onNewReminder.accept(r.key);
+            return true;
+        });
 
         View dotView = new View(ctx);
         dotView.setBackground(Ui.round(ctx, dot(r.kind), 5));

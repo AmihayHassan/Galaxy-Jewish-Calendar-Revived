@@ -52,6 +52,8 @@ public final class ZmanReminderList extends LinearLayout {
 
     public void setCallbacks(Callbacks c) { cb = c; }
 
+    private final java.util.Map<Long, Boolean> shown = new java.util.HashMap<>(); // each reminder's switch as last drawn
+
     public void show(List<ZmanReminder> list, GeoLocation place, int candleMinutes, boolean notificationsAllowed) {
         body.removeAllViews();
         if (!notificationsAllowed && !list.isEmpty()) body.addView(banner());
@@ -125,7 +127,9 @@ public final class ZmanReminderList extends LinearLayout {
         texts.addView(next);
         card.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         SwitchView sv = new SwitchView(ctx);
-        sv.setOn(r.on);
+        Boolean was = shown.put(r.id, r.on);
+        sv.setOn(was == null ? r.on : was, false);
+        if (was != null && was != r.on) sv.setOn(r.on, true); // eases from what the list showed before
         sv.setClickable(true);
         sv.setOnClickListener(v -> { if (cb != null) cb.toggle(r, !r.on); });
         card.addView(sv);
@@ -133,6 +137,14 @@ public final class ZmanReminderList extends LinearLayout {
         card.setContentDescription(said);
         sv.setContentDescription((r.on ? "כיבוי" : "הפעלה") + ": " + ZmanReminderText.summary(r));
         sv.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        sv.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName("android.widget.Switch");
+                info.setCheckable(true);
+                info.setChecked(r.on);
+            }
+        });
         return card;
     }
 }

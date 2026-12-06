@@ -13,37 +13,42 @@ import com.galaxyjewishcalendar.revived.events.ZmanOffset;
 import com.galaxyjewishcalendar.revived.events.ZmanReminder;
 import com.galaxyjewishcalendar.revived.events.ZmanReminderText;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanReminderTimes;
+import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * New / edit screen of one time-of-day reminder: which time, before / at / after and how many minutes, which days, Shabbat. It is drawn
- * once; every change then updates the same views, so the control, the lines and the cards can all move.
+ * New / edit screen of one time-of-day reminder. It reads top to bottom as the decisions are made, and each choice only changes what is
+ * below it: the time, before / at / after, then how it repeats (a day only for "once", chips only for chosen days), then the Shabbat
+ * switch. It is drawn once; every change updates the same views, so the control, the lines and the cards can all move.
  */
 public final class ZmanReminderForm extends LinearLayout {
     public interface Callbacks {
-        /** The times of {@code day} to choose from. */
-        void pickZman(String currentKey, LocalDate day, Consumer<String> done);
-        void pickDay(LocalDate current, Consumer<LocalDate> done);
+        void pickZman(String currentKey, Consumer<String> done);
+        /** The day of a one-time reminder of this time (for candle lighting only the evenings that have it). */
+        void pickDay(String key, LocalDate current, Consumer<LocalDate> done);
         void save(ZmanReminder r, ZmanOffset offset);
         void delete(ZmanReminder r);
         /** The user asked to leave; the host asks about discarding when {@code dirty}, then calls {@link #leaveNow}. */
         void leave(boolean dirty);
     }
 
-    // Saturday is always there: with Shabbat not allowed it means the evening after Shabbat ends
     private static final String[] DAY_LETTER = {"א", "ב", "ג", "ד", "ה", "ו", "ש"};
+    private static final int SATURDAY = 1 << 6, SEARCH_DAYS = 16;
+    // with the switch off, Saturday only means something for the times after Shabbat ends
+    private static final List<String> NIGHT = Arrays.asList("tzeit", "tzeitRt", "chatzotNight");
 
     private final Context ctx;
-    private final TextView heading, deleteBtn, summaryTitle, summaryDays, summaryNext, zmanValue, dayValue;
-    private final View zmanRow, dayRow;
+    private final TextView heading, deleteBtn, summaryTitle, summaryDays, summaryNext, zmanValue, dayValue, saveBtn;
+    private final View zmanRow, dateRow, shabbatCard;
     private final OffsetPicker picker;
     private final OptionRow onceRow, everyRow, weekdaysRow, customRow;
     private final LinearLayout dayBox;
     private final FillChip[] dayChips = new FillChip[7];
     private final SwitchRow shabbatRow;
-    private final TextView saveBtn;
     private Callbacks cb;
     private Runnable onLeft;
     private GeoLocation place;
@@ -53,7 +58,7 @@ public final class ZmanReminderForm extends LinearLayout {
     private String key;
     private ZmanOffset offset;
     private boolean shabbat, once, customDays;
-    private LocalDate day; // the day whose times are offered, and the day of a one-time reminder
+    private LocalDate day; // the day of a one-time reminder (null until "once" needs it)
     private int days;
 
     public ZmanReminderForm(Context c) {
@@ -99,12 +104,8 @@ public final class ZmanReminderForm extends LinearLayout {
         body.addView(sectionHeading("מתי"));
         LinearLayout when = card();
         zmanValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
-        zmanRow = valueRow(R.drawable.ic_times, "הזמן", zmanValue, () -> { if (cb != null) cb.pickZman(key, day, this::setZman); });
+        zmanRow = valueRow(R.drawable.ic_times, "הזמן", zmanValue, () -> { if (cb != null) cb.pickZman(key, this::setZman); });
         when.addView(zmanRow);
-        when.addView(Widgets.divider(c));
-        dayValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
-        dayRow = valueRow(R.drawable.ic_events, "יום", dayValue, () -> { if (cb != null) cb.pickDay(day, this::setDay); });
-        when.addView(dayRow);
         when.addView(Widgets.divider(c));
         picker = new OffsetPicker(c);
         picker.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 12), Ui.dpi(c, 16), Ui.dpi(c, 14));
@@ -113,17 +114,19 @@ public final class ZmanReminderForm extends LinearLayout {
         body.addView(when);
         Widgets.gap(c, body, 8);
 
-        // days
+        // repeat: the options, and under the one that needs it, its own detail (the chips, the day)
         body.addView(sectionHeading("חזרה"));
-        LinearLayout daysCard = card();
-        daysCard.setPadding(Ui.dpi(c, 8), Ui.dpi(c, 8), Ui.dpi(c, 8), Ui.dpi(c, 8));
-        onceRow = new OptionRow(c, "פעם אחת", "", false, () -> { once = true; customDays = false; sync(true); });
-        everyRow = new OptionRow(c, "כל יום", "", false, () -> pickDays(ZmanReminder.EVERY_DAY));
-        weekdaysRow = new OptionRow(c, "ימים א׳–ה׳", "", false, () -> pickDays(ZmanReminder.WEEKDAYS));
-        customRow = new OptionRow(c, "בחירת ימים", "", false, () -> { once = false; customDays = true; sync(true); });
-        for (OptionRow r : new OptionRow[] {onceRow, everyRow, weekdaysRow, customRow}) daysCard.addView(r);
+        LinearLayout repeat = card();
+        repeat.setPadding(0, Ui.dpi(c, 8), 0, Ui.dpi(c, 8));
+        everyRow = Widgets.inset(new OptionRow(c, "כל יום", "", false, () -> pickDays(ZmanReminder.EVERY_DAY)));
+        weekdaysRow = Widgets.inset(new OptionRow(c, "ימים א׳–ה׳", "", false, () -> pickDays(ZmanReminder.WEEKDAYS)));
+        customRow = Widgets.inset(new OptionRow(c, "בחירת ימים", "", false, () -> { once = false; customDays = true; sync(true); }));
+        onceRow = Widgets.inset(new OptionRow(c, "פעם אחת", "ואז התזכורת נמחקת", false, () -> { once = true; customDays = false; sync(true); }));
+        repeat.addView(everyRow);
+        repeat.addView(weekdaysRow);
+        repeat.addView(customRow);
         dayBox = Widgets.row(c);
-        dayBox.setPadding(Ui.dpi(c, 8), Ui.dpi(c, 12), Ui.dpi(c, 8), Ui.dpi(c, 16));
+        dayBox.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 8), Ui.dpi(c, 12), Ui.dpi(c, 12));
         for (int i = 0; i < 7; i++) {
             final int bit = 1 << i;
             dayChips[i] = new FillChip(c, DAY_LETTER[i], 17, 48, "יום " + DAY_LETTER[i]);
@@ -132,12 +135,17 @@ public final class ZmanReminderForm extends LinearLayout {
             lp.setMargins(Ui.dpi(c, 3), 0, Ui.dpi(c, 3), 0);
             dayBox.addView(dayChips[i], lp);
         }
-        daysCard.addView(dayBox, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        body.addView(daysCard);
+        repeat.addView(dayBox, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        repeat.addView(onceRow);
+        dayValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
+        dateRow = valueRow(R.drawable.ic_events, "יום", dayValue, () -> { if (cb != null) cb.pickDay(key, day, this::setDay); });
+        repeat.addView(dateRow);
+        body.addView(repeat);
         Widgets.gap(c, body, 16);
 
         // Shabbat
         LinearLayout sh = card();
+        shabbatCard = sh;
         shabbatRow = new SwitchRow(c, "גם בשבת וחג", "", false, () -> { shabbat = !shabbat; sync(true); });
         sh.addView(shabbatRow);
         body.addView(sh);
@@ -162,21 +170,41 @@ public final class ZmanReminderForm extends LinearLayout {
         this.place = place;
         this.candleMinutes = candleMinutes;
         key = r.key; shabbat = r.shabbat; once = r.once; days = r.days;
-        day = r.dated() ? LocalDate.ofEpochDay(r.date) : Today.date();
+        day = r.dated() ? LocalDate.ofEpochDay(r.date) : null;
         offset = start;
         customDays = !once && days != ZmanReminder.EVERY_DAY && days != ZmanReminder.WEEKDAYS;
-        heading.setText(r.id > 0 ? "עריכת תזכורת" : "תזכורת חדשה");
+        heading.setText(r.id > 0 ? "עריכת תזכורת לזמני היום" : "תזכורת חדשה לזמני היום");
         deleteBtn.setVisibility(r.id > 0 ? VISIBLE : GONE);
         sync(false);
     }
 
-    public void setZman(String k) { key = k; sync(true); }
+    private boolean candles() { return key.equals(ZmanimRows.CANDLES); }
+
+    /** A different time. Candle lighting is fixed by the calendar, so it has no weekdays and no Shabbat choice; leaving it starts again from "every day". */
+    public void setZman(String k) {
+        boolean was = candles();
+        key = k;
+        if (candles() != was) { days = ZmanReminder.EVERY_DAY; customDays = false; shabbat = candles(); }
+        sync(true);
+    }
 
     public void setDay(LocalDate d) { day = d; sync(true); }
 
     private void pickDays(int mask) { once = false; days = mask; customDays = false; sync(true); }
 
-    private ZmanReminder working() { return original.with(key, offset.ringAfter(), offset.ringMinutes(), days, shabbat, once, once ? day.toEpochDay() : 0); }
+    private ZmanReminder draft(boolean oneTime, long date) { return original.with(key, offset.ringAfter(), offset.ringMinutes(), days, shabbat, oneTime, date); }
+
+    private ZmanReminder working() { return draft(once, once && day != null ? day.toEpochDay() : 0); }
+
+    /** Whether this time (with the chosen offset) still lies ahead on {@code d}. */
+    private boolean ahead(LocalDate d) { return place != null && ZmanReminderTimes.at(draft(false, 0), d, place, candleMinutes) > System.currentTimeMillis(); }
+
+    /** The first day the time still lies ahead (for candle lighting: the next evening that has it). */
+    private LocalDate firstDay() {
+        LocalDate d = Today.date();
+        for (int i = 0; i < SEARCH_DAYS; i++) if (ahead(d.plusDays(i))) return d.plusDays(i);
+        return d;
+    }
 
     public boolean dirty() {
         ZmanReminder w = working();
@@ -191,35 +219,59 @@ public final class ZmanReminderForm extends LinearLayout {
 
     // ---------- keeping the views in step ----------
     private void sync(boolean animate) {
+        boolean candles = candles(), saturdayMeans = shabbat || NIGHT.contains(key);
+        if (customDays && !saturdayMeans) days &= ~SATURDAY;
+        if (once && (day == null || !ahead(day))) day = firstDay(); // a one-time reminder is always on a day it can still ring
         ZmanReminder w = working();
         long next = place == null ? -1 : ZmanReminderTimes.next(w, System.currentTimeMillis(), place, candleMinutes);
         String none = once ? "הרגע הזה כבר עבר או לא קיים ביום שנבחר" : "אין הפעלה קרובה: בימים שנבחרו הזמן הזה לא מגיע";
-        String nextText = next < 0 ? none : "הקרובה: " + ZmanReminderText.when(next, place.getTimeZone().toZoneId());
         set(summaryTitle, ZmanReminderText.summary(w), animate);
         set(summaryDays, ZmanReminderText.days(w), animate);
         summaryNext.setTextColor(next < 0 ? Widgets.ERROR : Colors.ACCENT);
-        set(summaryNext, nextText, animate);
-        saveBtn.setEnabled(!once || next >= 0); // a one-time reminder that can never ring is not worth saving
-        saveBtn.setAlpha(saveBtn.isEnabled() ? 1f : 0.4f);
+        set(summaryNext, next < 0 ? none : "הקרובה: " + ZmanReminderText.when(next, place.getTimeZone().toZoneId()), animate);
+        saveBtn.setEnabled(next >= 0); // a reminder that can never ring is not worth saving
+        saveBtn.setAlpha(next >= 0 ? 1f : 0.4f);
         set(zmanValue, ZmanReminderText.zmanName(key), animate);
         zmanRow.setContentDescription("הזמן, " + zmanValue.getText() + ", לחצו כדי לבחור זמן אחר");
-        set(dayValue, ZmanReminderText.dayWord(day), animate);
-        dayRow.setContentDescription("יום, " + dayValue.getText() + ", לחצו כדי לבחור יום אחר");
-        onceRow.setText("פעם אחת", day.equals(Today.date()) ? "רק היום, ואז התזכורת נמחקת" : "רק ב" + ZmanReminderText.shortDay(day) + ", ואז התזכורת נמחקת");
         picker.set(offset, animate);
 
-        onceRow.select(once, animate);
-        everyRow.select(!once && !customDays && days == ZmanReminder.EVERY_DAY, animate);
+        everyRow.setText(candles ? "כל ערב שבת וחג" : "כל יום", "");
+        everyRow.select(!once && !customDays, animate);
         weekdaysRow.select(!once && !customDays && days == ZmanReminder.WEEKDAYS, animate);
         customRow.select(!once && customDays, animate);
+        onceRow.select(once, animate);
+        show(weekdaysRow, !candles, animate);
+        show(customRow, !candles, animate);
+        show(dayBox, !once && customDays && !candles, animate);
         for (int i = 0; i < 7; i++) dayChips[i].set((days >> i & 1) != 0, animate);
-        if (animate) Motion.reveal(dayBox, !once && customDays); else dayBox.setVisibility(!once && customDays ? VISIBLE : GONE);
+        showSaturday(saturdayMeans, animate);
+        show(dateRow, once, animate);
+        if (day != null) {
+            set(dayValue, ZmanReminderText.dayWord(day), animate);
+            dateRow.setContentDescription("יום, " + dayValue.getText() + ", לחצו כדי לבחור יום אחר");
+        }
 
+        show(shabbatCard, !once && !candles, animate);
         shabbatRow.set(shabbat, shabbat ? "התזכורת תופעל גם בשבת ובחגים"
                 : "כבוי: התזכורת לא תופעל משקיעת יום שישי ועד צאת השבת, וגם לא בחגים. זמן שלפני השקיעה בערב שבת כן יופעל", animate);
     }
 
     private static void set(TextView t, String s, boolean animate) { if (animate) Motion.swap(t, s); else t.setText(s); }
+
+    private static void show(View v, boolean on, boolean animate) {
+        if (animate) Motion.reveal(v, on); else v.setVisibility(on ? VISIBLE : GONE);
+    }
+
+    /** The Saturday chip is only there when it can mean something. */
+    private void showSaturday(boolean on, boolean animate) {
+        FillChip sat = dayChips[6];
+        if ((sat.getVisibility() == VISIBLE) == on) return;
+        sat.setVisibility(on ? VISIBLE : GONE);
+        if (on && animate && Motion.enabled(ctx)) {
+            sat.setAlpha(0f);
+            sat.animate().alpha(1f).setDuration(Motion.CONTROL).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+        }
+    }
 
     // ---------- building ----------
     private TextView sectionHeading(String t) {
@@ -232,11 +284,11 @@ public final class ZmanReminderForm extends LinearLayout {
 
     private LinearLayout card() {
         LinearLayout l = Widgets.column(ctx);
-        l.setBackground(Ui.round(ctx, Colors.CARD, 20));
+        l.setBackground(Ui.round(ctx, Colors.CARD, 16));
         return l;
     }
 
-    /** A row of the "when" card: icon, label, the chosen value and a chevron; tapping it picks another. */
+    /** A row of a card: icon, label, the chosen value and a chevron; tapping it picks another. */
     private View valueRow(int icon, String label, TextView value, Runnable pick) {
         LinearLayout r = Widgets.row(ctx);
         r.setMinimumHeight(Ui.dpi(ctx, 64));

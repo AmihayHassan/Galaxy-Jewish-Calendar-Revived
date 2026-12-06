@@ -36,6 +36,7 @@ public final class SwitchRow extends LinearLayout {
         word.setPadding(Ui.dpi(c, 8), 0, Ui.dpi(c, 10), 0);
         addView(word);
         sv = new SwitchView(c);
+        sv.setOnAmt(a -> word.setTextColor(AmtView.mix(Colors.DISABLED_TEXT, Colors.WHITE, a)));
         addView(sv);
         setAccessibilityDelegate(new AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
@@ -55,8 +56,8 @@ public final class SwitchRow extends LinearLayout {
         if (animate) Motion.swap(help, has ? helpText : ""); else help.setText(has ? helpText : "");
         help.setVisibility(has ? VISIBLE : GONE);
         word.setText(on ? "פעיל" : "כבוי");
-        word.setTextColor(on ? Colors.WHITE : Colors.DISABLED_TEXT);
         sv.setOn(on, animate);
+        word.setTextColor(AmtView.mix(Colors.DISABLED_TEXT, Colors.WHITE, sv.amt)); // the word fades with the switch (the listener below follows the motion)
         setContentDescription(title + (has ? ", " + helpText : ""));
     }
 }

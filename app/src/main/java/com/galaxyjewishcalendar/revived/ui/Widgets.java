@@ -11,7 +11,6 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import com.galaxyjewishcalendar.revived.R;
 
 /** Small building blocks shared by the sheets and the event form (same look as the mockup). */
 public final class Widgets {
@@ -107,6 +106,14 @@ public final class Widgets {
 
     /** Radio row for option lists: title, optional help, 24 dp circle. Selected = filled ring with check, bold, tinted background. */
     public static View optionRow(Context c, String title, String help, boolean sel, Runnable pick) { return new OptionRow(c, title, help, sel, pick); }
+
+    /** An option row inside a card: kept off the card edge so its tint is a rounded block, the same in every card. */
+    public static OptionRow inset(OptionRow r) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(Ui.dpi(r.getContext(), 8), 0, Ui.dpi(r.getContext(), 8), 0);
+        r.setLayoutParams(lp);
+        return r;
+    }
 
     /** Wheel columns with the selection band behind the middle row. */
     public static View wheelBand(Context c, View columns) {

@@ -126,12 +126,7 @@ public final class DayEventsSheet {
             b.addView(all, Widgets.fill(ctx, 48));
         }
         sheet.resizeFrom(h0);
-        if (before != null) {
-            float shift = Ui.dp(ctx, Motion.CARD_SHIFT_DP) * dir;
-            Motion.ghost(b, before, shift, f -> {
-                for (int i = 0; i < b.getChildCount(); i++) { b.getChildAt(i).setAlpha(f); b.getChildAt(i).setTranslationX(-shift * (1 - f)); }
-            });
-        }
+        if (before != null) Motion.crossSlide(b, before, dir);
     }
 
     private View arrow(int res, String description, int step) {

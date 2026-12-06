@@ -49,10 +49,10 @@ public final class ZmanReminderText {
                 + com.galaxyjewishcalendar.revived.calendar.DatePickerModel.GREG_MONTH[t.getMonthValue() - 1] + ", " + String.format(java.util.Locale.US, "%d:%02d", t.getHour(), t.getMinute());
     }
 
-    /** "יום ג׳ 10.12". */
     /** "היום" for today, else "יום ג׳ 10.12". */
     public static String dayWord(LocalDate d) { return d.equals(Today.date()) ? "היום" : shortDay(d); }
 
+    /** "יום ג׳ 10.12". */
     public static String shortDay(java.time.LocalDate d) {
         return "יום " + DAY_LETTER[d.getDayOfWeek().getValue() % 7] + " " + d.getDayOfMonth() + "." + d.getMonthValue();
     }
@@ -61,6 +61,7 @@ public final class ZmanReminderText {
     public static String days(ZmanReminder r) {
         if (r.dated()) return "פעם אחת · " + shortDay(java.time.LocalDate.ofEpochDay(r.date));
         if (r.once) return r.shabbat ? "פעם אחת, גם בשבת וחג" : "פעם אחת";
+        if (r.key.equals(ZmanimRows.CANDLES)) return "כל ערב שבת וחג";
         if (r.days == ZmanReminder.EVERY_DAY) return r.shabbat ? "כל יום, גם בשבת וחג" : "כל יום, מלבד שבת וחג";
         if (r.days == ZmanReminder.WEEKDAYS) return r.shabbat ? "ימים א׳–ה׳, גם בחג" : "ימים א׳–ה׳";
         StringBuilder b = new StringBuilder();

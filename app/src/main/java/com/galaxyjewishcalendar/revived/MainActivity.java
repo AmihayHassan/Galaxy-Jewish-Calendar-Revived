@@ -70,6 +70,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         zmanReminders = new ZmanRemindersController(this, root, place::current, home::mode, prefs);
         settings.setReminders(zmanReminders::openList, zmanReminders::summary);
         times.setOnReminders(zmanReminders::openList);
+        times.setOnNewReminder(zmanReminders::openNew);
         zmanReminders.setOnListClosed(settings::rebuild);
         com.galaxyjewishcalendar.revived.events.Reminders.ensureChannel(this);
         com.galaxyjewishcalendar.revived.events.Reminders.scheduleAll(this);

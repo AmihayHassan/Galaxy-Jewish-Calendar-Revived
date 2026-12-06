@@ -60,13 +60,16 @@ final class ZmanRemindersController {
         list.setCallbacks(new ZmanReminderList.Callbacks() {
             @Override public void open(ZmanReminder r) { openForm(r); }
             @Override public void toggle(ZmanReminder r, boolean on) { save(r.withOn(on)); refreshList(); }
-            @Override public void addNew() { openForm(fresh()); }
+            @Override public void addNew() { openForm(fresh("tzeit")); }
             @Override public void askNotifications() { requestNotifications(); }
         });
         form.setOnLeft(this::closeForm);
         form.setCallbacks(new ZmanReminderForm.Callbacks() {
-            @Override public void pickZman(String currentKey, LocalDate day, Consumer<String> done) { pickZmanSheet(currentKey, day, done); }
-            @Override public void pickDay(LocalDate current, Consumer<LocalDate> done) { dayPicker.show("יום התזכורת", mode.get(), current, Today.date(), done); }
+            @Override public void pickZman(String currentKey, Consumer<String> done) { pickZmanSheet(currentKey, done); }
+            @Override public void pickDay(String key, LocalDate current, Consumer<LocalDate> done) {
+                if (key.equals(ZmanimRows.CANDLES)) pickEveSheet(current, done);
+                else dayPicker.show("יום התזכורת", mode.get(), current, Today.date(), done);
+            }
             @Override public void save(ZmanReminder r, ZmanOffset offset) { saveFromForm(r, offset); }
             @Override public void delete(ZmanReminder r) { confirmDelete(r); }
             @Override public void leave(boolean dirty) {
@@ -110,11 +113,14 @@ final class ZmanRemindersController {
     private void refreshList() { list.show(store.all(), place.get(), prefs.candleMinutes(), notificationsAllowed()); }
 
     // ---------- form ----------
-    /** A new reminder (every day, not on Shabbat) that starts from the offset chosen last. */
-    private ZmanReminder fresh() {
+    /** A new reminder of this time (every day, not on Shabbat) that starts from the offset chosen last. */
+    private ZmanReminder fresh(String key) {
         ZmanOffset o = store.lastOffset();
-        return new ZmanReminder(0, "tzeit", o.ringAfter(), o.ringMinutes(), ZmanReminder.EVERY_DAY, false, true);
+        return new ZmanReminder(0, key, o.ringAfter(), o.ringMinutes(), ZmanReminder.EVERY_DAY, false, true);
     }
+
+    /** A new reminder of the given time, from a long press on it in the times card. */
+    void openNew(String key) { openForm(fresh(key)); }
 
     private void deleteQuietly(ZmanReminder r) {
         store.delete(r.id);
@@ -139,6 +145,7 @@ final class ZmanRemindersController {
         if (r.on || r.id <= 0) askNotifications();
         closeForm();
         refreshList();
+        if (!listOpen) openList(); // started from the times card: the list shows what was just set
     }
 
     private void save(ZmanReminder r) {
@@ -154,24 +161,45 @@ final class ZmanRemindersController {
         });
     }
 
-    /** The times of {@code day}, with "candle lighting" before sunset when Shabbat or a holiday starts that evening. */
-    private void pickZmanSheet(String currentKey, LocalDate day, Consumer<String> done) {
-        List<ZmanimRows.Row> rows = new ArrayList<>(ZmanimRows.of(day, place.get()));
-        ZmanimRows.Row candles = ZmanimRows.candles(day, place.get(), prefs.candleMinutes());
-        if (candles != null) {
+    /** The next {@code n} evenings on which Shabbat or a holiday starts, from today. */
+    private List<LocalDate> eves(int n) {
+        List<LocalDate> out = new ArrayList<>();
+        for (int i = 0; out.size() < n && i < 120; i++) {
+            LocalDate d = Today.date().plusDays(i);
+            if (ZmanimRows.candles(d, place.get(), prefs.candleMinutes()) != null) out.add(d);
+        }
+        return out;
+    }
+
+    /** Today's times, with "candle lighting" (of the coming evening that has it) before sunset. */
+    private void pickZmanSheet(String currentKey, Consumer<String> done) {
+        List<ZmanimRows.Row> rows = new ArrayList<>(ZmanimRows.of(Today.date(), place.get()));
+        List<LocalDate> eve = eves(1);
+        if (!eve.isEmpty()) {
             int at = 0;
             while (!rows.get(at).key.equals("shkia")) at++;
-            rows.add(at, candles);
+            rows.add(at, ZmanimRows.candles(eve.get(0), place.get(), prefs.candleMinutes()));
         }
-        String when = ZmanReminderText.dayWord(day) + " ";
         List<ChoiceSheets.Item> items = new ArrayList<>();
         int selected = -1;
         for (int i = 0; i < rows.size(); i++) {
             ZmanimRows.Row r = rows.get(i);
             if (r.key.equals(currentKey)) selected = i;
-            items.add(ChoiceSheets.Item.choice(i, ZmanReminderText.zmanName(r.key), (r.sub.isEmpty() ? "" : r.sub + " · ") + when + r.time));
+            String when = ZmanReminderText.dayWord(r.key.equals(ZmanimRows.CANDLES) ? eve.get(0) : Today.date()) + " " + r.time;
+            items.add(ChoiceSheets.Item.choice(i, ZmanReminderText.zmanName(r.key), (r.sub.isEmpty() ? "" : r.sub + " · ") + when));
         }
         choices.options("הזמן", items, selected, i -> done.accept(rows.get(i).key));
+    }
+
+    /** The evenings candle lighting can be set for (it is not a time of every day). */
+    private void pickEveSheet(LocalDate current, Consumer<LocalDate> done) {
+        List<LocalDate> eves = eves(10);
+        List<ChoiceSheets.Item> items = new ArrayList<>();
+        for (int i = 0; i < eves.size(); i++) {
+            ZmanimRows.Row r = ZmanimRows.candles(eves.get(i), place.get(), prefs.candleMinutes());
+            items.add(ChoiceSheets.Item.choice(i, ZmanReminderText.dayWord(eves.get(i)), r.sub + " · " + r.time));
+        }
+        choices.options("הדלקת נרות", items, eves.indexOf(current), i -> done.accept(eves.get(i)));
     }
 
     // ---------- notification permission (Android 13+) ----------

@@ -154,19 +154,19 @@ public class ZmanReminderFlowTest extends AppDriver {
         assertTrue("the next one starts from the last choice, minutes included", has("7 דקות לפני צאת הכוכבים"));
     }
 
-    @Test public void theDayDefaultsToTodayAndOnceBelongsToIt() {
-        pinned();
+    @Test public void theDayAppearsOnlyForOnceAndDefaultsToToday() {
         listPinned();
         tapExact("תזכורת חדשה");
-        assertTrue(dump(), hasExact("היום"));
+        assertFalse("no day to choose while it repeats", hasExact("יום"));
         tapExact("פעם אחת");
+        assertTrue(dump(), hasExact("יום") && hasExact("היום"));
         tapExact("שמירה");
         ZmanReminder r = saved().get(0);
         assertTrue(r.once && r.dated());
         assertEquals(PINNED_TODAY.toEpochDay(), r.date);
     }
 
-    @Test public void candleLightingIsOfferedForTheEveOfShabbat() {
+    @Test public void candleLightingHasNoWeekdaysAndNoShabbatChoice() {
         Today.use(Clock.fixed(Instant.parse("2026-12-22T09:00:00Z"), ZoneId.of("Asia/Jerusalem")));
         LocalDate friday = LocalDate.of(2026, 12, 25);
         new ZmanReminderStore(RuntimeEnvironment.getApplication()).save(new ZmanReminder(0, "candles", false, 10, ZmanReminder.EVERY_DAY, false, true, true, friday.toEpochDay()));
@@ -176,8 +176,32 @@ public class ZmanReminderFlowTest extends AppDriver {
         tap("תזכורות לזמני היום");
         tap("הדלקת נרות");
         assertTrue("it has a real moment on that Friday", has("הקרובה:"));
+        assertFalse(dump(), hasExact("בחירת ימים") || hasExact("ימים א׳–ה׳") || has("גם בשבת וחג"));
         tap("הזמן, ");
         assertTrue(dump(), has("הדלקת נרות") && has("כניסת שבת") && has(ZmanReminderText.shortDay(friday)));
+    }
+
+    @Test public void saturdayShowsOnlyWhereItCanMeanSomething() {
+        pinned();
+        new ZmanReminderStore(RuntimeEnvironment.getApplication()).save(new ZmanReminder(0, "netz", true, 5, 0x03, false, true));
+        tapExact("עוד");
+        tapExact("הגדרות");
+        tap("תזכורות לזמני היום");
+        tap("5 דקות אחרי הנץ החמה");
+        assertFalse("sunrise on Shabbat is silent while the switch is off", hasExact("ש"));
+        tap("גם בשבת וחג");
+        assertTrue(hasExact("ש"));
+    }
+
+    @Test public void aLongPressOnATimeStartsAReminderForIt() {
+        pinned();
+        tapExact("זמני היום");
+        assertTrue(need("שקיעה, ").performLongClick());
+        idle();
+        assertTrue(dump(), has("תזכורת חדשה לזמני היום") && has("5 דקות אחרי שקיעה"));
+        tapExact("שמירה");
+        assertEquals("shkia", saved().get(0).key);
+        assertTrue("the list shows what was set", has("הקרובה:"));
     }
 
     @Test public void theHeaderBellOpensTheListOverTheTimesAndBackReturnsToThem() {

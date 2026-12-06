@@ -94,6 +94,14 @@ public final class Motion {
         a.start();
     }
 
+    /** The day change: the old picture fades out toward the later side while the new content arrives from the other (dir +1 later, -1 earlier). */
+    public static void crossSlide(android.view.ViewGroup host, android.graphics.Bitmap before, int dir) {
+        float shift = Ui.dp(host.getContext(), CARD_SHIFT_DP) * dir;
+        ghost(host, before, shift, f -> {
+            for (int i = 0; i < host.getChildCount(); i++) { host.getChildAt(i).setAlpha(f); host.getChildAt(i).setTranslationX(-shift * (1 - f)); }
+        });
+    }
+
     /** Show a screen layer: slides in a little from the start edge (right in RTL) while fading in. */
     public static void slideIn(Context c, android.view.View v, int parentWidth) {
         v.setVisibility(android.view.View.VISIBLE);
