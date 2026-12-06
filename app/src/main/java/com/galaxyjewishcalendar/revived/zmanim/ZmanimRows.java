@@ -25,9 +25,13 @@ public final class ZmanimRows {
         public final String kind;
         /** Heading shown above this row ("יום", "ערב") or an empty string. */
         public final String section;
+        /** Stable id of the time, as saved in a reminder (the order and the names may change, this does not). */
+        public final String key;
+        /** The moment itself, or -1 when there is none. */
+        public final long millis;
 
-        Row(String time, int minutes, String name, String sub, String kind, String section) {
-            this.time = time; this.minutes = minutes; this.name = name; this.sub = sub; this.kind = kind; this.section = section;
+        Row(String time, int minutes, String name, String sub, String kind, String section, String key, long millis) {
+            this.time = time; this.minutes = minutes; this.name = name; this.sub = sub; this.kind = kind; this.section = section; this.key = key; this.millis = millis;
         }
     }
 
@@ -44,21 +48,21 @@ public final class ZmanimRows {
 
         Date midnight = z.getChatzos() == null ? null : new Date(z.getChatzos().getTime() + 12L * 3600000L);
         Object[][] spec = {
-            {z.getAlosHashachar(), "עלות השחר", "72 דקות זמניות לפני הנץ", "", ""},
-            {z.getMisheyakir(), "טלית ותפילין", "6 דקות זמניות אחרי עלות השחר", "", ""},
-            {z.getSunrise(), "הנץ החמה", "זריחה באופק", "sun", ""},
-            {z.getSofZmanShmaMGA(), "סוף זמן שמע", "מגן אברהם", "", ""},
-            {z.getSofZmanShmaGRA(), "סוף זמן שמע", "גר״א ובעל התניא", "", ""},
-            {z.getSofZmanTfilaMGA(), "סוף זמן תפילה", "מגן אברהם", "", ""},
-            {z.getSofZmanTfilaGRA(), "סוף זמן תפילה", "גר״א ובעל התניא", "", ""},
-            {z.getChatzos(), "חצות היום", "צהריים", "mid", "יום"},
-            {z.getMinchaGedola(), "מנחה גדולה", "30 דקות זמניות אחרי חצות", "", ""},
-            {z.getMinchaKetana(), "מנחה קטנה", "9.5 שעות זמניות", "", ""},
-            {z.getPlagHamincha(), "פלג המנחה", "1.25 שעות זמניות לפני צאת הכוכבים", "", ""},
-            {z.getSunset(), "שקיעה", "שקיעת החמה באופק", "set", "ערב"},
-            {z.getTzais(), "צאת הכוכבים", "13.5 דקות זמניות אחרי השקיעה", "night", ""},
-            {z.getTzais72(), "צאת הכוכבים · רבינו תם", "72 דקות זמניות אחרי השקיעה", "night2", ""},
-            {midnight, "חצות הלילה", "", "dark", ""},
+            {z.getAlosHashachar(), "עלות השחר", "72 דקות זמניות לפני הנץ", "", "", "alot"},
+            {z.getMisheyakir(), "טלית ותפילין", "6 דקות זמניות אחרי עלות השחר", "", "", "tallit"},
+            {z.getSunrise(), "הנץ החמה", "זריחה באופק", "sun", "", "netz"},
+            {z.getSofZmanShmaMGA(), "סוף זמן שמע", "מגן אברהם", "", "", "shmaMga"},
+            {z.getSofZmanShmaGRA(), "סוף זמן שמע", "גר״א ובעל התניא", "", "", "shmaGra"},
+            {z.getSofZmanTfilaMGA(), "סוף זמן תפילה", "מגן אברהם", "", "", "tfilaMga"},
+            {z.getSofZmanTfilaGRA(), "סוף זמן תפילה", "גר״א ובעל התניא", "", "", "tfilaGra"},
+            {z.getChatzos(), "חצות היום", "צהריים", "mid", "יום", "chatzot"},
+            {z.getMinchaGedola(), "מנחה גדולה", "30 דקות זמניות אחרי חצות", "", "", "minchaG"},
+            {z.getMinchaKetana(), "מנחה קטנה", "9.5 שעות זמניות", "", "", "minchaK"},
+            {z.getPlagHamincha(), "פלג המנחה", "1.25 שעות זמניות לפני צאת הכוכבים", "", "", "plag"},
+            {z.getSunset(), "שקיעה", "שקיעת החמה באופק", "set", "ערב", "shkia"},
+            {z.getTzais(), "צאת הכוכבים", "13.5 דקות זמניות אחרי השקיעה", "night", "", "tzeit"},
+            {z.getTzais72(), "צאת הכוכבים · רבינו תם", "72 דקות זמניות אחרי השקיעה", "night2", "", "tzeitRt"},
+            {midnight, "חצות הלילה", "", "dark", "", "chatzotNight"},
         };
         List<Row> rows = new ArrayList<>();
         for (Object[] s : spec) {
@@ -70,7 +74,7 @@ public final class ZmanimRows {
                 tmp.setTime(d);
                 minutes = tmp.get(Calendar.HOUR_OF_DAY) * 60 + tmp.get(Calendar.MINUTE);
             }
-            rows.add(new Row(time, minutes, (String) s[1], (String) s[2], (String) s[3], (String) s[4]));
+            rows.add(new Row(time, minutes, (String) s[1], (String) s[2], (String) s[3], (String) s[4], (String) s[5], d == null ? -1 : d.getTime()));
         }
         return Collections.unmodifiableList(rows);
     }

@@ -1,0 +1,51 @@
+package com.galaxyjewishcalendar.revived.events;
+
+import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
+import com.kosherjava.zmanim.util.GeoLocation;
+import java.time.LocalDate;
+import java.util.TimeZone;
+
+/** The words of a time-of-day reminder, in one place so the notification, the list and the edit page say the same thing. */
+public final class ZmanReminderText {
+    private ZmanReminderText() {}
+
+    private static final String[] DAY_LETTER = {"א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"};
+    // the names do not depend on the place or the day: any will do
+    private static final GeoLocation ANY_PLACE = new GeoLocation("", 31.7683, 35.2137, 0, TimeZone.getTimeZone("Asia/Jerusalem"));
+
+    /** "צאת הכוכבים"; the two authorities of the morning times are told apart ("סוף זמן שמע · מגן אברהם"). */
+    public static String zmanName(String key) {
+        for (ZmanimRows.Row r : ZmanimRows.of(LocalDate.of(2026, 3, 15), ANY_PLACE)) {
+            if (!r.key.equals(key)) continue;
+            return key.endsWith("Mga") || key.endsWith("Gra") ? r.name + " · " + (key.endsWith("Mga") ? "מג״א" : "גר״א") : r.name;
+        }
+        return key;
+    }
+
+    /** "5 דקות אחרי", "שעה לפני"… or "בדיוק בזמן". */
+    public static String offset(ZmanReminder r) {
+        if (r.minutes == 0) return "בדיוק בזמן";
+        return minutes(r.minutes) + (r.after ? " אחרי" : " לפני");
+    }
+
+    static String minutes(int m) {
+        if (m == 1) return "דקה";
+        if (m == 2) return "שתי דקות";
+        if (m == 60) return "שעה";
+        return m + " דקות";
+    }
+
+    /** "5 דקות אחרי צאת הכוכבים". */
+    public static String summary(ZmanReminder r) {
+        return r.minutes == 0 ? zmanName(r.key) : offset(r) + " " + zmanName(r.key);
+    }
+
+    /** "כל יום", "ימים א׳–ה׳" or the letters of the chosen days. */
+    public static String days(ZmanReminder r) {
+        if (r.days == ZmanReminder.EVERY_DAY) return r.shabbat ? "כל יום, גם בשבת וחג" : "כל יום, מלבד שבת וחג";
+        if (r.days == ZmanReminder.WEEKDAYS) return r.shabbat ? "ימים א׳–ה׳, גם בחג" : "ימים א׳–ה׳";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 7; i++) if (r.hasDay(i)) b.append(b.length() == 0 ? "" : ", ").append(DAY_LETTER[i]);
+        return b.length() == 0 ? "אף יום" : "ימים " + b;
+    }
+}

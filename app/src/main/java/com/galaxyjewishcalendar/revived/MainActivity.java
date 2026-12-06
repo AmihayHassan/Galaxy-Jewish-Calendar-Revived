@@ -79,7 +79,13 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     @Override protected void onResume() {
         super.onResume();
         home.refreshToday();
-        place.refresh(home::setPlace);
+        place.refresh(this::placeFound);
+    }
+
+    /** A new place moves the time-of-day reminders too. */
+    private void placeFound(com.kosherjava.zmanim.util.GeoLocation g) {
+        home.setPlace(g);
+        com.galaxyjewishcalendar.revived.events.Reminders.scheduleAllZman(this);
     }
 
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
@@ -88,7 +94,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code == com.galaxyjewishcalendar.revived.place.PlaceProvider.REQUEST_CODE) place.refresh(home::setPlace);
+        if (code == com.galaxyjewishcalendar.revived.place.PlaceProvider.REQUEST_CODE) place.refresh(this::placeFound);
     }
 
     @Override public void openTimes() { times.show(home.selectedDate(), home.place(), home.isSelectedToday()); }

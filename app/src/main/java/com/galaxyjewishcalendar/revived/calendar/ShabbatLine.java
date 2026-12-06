@@ -39,6 +39,11 @@ public final class ShabbatLine {
         return false;
     }
 
+    /** True when this date is Shabbat or yom tov (the day itself; the evening before is the caller's business). */
+    public static boolean isRestDay(java.time.LocalDate d) {
+        return isRest(new GregorianCalendar(d.getYear(), d.getMonthValue() - 1, d.getDayOfMonth()));
+    }
+
     private static String kindOf(Calendar c) {
         if (isSaturday(c)) return "שבת";
         return info(c).names.contains("יום כיפור") ? "הצום" : "החג";
