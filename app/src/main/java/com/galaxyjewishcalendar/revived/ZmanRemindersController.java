@@ -86,17 +86,14 @@ final class ZmanRemindersController {
                 for (ZmanReminder r : store.all()) if (r.key.equals(key)) mine.add(r);
                 if (mine.isEmpty()) return "";
                 if (mine.size() > 1) return mine.size() + " תזכורות";
-                ZmanReminder r = mine.get(0);
-                return (r.on ? "תזכורת: " : "תזכורת כבויה: ") + ZmanReminderText.offset(r) + " · " + (!r.once && r.days == ZmanReminder.EVERY_DAY ? "כל יום" : ZmanReminderText.days(r));
+                return (mine.get(0).on ? "תזכורת: " : "תזכורת כבויה: ") + ZmanReminderText.brief(mine.get(0));
             }
 
             @Override public int[] lastOffset() { return store.lastOffset(); }
 
             @Override public void create(String key, boolean after, int minutes, LocalDate onceDay) {
-                ZmanReminder made = onceDay == null ? new ZmanReminder(0, key, after, minutes, ZmanReminder.EVERY_DAY, false, true)
-                        : new ZmanReminder(0, key, after, minutes, ZmanReminder.EVERY_DAY, false, true, true, onceDay.toEpochDay());
                 store.rememberOffset(after, minutes);
-                ZmanReminder saved = store.save(made);
+                ZmanReminder saved = store.save(fresh(key, after, minutes, onceDay, onceDay != null));
                 Reminders.scheduleZman(activity, saved);
                 askNotifications();
                 changed();
@@ -106,7 +103,7 @@ final class ZmanRemindersController {
             }
 
             @Override public void more(String key, boolean after, int minutes, LocalDate day) {
-                openForm(new ZmanReminder(0, key, after, minutes, ZmanReminder.EVERY_DAY, false, true, false, day.toEpochDay()));
+                openForm(fresh(key, after, minutes, day, false));
             }
         };
     }
@@ -145,7 +142,12 @@ final class ZmanRemindersController {
     // ---------- form ----------
     private ZmanReminder fresh(String key) {
         int[] last = store.lastOffset();
-        return new ZmanReminder(0, key, last[0] == 1, last[1], ZmanReminder.EVERY_DAY, false, true);
+        return fresh(key, last[0] == 1, last[1], null, false);
+    }
+
+    /** A new reminder (every day, not on Shabbat); {@code day} is the day offered to / used by "once". */
+    private static ZmanReminder fresh(String key, boolean after, int minutes, LocalDate day, boolean once) {
+        return new ZmanReminder(0, key, after, minutes, ZmanReminder.EVERY_DAY, false, true, once, day == null ? 0 : day.toEpochDay());
     }
 
     private void changed() { refreshList(); onChanged.run(); }

@@ -18,7 +18,7 @@ public final class ZmanReminder {
     /** Also on Shabbat and yom tov (off by default). */
     public final boolean shabbat;
     public final boolean on;
-    /** Fires once, the next time the time comes, and then switches itself off. */
+    /** Fires once (on {@link #date} when it has one, else the next time the time comes) and then removes itself. */
     public final boolean once;
     /** For a one-time reminder: the day it is for, as an epoch day; 0 = no day, the next time the time comes. */
     public final long date;

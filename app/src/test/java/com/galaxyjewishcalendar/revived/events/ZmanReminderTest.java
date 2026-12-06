@@ -75,6 +75,15 @@ public class ZmanReminderTest {
         assertNull("and nothing is set for tomorrow", shadowOf(c.getSystemService(AlarmManager.class)).getNextScheduledAlarm());
     }
 
+    @Test public void aDatedReminderWhoseDayWentByIsDroppedWhenAlarmsAreSetAgain() {
+        ZmanReminderStore s = new ZmanReminderStore(c);
+        ZmanReminder gone = s.save(new ZmanReminder(0, "tzeit", true, 5, ZmanReminder.EVERY_DAY, false, true, true, java.time.LocalDate.of(2020, 1, 1).toEpochDay()));
+        ZmanReminder ahead = s.save(new ZmanReminder(0, "tzeit", true, 5, ZmanReminder.EVERY_DAY, false, true, true, java.time.LocalDate.now().plusDays(3).toEpochDay()));
+        Reminders.scheduleAllZman(c);
+        assertNull("the phone was off on its day: it would sit in the list for ever", s.get(gone.id));
+        assertNotNull(s.get(ahead.id));
+    }
+
     @Test public void aDeletedOrSwitchedOffReminderStaysSilent() {
         ZmanReminderStore s = new ZmanReminderStore(c);
         ZmanReminder r = s.save(tzeit().withOn(false));

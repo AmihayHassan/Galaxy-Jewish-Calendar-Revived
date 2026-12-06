@@ -9,6 +9,7 @@ import android.content.Intent;
 import com.galaxyjewishcalendar.revived.Prefs;
 import com.galaxyjewishcalendar.revived.place.PlaceProvider;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanReminderTimes;
+import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.ZoneId;
 
 /** Schedules one alarm per event (its next reminder). When it fires, {@link ReminderReceiver} shows the notification and schedules the next. */
@@ -74,7 +75,12 @@ public final class Reminders {
     }
 
     public static void scheduleAllZman(Context c) {
-        for (ZmanReminder r : new ZmanReminderStore(c).all()) scheduleZman(c, r);
+        ZmanReminderStore store = new ZmanReminderStore(c);
+        GeoLocation where = new PlaceProvider(c, new Prefs(c)).current();
+        for (ZmanReminder r : store.all()) {
+            if (r.dated() && ZmanReminderTimes.next(r, System.currentTimeMillis(), where) < 0) store.delete(r.id); // its day has gone by
+            else scheduleZman(c, r);
+        }
     }
 
     /** After boot or an app update all alarms are gone; after a time zone change they sit at the old moments. Set them all again. */

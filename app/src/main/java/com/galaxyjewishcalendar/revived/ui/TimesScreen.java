@@ -292,6 +292,7 @@ public final class TimesScreen {
         list.removeAllViews();
         panels.clear();
         chevrons.clear();
+        remLines.clear();
         List<ZmanimRows.Row> rows = ZmanimRows.of(day, where);
         LocalTime now = fakeNow != null ? fakeNow : Today.time();
         int nowMin = now.getHour() * 60 + now.getMinute();
@@ -334,6 +335,7 @@ public final class TimesScreen {
     private int xMinutes = 5;
     private final java.util.Map<String, LinearLayout> panels = new java.util.HashMap<>();
     private final java.util.Map<String, ImageView> chevrons = new java.util.HashMap<>();
+    private final java.util.Map<String, TextView> remLines = new java.util.HashMap<>();
 
     /** One time of the day: tap to open its reminder options (before/after, minutes, once for this day or every day). */
     private View row(ZmanimRows.Row r, boolean past) {
@@ -372,10 +374,12 @@ public final class TimesScreen {
             sub.setText(r.sub);
             texts.addView(sub);
         }
-        if (!has.isEmpty()) { // the reminder this time already has
+        if (expandable) { // the reminder line: what this time has; while its options are open, what they would make
             TextView rem = Widgets.text(ctx, 14, Colors.ACCENT, Widgets.bold());
-            rem.setText(has);
+            rem.setTag(has);
+            setLine(rem, open ? preview() : has);
             texts.addView(rem);
+            remLines.put(r.key, rem);
             if (r.key.equals(justChanged)) { // just set: it fades in
                 justChanged = null;
                 if (Motion.enabled(ctx)) {
@@ -425,6 +429,7 @@ public final class TimesScreen {
     private Segmented side;
     private final FrameLayout[] chips = new FrameLayout[QUICK.length];
     private TextView onceBtn;
+    private LinearLayout chipsBox;
     private boolean xExact, onceOn;
     private ZmanimRows.Row panelRow;
     private String justChanged; // the time whose reminder was just set: its new subtitle fades in
@@ -441,6 +446,7 @@ public final class TimesScreen {
         xMinutes = xExact ? 5 : last[1];
         LinearLayout p = panels.get(openKey);
         buildPanel(p, r);
+        setLine(remLines.get(openKey), preview());
         Motion.reveal(p, true);
         final String shown = openKey;
         sheet.postDelayed(() -> { if (shown.equals(openKey) && p.isAttachedToWindow()) sheet.scrollIntoView(p, Ui.dpi(ctx, 16)); }, Motion.duration(ctx, 300) + 40); // once it has grown
@@ -452,8 +458,18 @@ public final class TimesScreen {
     private void closePanel(String key) {
         LinearLayout p = panels.get(key);
         if (p != null) Motion.reveal(p, false);
+        TextView line = remLines.get(key);
+        if (line != null) setLine(line, (String) line.getTag()); // back to what is saved
         ImageView c = chevrons.get(key);
         if (c != null) { c.animate().cancel(); c.animate().rotation(0f).setDuration(Motion.duration(ctx, Motion.CONTROL)).setInterpolator(Motion.FAST_OUT_SLOW_IN).start(); }
+    }
+
+    /** The reminder line while the options are open: what they would make (the repetition is chosen by the button). */
+    private String preview() { return "תזכורת: " + ZmanReminderText.offset(xExact || xAfter, xExact ? 0 : xMinutes); }
+
+    private static void setLine(TextView t, String s) {
+        t.setText(s);
+        t.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private int mode() { return xExact ? 1 : xAfter ? 2 : 0; } // לפני | בזמן | אחרי (right to left)
@@ -466,7 +482,9 @@ public final class TimesScreen {
         side.select(mode(), false);
         side.setOnPick(i -> { xExact = i == 1; if (i != 1) xAfter = i == 2; refreshPanel(true); });
         p.addView(side, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        Widgets.gap(ctx, p, 10);
+        chipsBox = Widgets.column(ctx); // gone altogether on "בזמן": there are no minutes to choose
+        chipsBox.setVisibility(xExact ? View.GONE : View.VISIBLE);
+        Widgets.gap(ctx, chipsBox, 10);
         LinearLayout row = Widgets.row(ctx);
         for (int i = 0; i < QUICK.length; i++) {
             final int m = QUICK[i];
@@ -484,13 +502,14 @@ public final class TimesScreen {
             c.setForeground(Ui.ripple(ctx, 0x00000000, 22));
             c.setClickable(true);
             c.setContentDescription(m + " דקות");
-            c.setOnClickListener(v -> { xExact = false; xMinutes = m; refreshPanel(true); }); // from "בזמן" the segment returns to the last side
+            c.setOnClickListener(v -> { xMinutes = m; refreshPanel(true); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dpi(ctx, 44), 1);
             lp.setMargins(Ui.dpi(ctx, 3), 0, Ui.dpi(ctx, 3), 0);
             row.addView(c, lp);
             chips[i] = c;
         }
-        p.addView(row);
+        chipsBox.addView(row);
+        p.addView(chipsBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         Widgets.gap(ctx, p, 12);
         onceBtn = Widgets.primary(ctx, "", 52);
         onceBtn.setOnClickListener(v -> { if (onceOn) done(panelRow, shownDay); });
@@ -514,6 +533,10 @@ public final class TimesScreen {
     /** A choice changed: the segment glides, the chosen chip fades in and the old one out, the once button fades to what is possible. */
     private void refreshPanel(boolean animate) {
         side.select(mode(), animate);
+        Motion.reveal(chipsBox, !xExact);
+        TextView line = remLines.get(openKey);
+        setLine(line, preview());
+        if (animate && Motion.enabled(ctx)) { line.setAlpha(0.4f); line.animate().alpha(1f).setDuration(Motion.TEXT_IN).start(); }
         for (int i = 0; i < chips.length; i++) {
             boolean on = !xExact && QUICK[i] == xMinutes;
             View fill = chips[i].getChildAt(0);

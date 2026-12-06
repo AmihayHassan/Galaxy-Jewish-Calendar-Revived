@@ -176,28 +176,34 @@ public class ZmanReminderFlowTest extends AppDriver {
         assertTrue(!second.after && second.minutes == 15);
     }
 
-    @Test public void theMiddleOptionRingsExactlyAtTheTime() {
+    @Test public void theMiddleOptionRingsExactlyAtTheTimeAndTheMinutesGoAway() {
         pinned();
         tapExact("זמני היום");
         tap("שקיעה, ");
+        assertTrue(hasExact("30"));
         tapExact("בזמן");
-        assertTrue("the minute chips stay where they are", hasExact("30"));
+        assertFalse("no minutes to choose: the chips collapse", hasExact("30"));
+        tapExact("לפני");
+        assertTrue("and come back", hasExact("30"));
+        tapExact("בזמן");
         tapExact("כל יום");
-        ZmanReminder r = saved().get(0);
-        assertEquals(0, r.minutes);
+        assertEquals(0, saved().get(0).minutes);
         assertTrue(dump(), has("תזכורת: בדיוק בזמן · כל יום"));
     }
 
-    @Test public void aChipWhileOnTheMiddleOptionGoesBackToTheLastSide() {
+    @Test public void theReminderLineFollowsEveryChoiceWhileTheOptionsAreOpen() {
         pinned();
         tapExact("זמני היום");
         tap("שקיעה, ");
+        assertTrue(dump(), has("תזכורת: 5 דקות אחרי"));
         tapExact("לפני");
+        tapExact("15");
+        assertTrue(dump(), has("תזכורת: 15 דקות לפני"));
         tapExact("בזמן");
-        tapExact("10");
-        tapExact("כל יום");
-        ZmanReminder r = saved().get(0);
-        assertTrue("back to before, 10 minutes", !r.after && r.minutes == 10);
+        assertTrue(dump(), has("תזכורת: בדיוק בזמן"));
+        tap("שקיעה, "); // closed again without saving: the line goes
+        assertFalse(dump(), has("תזכורת: "));
+        assertEquals(0, saved().size());
     }
 
     @Test public void theOnceButtonShowsTheClockTimeAndFollowsTheChoice() {

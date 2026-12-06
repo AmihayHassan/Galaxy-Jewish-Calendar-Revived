@@ -23,9 +23,16 @@ public final class ZmanReminderText {
     }
 
     /** "5 דקות אחרי", "שעה לפני"… or "בדיוק בזמן". */
-    public static String offset(ZmanReminder r) {
-        if (r.minutes == 0) return "בדיוק בזמן";
-        return minutes(r.minutes) + (r.after ? " אחרי" : " לפני");
+    public static String offset(ZmanReminder r) { return offset(r.after, r.minutes); }
+
+    public static String offset(boolean after, int minutes) {
+        if (minutes == 0) return "בדיוק בזמן";
+        return minutes(minutes) + (after ? " אחרי" : " לפני");
+    }
+
+    /** The offset and the repetition in few words: "5 דקות אחרי · כל יום". */
+    public static String brief(ZmanReminder r) {
+        return offset(r) + " · " + (!r.once && r.days == ZmanReminder.EVERY_DAY ? "כל יום" : days(r));
     }
 
     static String minutes(int m) {
