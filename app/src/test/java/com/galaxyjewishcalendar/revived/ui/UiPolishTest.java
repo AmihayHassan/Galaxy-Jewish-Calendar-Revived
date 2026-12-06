@@ -2,6 +2,7 @@ package com.galaxyjewishcalendar.revived.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.animation.ValueAnimator;
@@ -82,6 +83,17 @@ public class UiPolishTest extends AppDriver {
         assertFalse("today is shown as today but not selected", desc(cellWith(", היום")).contains(", נבחר"));
         tap("הצג את היום הנוכחי בתצוגה המקדימה");
         assertTrue("today selected again", desc(cellWith(", היום")).contains(", נבחר"));
+    }
+
+    @Test public void settingsEndWithTheVersionNumber() {
+        launch();
+        tapExact("עוד");
+        tapExact("הגדרות");
+        View line = need("גרסה", false, 0);
+        String text = ((android.widget.TextView) line).getText().toString();
+        assertTrue("\"גרסה <number>\", was: " + text, text.matches("גרסה \\d+\\.\\d+\\.\\d+.*"));
+        ViewGroup column = (ViewGroup) line.getParent();
+        assertSame("the version is the very last thing in the settings list", line, column.getChildAt(column.getChildCount() - 1));
     }
 
     @Test public void holidayNamesAreShownByDefault() {

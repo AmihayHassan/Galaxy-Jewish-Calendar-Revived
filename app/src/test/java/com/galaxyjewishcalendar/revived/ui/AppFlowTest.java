@@ -5,8 +5,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
+import com.galaxyjewishcalendar.revived.Today;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -18,6 +23,8 @@ public class AppFlowTest extends AppDriver {
     static final String[] GREG = {"ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"};
 
     @Before public void start() { launch(); }
+
+    @After public void realClock() { Today.use(null); }
 
     static String cellLabel(LocalDate d) { return d.getDayOfMonth() + " ב" + GREG[d.getMonthValue() - 1] + " " + d.getYear(); }
 
@@ -36,6 +43,9 @@ public class AppFlowTest extends AppDriver {
     }
 
     @Test public void t02_month_year_nav() {
+        // mid-month: near a month edge the grid shows the neighbour month's days, today included, depending on the real date
+        Today.use(Clock.fixed(Instant.parse("2026-12-22T09:00:00Z"), ZoneId.of("Asia/Jerusalem")));
+        launch();
         tap("חודש קדימה");
         assertFalse("today still visible one month ahead", has(", היום"));
         tap("חזרה להיום");

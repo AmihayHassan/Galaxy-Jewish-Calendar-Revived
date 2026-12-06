@@ -1,6 +1,7 @@
 package com.galaxyjewishcalendar.revived.ui;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
@@ -208,6 +209,18 @@ public final class SettingsScreen extends LinearLayout {
             }
             candle.addView(st);
         } else shown.remove("stepper");
+        column.addView(versionLine());
+    }
+
+    /** The installed version, small and quiet at the very bottom: it tells which build is running, for bug reports. */
+    private TextView versionLine() {
+        String v = "?";
+        try { v = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException ignored) { /* shows "?" */ }
+        TextView t = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
+        t.setText("גרסה " + v);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 20), Ui.dpi(ctx, 16), Ui.dpi(ctx, 28));
+        return t;
     }
 
     private LinearLayout group(LinearLayout parent, String title, String subtitle) {
