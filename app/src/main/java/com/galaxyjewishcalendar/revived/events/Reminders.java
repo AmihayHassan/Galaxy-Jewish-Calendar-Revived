@@ -63,7 +63,8 @@ public final class Reminders {
     public static void scheduleZman(Context c, ZmanReminder r) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         if (am == null) return;
-        long at = r.on ? ZmanReminderTimes.next(r, System.currentTimeMillis(), new PlaceProvider(c, new Prefs(c)).current()) : -1;
+        Prefs prefs = new Prefs(c);
+        long at = r.on ? ZmanReminderTimes.next(r, System.currentTimeMillis(), new PlaceProvider(c, prefs).current(), prefs.candleMinutes()) : -1;
         if (at < 0) { am.cancel(zmanIntent(c, r.id)); return; }
         if (android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, zmanIntent(c, r.id));
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, zmanIntent(c, r.id));
@@ -76,9 +77,10 @@ public final class Reminders {
 
     public static void scheduleAllZman(Context c) {
         ZmanReminderStore store = new ZmanReminderStore(c);
-        GeoLocation where = new PlaceProvider(c, new Prefs(c)).current();
+        Prefs prefs = new Prefs(c);
+        GeoLocation where = new PlaceProvider(c, prefs).current();
         for (ZmanReminder r : store.all()) {
-            if (r.dated() && ZmanReminderTimes.next(r, System.currentTimeMillis(), where) < 0) store.delete(r.id); // its day has gone by
+            if (r.dated() && ZmanReminderTimes.next(r, System.currentTimeMillis(), where, prefs.candleMinutes()) < 0) store.delete(r.id); // its day has gone by
             else scheduleZman(c, r);
         }
     }

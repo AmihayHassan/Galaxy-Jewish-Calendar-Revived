@@ -1,5 +1,6 @@
 package com.galaxyjewishcalendar.revived.events;
 
+import com.galaxyjewishcalendar.revived.Today;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.LocalDate;
@@ -15,6 +16,7 @@ public final class ZmanReminderText {
 
     /** "צאת הכוכבים"; the two authorities of the morning times are told apart ("סוף זמן שמע · מגן אברהם"). */
     public static String zmanName(String key) {
+        if (key.equals(ZmanimRows.CANDLES)) return ZmanimRows.CANDLES_NAME;
         for (ZmanimRows.Row r : ZmanimRows.of(LocalDate.of(2026, 3, 15), ANY_PLACE)) {
             if (!r.key.equals(key)) continue;
             return key.endsWith("Mga") || key.endsWith("Gra") ? r.name + " · " + (key.endsWith("Mga") ? "מג״א" : "גר״א") : r.name;
@@ -23,16 +25,9 @@ public final class ZmanReminderText {
     }
 
     /** "5 דקות אחרי", "שעה לפני"… or "בדיוק בזמן". */
-    public static String offset(ZmanReminder r) { return offset(r.after, r.minutes); }
-
-    public static String offset(boolean after, int minutes) {
-        if (minutes == 0) return "בדיוק בזמן";
-        return minutes(minutes) + (after ? " אחרי" : " לפני");
-    }
-
-    /** The offset and the repetition in few words: "5 דקות אחרי · כל יום". */
-    public static String brief(ZmanReminder r) {
-        return offset(r) + " · " + (!r.once && r.days == ZmanReminder.EVERY_DAY ? "כל יום" : days(r));
+    public static String offset(ZmanReminder r) {
+        if (r.minutes == 0) return "בדיוק בזמן";
+        return minutes(r.minutes) + (r.after ? " אחרי" : " לפני");
     }
 
     static String minutes(int m) {
@@ -55,6 +50,9 @@ public final class ZmanReminderText {
     }
 
     /** "יום ג׳ 10.12". */
+    /** "היום" for today, else "יום ג׳ 10.12". */
+    public static String dayWord(LocalDate d) { return d.equals(Today.date()) ? "היום" : shortDay(d); }
+
     public static String shortDay(java.time.LocalDate d) {
         return "יום " + DAY_LETTER[d.getDayOfWeek().getValue() % 7] + " " + d.getDayOfMonth() + "." + d.getMonthValue();
     }

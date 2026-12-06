@@ -8,7 +8,6 @@ import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -106,78 +105,8 @@ public final class Widgets {
         return t;
     }
 
-    /** A whole-row on/off switch: title, help line, the word "פעיל"/"כבוי" and the large switch. Tapping anywhere runs {@code toggle}. */
-    public static View switchRow(Context c, String title, String help, boolean on, Runnable toggle) {
-        LinearLayout row = row(c);
-        row.setMinimumHeight(Ui.dpi(c, 72));
-        row.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 10), Ui.dpi(c, 16), Ui.dpi(c, 10));
-        row.setBackground(Ui.ripple(c, 0x00000000, 16));
-        row.setClickable(true);
-        row.setOnClickListener(v -> toggle.run());
-        LinearLayout texts = column(c);
-        TextView t = text(c, 17, Colors.WHITE, bold());
-        t.setText(title);
-        texts.addView(t);
-        if (help != null && !help.isEmpty()) {
-            TextView h = text(c, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
-            h.setText(help);
-            h.setLineSpacing(0, 1.1f);
-            texts.addView(h);
-        }
-        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView word = text(c, 14, on ? Colors.WHITE : Colors.DISABLED_TEXT, bold());
-        word.setText(on ? "פעיל" : "כבוי");
-        word.setPadding(Ui.dpi(c, 8), 0, Ui.dpi(c, 10), 0);
-        row.addView(word);
-        SwitchView sv = new SwitchView(c);
-        sv.setOn(on);
-        row.addView(sv);
-        String said = title + (help == null || help.isEmpty() ? "" : ", " + help);
-        row.setContentDescription(said);
-        row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName("android.widget.Switch");
-                info.setCheckable(true);
-                info.setChecked(on);
-                info.setText(said + ", " + (on ? "פעיל" : "כבוי"));
-            }
-        });
-        return row;
-    }
-
     /** Radio row for option lists: title, optional help, 24 dp circle. Selected = filled ring with check, bold, tinted background. */
-    public static View optionRow(Context c, String title, String help, boolean sel, Runnable pick) {
-        LinearLayout row = row(c);
-        row.setMinimumHeight(Ui.dpi(c, 56));
-        row.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 8), Ui.dpi(c, 12), Ui.dpi(c, 8));
-        row.setBackground(Ui.ripple(c, sel ? Colors.SELECTED : 0x00000000, 16));
-        row.setClickable(true);
-        row.setOnClickListener(v -> pick.run());
-        LinearLayout texts = column(c);
-        TextView t = text(c, 16, Colors.WHITE, Typeface.create("sans-serif-medium", sel ? Typeface.BOLD : Typeface.NORMAL));
-        t.setText(title);
-        texts.addView(t);
-        if (help != null && !help.isEmpty()) {
-            TextView h = text(c, 13, Colors.MUTED, Typeface.DEFAULT);
-            h.setText(help);
-            texts.addView(h);
-        }
-        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        RadioMark ring = new RadioMark(c, 0xFF0B1B33);
-        ring.setOn(sel, false);
-        row.addView(ring);
-        row.setContentDescription(title + (help == null || help.isEmpty() ? "" : ", " + help));
-        row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName("android.widget.RadioButton");
-                info.setCheckable(true);
-                info.setChecked(sel);
-            }
-        });
-        return row;
-    }
+    public static View optionRow(Context c, String title, String help, boolean sel, Runnable pick) { return new OptionRow(c, title, help, sel, pick); }
 
     /** Wheel columns with the selection band behind the middle row. */
     public static View wheelBand(Context c, View columns) {

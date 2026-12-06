@@ -94,14 +94,6 @@ public final class Sheet extends FrameLayout {
     /** Scrolls the content to {@code y} at once. */
     public void scrollBodyTo(int y) { scroll.scrollTo(0, y); }
 
-    /** Scrolls smoothly, and only as far as needed, so the bottom of {@code v} (plus a margin) is on screen. */
-    public void scrollIntoView(View v, int marginPx) {
-        android.graphics.Rect r = new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight());
-        scroll.offsetDescendantRectToMyCoords(v, r);
-        int bottom = r.bottom + marginPx;
-        if (bottom > scroll.getScrollY() + scroll.getHeight()) scroll.smoothScrollTo(0, bottom - scroll.getHeight());
-    }
-
     /** Lets the current content answer a sideways swipe (+1 = the finger moved right, -1 = left). New content (body()) starts without one. */
     public void setOnSwipe(java.util.function.IntConsumer l) { onSwipe = l; }
 

@@ -65,23 +65,23 @@ public class ZmanReminderFlowTest extends AppDriver {
         assertFalse(r.after);
     }
 
-    @Test public void pickingSpecificDaysHidesSaturdayUntilShabbatIsAllowed() {
+    @Test public void pickingSpecificDaysAlwaysOffersSaturday() {
         openList();
         tapExact("תזכורת חדשה");
+        assertFalse("the day chips are folded away until asked for", hasExact("ש"));
         tapExact("בחירת ימים");
-        assertFalse("no Saturday chip while Shabbat is off", hasExact("ש׳"));
+        assertTrue("Saturday is a day like the others", hasExact("ש"));
         tap("גם בשבת וחג");
-        assertTrue("Saturday chip appears with Shabbat", hasExact("ש׳"));
         tapExact("שמירה");
         assertTrue(saved().get(0).shabbat);
     }
 
     @Test public void aSimpleOneTimeNotificationIsOneTapAway() {
-        openList();
+        listPinned(); // a fixed clock: once cannot be saved when its moment has already gone
         tapExact("תזכורת חדשה");
         tapExact("פעם אחת");
         assertTrue(dump(), has("פעם אחת"));
-        assertFalse("no day chips for a single notification", hasExact("א׳"));
+        assertFalse("no day chips for a single notification", hasExact("א"));
         tapExact("שמירה");
         ZmanReminder r = saved().get(0);
         assertTrue(r.once && r.on);
@@ -122,142 +122,62 @@ public class ZmanReminderFlowTest extends AppDriver {
 
     @After public void realClock() { Today.use(null); }
 
-    @Test public void tappingATimeOpensItsOptionsOneAtATime() {
+    private void listPinned() {
         pinned();
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        assertTrue(dump(), hasExact("כל יום"));
-        assertTrue(has("אפשרויות נוספות"));
-        assertFalse("nothing is saved by looking", has("נקבעה תזכורת"));
-        tap("צאת הכוכבים, ");
-        assertEquals("the first one closed when the second opened", 1, findAll("כל יום", true).size());
+        tapExact("עוד");
+        tapExact("הגדרות");
+        tap("תזכורות לזמני היום");
     }
 
-    @Test public void everyDayIsOneTapAndUndoTakesItBack() {
+    @Test public void theTimesCardHasNoReminderControlsExceptTheBell() {
         pinned();
         tapExact("זמני היום");
         tap("שקיעה, ");
-        tapExact("כל יום");
-        assertTrue("the times stay on screen, with the news in a snack", has("חישוב לפי שיטת אור החיים") && has("נקבעה תזכורת"));
-        assertTrue("and the row says what it has now", has("תזכורת: 5 דקות אחרי"));
-        ZmanReminder r = saved().get(0);
-        assertTrue("shkia".equals(r.key) && !r.once && r.date == 0 && r.on && r.after && r.minutes == 5 && r.days == ZmanReminder.EVERY_DAY);
-        tapExact("ביטול");
-        assertEquals(0, saved().size());
-        assertFalse(has("תזכורת: 5 דקות אחרי"));
+        assertFalse(dump(), has("אפשרויות נוספות") || has("כל יום"));
+        assertTrue(has("תזכורות לזמני היום"));
     }
 
-    @Test public void onceBelongsToTheDayOnShowNotToTheNextTime() {
-        pinned();
-        LocalDate day = PINNED_TODAY.plusDays(4);
-        tap(AppFlowTest.cellLabel(day));
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        tap("פעם אחת · " + ZmanReminderText.shortDay(day) + ", "); // the button also says the clock time it will ring at
-        ZmanReminder r = saved().get(0);
-        assertTrue(r.once && r.on && r.dated());
-        assertEquals(day.toEpochDay(), r.date);
-        assertTrue(dump(), has("תזכורת: 5 דקות אחרי · " + ZmanReminderText.days(r)));
-    }
-
-    @Test public void theLastOffsetIsRememberedAndAnyOfTheChipsSetsIt() {
-        pinned();
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        tapExact("לפני");
-        tapExact("15");
-        tapExact("כל יום");
-        ZmanReminder r = saved().get(0);
-        assertTrue(!r.after && r.minutes == 15);
-        tap("צאת הכוכבים, ");
-        assertTrue("the next quick reminder starts from the last choice", has("15 דקות לפני") || hasExact("15"));
-        tapExact("כל יום");
-        ZmanReminder second = saved().get(1);
-        assertTrue(!second.after && second.minutes == 15);
-    }
-
-    @Test public void theMiddleOptionRingsExactlyAtTheTimeAndTheMinutesGoAway() {
-        pinned();
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        assertTrue(hasExact("30"));
+    @Test public void theMinutesCollapseOnExactlyAtTheTimeAndAreRememberedForNext() {
+        openList();
+        tapExact("תזכורת חדשה");
+        tap("הוספת דקה");
+        tap("הוספת דקה");
         tapExact("בזמן");
-        assertFalse("no minutes to choose: the chips collapse", hasExact("30"));
+        assertFalse("no minutes to choose: they collapse completely", has("הוספת דקה"));
         tapExact("לפני");
-        assertTrue("and come back", hasExact("30"));
+        assertTrue("and come back unchanged", has("7 דקות לפני צאת הכוכבים"));
         tapExact("בזמן");
-        tapExact("כל יום");
+        tapExact("שמירה");
         assertEquals(0, saved().get(0).minutes);
-        assertTrue(dump(), has("תזכורת: בדיוק בזמן · כל יום"));
-    }
-
-    @Test public void theReminderLineFollowsEveryChoiceWhileTheOptionsAreOpen() {
-        pinned();
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        assertTrue(dump(), has("תזכורת: 5 דקות אחרי"));
+        tapExact("תזכורת חדשה");
         tapExact("לפני");
-        tapExact("15");
-        assertTrue(dump(), has("תזכורת: 15 דקות לפני"));
-        tapExact("בזמן");
-        assertTrue(dump(), has("תזכורת: בדיוק בזמן"));
-        tap("שקיעה, "); // closed again without saving: the line goes
-        assertFalse(dump(), has("תזכורת: "));
-        assertEquals(0, saved().size());
+        assertTrue("the next one starts from the last choice, minutes included", has("7 דקות לפני צאת הכוכבים"));
     }
 
-    @Test public void theOnceButtonShowsTheClockTimeAndFollowsTheChoice() {
+    @Test public void theDayDefaultsToTodayAndOnceBelongsToIt() {
         pinned();
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        String before = ((android.widget.TextView) need("פעם אחת · היום, ", false, 0)).getText().toString();
-        tapExact("בזמן");
-        String exact = ((android.widget.TextView) need("פעם אחת · היום, ", false, 0)).getText().toString();
-        assertTrue(before + " vs " + exact, !before.equals(exact) && exact.matches(".*\\d\\d:\\d\\d"));
-    }
-
-    @Test public void aMomentThatHasPassedCannotBeOnce() {
-        pinned();
-        tapExact("זמני היום");
-        tap("עלות השחר, "); // 05:xx, and it is 11:00
-        assertTrue(dump(), has("הזמן כבר עבר"));
-        tap("הזמן כבר עבר");
-        assertEquals(0, saved().size());
-        assertTrue("every day is still possible", hasExact("כל יום"));
-    }
-
-    @Test public void moreOptionsOpensTheFormOverTheTimesAndSavingReturnsThere() {
-        pinned();
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        tapExact("אפשרויות נוספות");
-        assertTrue(dump(), has("5 דקות אחרי שקיעה"));
+        listPinned();
+        tapExact("תזכורת חדשה");
+        assertTrue(dump(), hasExact("היום"));
+        tapExact("פעם אחת");
         tapExact("שמירה");
-        assertEquals("shkia", saved().get(0).key);
-        assertTrue("back on the times, not on the list", has("חישוב לפי שיטת אור החיים") && !has("הקרובה:"));
+        ZmanReminder r = saved().get(0);
+        assertTrue(r.once && r.dated());
+        assertEquals(PINNED_TODAY.toEpochDay(), r.date);
     }
 
-    @Test public void theFormFromMoreOffersTheShownDayAsTheOnceDay() {
-        pinned();
-        LocalDate day = PINNED_TODAY.plusDays(2);
-        tap(AppFlowTest.cellLabel(day));
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        tapExact("אפשרויות נוספות");
-        tapExact("פעם אחת · " + ZmanReminderText.shortDay(day));
-        tapExact("שמירה");
-        assertEquals(day.toEpochDay(), saved().get(0).date);
-    }
-
-    @Test public void leavingTheFormFromTheTimesReturnsToTheTimes() {
-        pinned();
-        tapExact("זמני היום");
-        tap("שקיעה, ");
-        tapExact("אפשרויות נוספות");
-        tapExact("סגירה");
-        tapExact("לצאת בלי לשמור");
-        assertTrue(dump(), has("חישוב לפי שיטת אור החיים"));
-        assertEquals(0, saved().size());
+    @Test public void candleLightingIsOfferedForTheEveOfShabbat() {
+        Today.use(Clock.fixed(Instant.parse("2026-12-22T09:00:00Z"), ZoneId.of("Asia/Jerusalem")));
+        LocalDate friday = LocalDate.of(2026, 12, 25);
+        new ZmanReminderStore(RuntimeEnvironment.getApplication()).save(new ZmanReminder(0, "candles", false, 10, ZmanReminder.EVERY_DAY, false, true, true, friday.toEpochDay()));
+        launch();
+        tapExact("עוד");
+        tapExact("הגדרות");
+        tap("תזכורות לזמני היום");
+        tap("הדלקת נרות");
+        assertTrue("it has a real moment on that Friday", has("הקרובה:"));
+        tap("הזמן, ");
+        assertTrue(dump(), has("הדלקת נרות") && has("כניסת שבת") && has(ZmanReminderText.shortDay(friday)));
     }
 
     @Test public void theHeaderBellOpensTheListOverTheTimesAndBackReturnsToThem() {

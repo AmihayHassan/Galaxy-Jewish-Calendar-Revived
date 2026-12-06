@@ -4,17 +4,18 @@ import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.view.View;
 import android.widget.FrameLayout;
+import com.galaxyjewishcalendar.revived.calendar.MonthModel.Mode;
 import com.galaxyjewishcalendar.revived.events.Reminders;
+import com.galaxyjewishcalendar.revived.events.ZmanOffset;
 import com.galaxyjewishcalendar.revived.events.ZmanReminder;
 import com.galaxyjewishcalendar.revived.events.ZmanReminderStore;
 import com.galaxyjewishcalendar.revived.events.ZmanReminderText;
 import com.galaxyjewishcalendar.revived.ui.ChoiceSheets;
+import com.galaxyjewishcalendar.revived.ui.DatePickerSheet;
 import com.galaxyjewishcalendar.revived.ui.Motion;
 import com.galaxyjewishcalendar.revived.ui.Sheet;
-import com.galaxyjewishcalendar.revived.ui.Snack;
 import com.galaxyjewishcalendar.revived.ui.ZmanReminderForm;
 import com.galaxyjewishcalendar.revived.ui.ZmanReminderList;
-import com.galaxyjewishcalendar.revived.zmanim.ZmanReminderTimes;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.LocalDate;
@@ -23,25 +24,28 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Owns the time-of-day reminders flow: the list, the edit screen, the time picker, saving, deleting, scheduling, the notification permission. */
+/** Owns the time-of-day reminders flow: the list, the edit screen, the time and day pickers, saving, deleting, scheduling, the notification permission. */
 final class ZmanRemindersController {
     private final Activity activity;
     private final FrameLayout root;
     private final Supplier<GeoLocation> place;
+    private final Supplier<Mode> mode;
+    private final Prefs prefs;
     private final ZmanReminderStore store;
     private final ZmanReminderList list;
     private final ZmanReminderForm form;
     private final Sheet sheet;
     private final ChoiceSheets choices;
-    private final Snack snack;
+    private final DatePickerSheet dayPicker;
     private boolean listOpen, formOpen;
-    private Runnable onChanged = () -> { };
     private Runnable onListClosed = () -> { };
 
-    ZmanRemindersController(Activity a, FrameLayout root, Supplier<GeoLocation> place) {
+    ZmanRemindersController(Activity a, FrameLayout root, Supplier<GeoLocation> place, Supplier<Mode> mode, Prefs prefs) {
         activity = a;
         this.root = root;
         this.place = place;
+        this.mode = mode;
+        this.prefs = prefs;
         store = new ZmanReminderStore(a);
         list = new ZmanReminderList(a, this::closeList);
         list.setVisibility(View.GONE);
@@ -52,18 +56,18 @@ final class ZmanRemindersController {
         sheet = new Sheet(a);
         root.addView(sheet, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         choices = new ChoiceSheets(a, sheet);
-        snack = new Snack(a);
-        root.addView(snack, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        dayPicker = new DatePickerSheet(a, sheet);
         list.setCallbacks(new ZmanReminderList.Callbacks() {
             @Override public void open(ZmanReminder r) { openForm(r); }
-            @Override public void toggle(ZmanReminder r, boolean on) { save(r.withOn(on)); changed(); }
-            @Override public void addNew() { openForm(fresh("tzeit")); }
+            @Override public void toggle(ZmanReminder r, boolean on) { save(r.withOn(on)); refreshList(); }
+            @Override public void addNew() { openForm(fresh()); }
             @Override public void askNotifications() { requestNotifications(); }
         });
         form.setOnLeft(this::closeForm);
         form.setCallbacks(new ZmanReminderForm.Callbacks() {
-            @Override public void pickZman(String currentKey, Consumer<String> done) { pickZmanSheet(currentKey, done); }
-            @Override public void save(ZmanReminder r) { saveFromForm(r); }
+            @Override public void pickZman(String currentKey, LocalDate day, Consumer<String> done) { pickZmanSheet(currentKey, day, done); }
+            @Override public void pickDay(LocalDate current, Consumer<LocalDate> done) { dayPicker.show("יום התזכורת", mode.get(), current, Today.date(), done); }
+            @Override public void save(ZmanReminder r, ZmanOffset offset) { saveFromForm(r, offset); }
             @Override public void delete(ZmanReminder r) { confirmDelete(r); }
             @Override public void leave(boolean dirty) {
                 if (!dirty) { form.leaveNow(); return; }
@@ -73,40 +77,6 @@ final class ZmanRemindersController {
     }
 
     void setOnListClosed(Runnable r) { onListClosed = r; }
-
-    void setOnChanged(Runnable r) { onChanged = r; }
-
-    /** What the times card does with reminders. */
-    com.galaxyjewishcalendar.revived.ui.TimesScreen.Reminders forTimes() {
-        return new com.galaxyjewishcalendar.revived.ui.TimesScreen.Reminders() {
-            @Override public void openList() { ZmanRemindersController.this.openList(); }
-
-            @Override public String labelFor(String key) {
-                List<ZmanReminder> mine = new ArrayList<>();
-                for (ZmanReminder r : store.all()) if (r.key.equals(key)) mine.add(r);
-                if (mine.isEmpty()) return "";
-                if (mine.size() > 1) return mine.size() + " תזכורות";
-                return (mine.get(0).on ? "תזכורת: " : "תזכורת כבויה: ") + ZmanReminderText.brief(mine.get(0));
-            }
-
-            @Override public int[] lastOffset() { return store.lastOffset(); }
-
-            @Override public void create(String key, boolean after, int minutes, LocalDate onceDay) {
-                store.rememberOffset(after, minutes);
-                ZmanReminder saved = store.save(fresh(key, after, minutes, onceDay, onceDay != null));
-                Reminders.scheduleZman(activity, saved);
-                askNotifications();
-                changed();
-                long next = ZmanReminderTimes.next(saved, System.currentTimeMillis(), place.get());
-                String when = next < 0 ? "" : "\nהקרובה: " + ZmanReminderText.when(next, place.get().getTimeZone().toZoneId());
-                snack.show("נקבעה תזכורת: " + ZmanReminderText.summary(saved) + " · " + ZmanReminderText.days(saved) + when, () -> { deleteQuietly(saved); changed(); });
-            }
-
-            @Override public void more(String key, boolean after, int minutes, LocalDate day) {
-                openForm(fresh(key, after, minutes, day, false));
-            }
-        };
-    }
 
     /** One line for the settings row. */
     String summary() {
@@ -137,20 +107,14 @@ final class ZmanRemindersController {
         onListClosed.run();
     }
 
-    private void refreshList() { list.show(store.all(), place.get(), notificationsAllowed()); }
+    private void refreshList() { list.show(store.all(), place.get(), prefs.candleMinutes(), notificationsAllowed()); }
 
     // ---------- form ----------
-    private ZmanReminder fresh(String key) {
-        int[] last = store.lastOffset();
-        return fresh(key, last[0] == 1, last[1], null, false);
+    /** A new reminder (every day, not on Shabbat) that starts from the offset chosen last. */
+    private ZmanReminder fresh() {
+        ZmanOffset o = store.lastOffset();
+        return new ZmanReminder(0, "tzeit", o.ringAfter(), o.ringMinutes(), ZmanReminder.EVERY_DAY, false, true);
     }
-
-    /** A new reminder (every day, not on Shabbat); {@code day} is the day offered to / used by "once". */
-    private static ZmanReminder fresh(String key, boolean after, int minutes, LocalDate day, boolean once) {
-        return new ZmanReminder(0, key, after, minutes, ZmanReminder.EVERY_DAY, false, true, once, day == null ? 0 : day.toEpochDay());
-    }
-
-    private void changed() { refreshList(); onChanged.run(); }
 
     private void deleteQuietly(ZmanReminder r) {
         store.delete(r.id);
@@ -159,7 +123,8 @@ final class ZmanRemindersController {
 
     private void openForm(ZmanReminder r) {
         formOpen = true;
-        form.open(r, place.get());
+        ZmanOffset last = store.lastOffset();
+        form.open(r, place.get(), prefs.candleMinutes(), r.id > 0 ? ZmanOffset.of(r, last.minutes) : last);
         Motion.riseIn(activity, form, root.getHeight());
     }
 
@@ -168,12 +133,12 @@ final class ZmanRemindersController {
         Motion.riseOut(activity, form, root.getHeight());
     }
 
-    private void saveFromForm(ZmanReminder r) {
-        if (r.id <= 0) store.rememberOffset(r.after, r.minutes);
+    private void saveFromForm(ZmanReminder r, ZmanOffset offset) {
+        store.rememberOffset(offset);
         save(r);
         if (r.on || r.id <= 0) askNotifications();
         closeForm();
-        changed();
+        refreshList();
     }
 
     private void save(ZmanReminder r) {
@@ -185,18 +150,26 @@ final class ZmanRemindersController {
         choices.confirm("למחוק את התזכורת?", ZmanReminderText.summary(r), "ביטול", null, "מחק", true, () -> {
             deleteQuietly(r);
             closeForm();
-            changed();
+            refreshList();
         });
     }
 
-    private void pickZmanSheet(String currentKey, Consumer<String> done) {
-        List<ZmanimRows.Row> rows = ZmanimRows.of(Today.date(), place.get());
+    /** The times of {@code day}, with "candle lighting" before sunset when Shabbat or a holiday starts that evening. */
+    private void pickZmanSheet(String currentKey, LocalDate day, Consumer<String> done) {
+        List<ZmanimRows.Row> rows = new ArrayList<>(ZmanimRows.of(day, place.get()));
+        ZmanimRows.Row candles = ZmanimRows.candles(day, place.get(), prefs.candleMinutes());
+        if (candles != null) {
+            int at = 0;
+            while (!rows.get(at).key.equals("shkia")) at++;
+            rows.add(at, candles);
+        }
+        String when = ZmanReminderText.dayWord(day) + " ";
         List<ChoiceSheets.Item> items = new ArrayList<>();
         int selected = -1;
         for (int i = 0; i < rows.size(); i++) {
             ZmanimRows.Row r = rows.get(i);
             if (r.key.equals(currentKey)) selected = i;
-            items.add(ChoiceSheets.Item.choice(i, ZmanReminderText.zmanName(r.key), r.sub.isEmpty() ? "היום " + r.time : r.sub + " · היום " + r.time));
+            items.add(ChoiceSheets.Item.choice(i, ZmanReminderText.zmanName(r.key), (r.sub.isEmpty() ? "" : r.sub + " · ") + when + r.time));
         }
         choices.options("הזמן", items, selected, i -> done.accept(rows.get(i).key));
     }

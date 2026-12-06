@@ -1,5 +1,6 @@
 package com.galaxyjewishcalendar.revived.zmanim;
 
+import com.galaxyjewishcalendar.revived.calendar.ShabbatLine;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
@@ -33,6 +34,24 @@ public final class ZmanimRows {
         Row(String time, int minutes, String name, String sub, String kind, String section, String key, long millis) {
             this.time = time; this.minutes = minutes; this.name = name; this.sub = sub; this.kind = kind; this.section = section; this.key = key; this.millis = millis;
         }
+    }
+
+    /** The reminder-only time "candle lighting" (when Shabbat or a holiday starts): it exists only on the day before one. */
+    public static final String CANDLES = "candles";
+    public static final String CANDLES_NAME = "הדלקת נרות";
+
+    /** Candle lighting of this date as a row, or null when no Shabbat or holiday starts that evening. */
+    public static Row candles(LocalDate day, GeoLocation where, int candleMinutes) {
+        ShabbatLine.Moment m = ShabbatLine.of(day.getYear(), day.getMonthValue(), day.getDayOfMonth());
+        if (m == null || !m.entering) return null;
+        long t = MomentTimes.millis(m, day, where, candleMinutes);
+        int minutes = -1;
+        if (t >= 0) {
+            Calendar c = Calendar.getInstance(where.getTimeZone());
+            c.setTimeInMillis(t);
+            minutes = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
+        }
+        return new Row(t < 0 ? "--:--" : MomentTimes.time(m, day, where, candleMinutes), minutes, CANDLES_NAME, m.label, "set", "", CANDLES, t);
     }
 
     public static List<Row> of(LocalDate day, GeoLocation where) {

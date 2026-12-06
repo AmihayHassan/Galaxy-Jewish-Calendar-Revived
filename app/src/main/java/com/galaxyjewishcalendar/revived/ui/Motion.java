@@ -36,6 +36,17 @@ public final class Motion {
     /** Duration to use: the given one, or 0 (instant) when motion is off. */
     public static long duration(Context c, long ms) { return enabled(c) ? ms : 0; }
 
+    /** Changes a line's text and lets it settle in (a few dp down, fading up); the same text, or motion off, changes nothing visible. */
+    public static void swap(android.widget.TextView t, String s) {
+        if (s.contentEquals(t.getText())) return;
+        t.setText(s);
+        if (!enabled(t.getContext())) return;
+        t.animate().cancel();
+        t.setAlpha(TEXT_FROM_ALPHA);
+        t.setTranslationY(-TEXT_SHIFT_DP * t.getResources().getDisplayMetrics().density);
+        t.animate().alpha(1f).translationY(0).setDuration(TEXT_IN).setInterpolator(FAST_OUT_SLOW_IN).start();
+    }
+
     private static final java.util.WeakHashMap<android.view.View, ValueAnimator> GHOSTS = new java.util.WeakHashMap<>();
 
     /** A picture of the view as it looks now (null when motion is off or the view has no size yet). Take it before changing the content. */

@@ -67,11 +67,10 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         home.setPlace(place.current());
         if (!place.hasPermission() && !prefs.askedLocation()) { prefs.setAskedLocation(); place.requestPermission(this); }
         events = new EventsController(this, root, home);
-        zmanReminders = new ZmanRemindersController(this, root, place::current);
+        zmanReminders = new ZmanRemindersController(this, root, place::current, home::mode, prefs);
         settings.setReminders(zmanReminders::openList, zmanReminders::summary);
-        times.setReminders(zmanReminders.forTimes());
+        times.setOnReminders(zmanReminders::openList);
         zmanReminders.setOnListClosed(settings::rebuild);
-        zmanReminders.setOnChanged(times::refresh);
         com.galaxyjewishcalendar.revived.events.Reminders.ensureChannel(this);
         com.galaxyjewishcalendar.revived.events.Reminders.scheduleAll(this);
         // edge to edge: keep content clear of the system bars

@@ -52,7 +52,7 @@ public final class ZmanReminderList extends LinearLayout {
 
     public void setCallbacks(Callbacks c) { cb = c; }
 
-    public void show(List<ZmanReminder> list, GeoLocation place, boolean notificationsAllowed) {
+    public void show(List<ZmanReminder> list, GeoLocation place, int candleMinutes, boolean notificationsAllowed) {
         body.removeAllViews();
         if (!notificationsAllowed && !list.isEmpty()) body.addView(banner());
         if (list.isEmpty()) {
@@ -60,7 +60,7 @@ public final class ZmanReminderList extends LinearLayout {
             return;
         }
         for (ZmanReminder r : list) {
-            body.addView(rowFor(r, place));
+            body.addView(rowFor(r, place, candleMinutes));
             Widgets.gap(ctx, body, 12);
         }
     }
@@ -103,7 +103,7 @@ public final class ZmanReminderList extends LinearLayout {
         return e;
     }
 
-    private View rowFor(ZmanReminder r, GeoLocation place) {
+    private View rowFor(ZmanReminder r, GeoLocation place, int candleMinutes) {
         LinearLayout card = Widgets.row(ctx);
         card.setBackground(Ui.ripple(ctx, Colors.CARD, 20));
         card.setMinimumHeight(Ui.dpi(ctx, 88));
@@ -118,7 +118,7 @@ public final class ZmanReminderList extends LinearLayout {
         days.setText(ZmanReminderText.days(r));
         texts.addView(days);
         TextView next = Widgets.text(ctx, 14, Colors.ACCENT, Widgets.bold());
-        long at = r.on ? ZmanReminderTimes.next(r, System.currentTimeMillis(), place) : -1;
+        long at = r.on ? ZmanReminderTimes.next(r, System.currentTimeMillis(), place, candleMinutes) : -1;
         next.setText(!r.on ? "כבויה" : at < 0 ? "אין הפעלה קרובה" : "הקרובה: " + ZmanReminderText.when(at, place.getTimeZone().toZoneId()));
         if (!r.on || at < 0) next.setTextColor(Colors.DISABLED_TEXT);
         next.setPadding(0, Ui.dpi(ctx, 4), 0, 0);
