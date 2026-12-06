@@ -1,0 +1,138 @@
+package com.galaxyjewishcalendar.revived.ui;
+
+import android.content.Context;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import com.galaxyjewishcalendar.revived.R;
+import com.galaxyjewishcalendar.revived.events.ZmanReminder;
+import com.galaxyjewishcalendar.revived.events.ZmanReminderText;
+import com.galaxyjewishcalendar.revived.zmanim.ZmanReminderTimes;
+import com.kosherjava.zmanim.util.GeoLocation;
+import java.util.List;
+
+/** The time-of-day reminders: one card per reminder with its switch, a banner when notifications are off, and "new reminder". */
+public final class ZmanReminderList extends LinearLayout {
+    public interface Callbacks {
+        void open(ZmanReminder r);
+        void toggle(ZmanReminder r, boolean on);
+        void addNew();
+        void askNotifications();
+    }
+
+    private final Context ctx;
+    private final LinearLayout body;
+    private Callbacks cb;
+
+    public ZmanReminderList(Context c, Runnable onBack) {
+        super(c);
+        ctx = c;
+        setOrientation(VERTICAL);
+        setBackgroundColor(Colors.BG);
+        TopBar bar = new TopBar(c, R.drawable.ic_chev_right, "חזרה", onBack, true);
+        bar.setTitle("תזכורות לזמני היום");
+        addView(bar, TopBar.size(c));
+        ScrollView scroll = new ScrollView(c);
+        scroll.setVerticalScrollBarEnabled(false);
+        addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        body = Widgets.column(c);
+        body.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 16), Ui.dpi(c, 16), Ui.dpi(c, 16));
+        scroll.addView(body, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        LinearLayout foot = Widgets.column(c);
+        foot.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 12), Ui.dpi(c, 16), Ui.dpi(c, 20));
+        TextView add = Widgets.primary(c, "תזכורת חדשה", 56);
+        add.setTextSize(17);
+        add.setOnClickListener(v -> { if (cb != null) cb.addNew(); });
+        foot.addView(add, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(c, 56)));
+        addView(foot, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    }
+
+    public void setCallbacks(Callbacks c) { cb = c; }
+
+    public void show(List<ZmanReminder> list, GeoLocation place, boolean notificationsAllowed) {
+        body.removeAllViews();
+        if (!notificationsAllowed && !list.isEmpty()) body.addView(banner());
+        if (list.isEmpty()) {
+            body.addView(empty());
+            return;
+        }
+        for (ZmanReminder r : list) {
+            body.addView(rowFor(r, place));
+            Widgets.gap(ctx, body, 12);
+        }
+    }
+
+    private View banner() {
+        LinearLayout b = Widgets.column(ctx);
+        b.setBackground(Widgets.ring(ctx, Colors.CARD, Widgets.ERROR, 16));
+        b.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 14), Ui.dpi(ctx, 16), Ui.dpi(ctx, 14));
+        TextView t = Widgets.text(ctx, 16, Colors.WHITE, Widgets.bold());
+        t.setText("ההתראות כבויות");
+        b.addView(t);
+        TextView h = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
+        h.setText("בלי הרשאה התזכורות לא יופיעו");
+        h.setPadding(0, Ui.dpi(ctx, 2), 0, Ui.dpi(ctx, 10));
+        b.addView(h);
+        TextView allow = Widgets.outline(ctx, "אפשר התראות", Colors.WHITE, 44);
+        allow.setOnClickListener(v -> { if (cb != null) cb.askNotifications(); });
+        b.addView(allow, Widgets.fill(ctx, 44));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dpi(ctx, 12);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private View empty() {
+        LinearLayout e = Widgets.column(ctx);
+        e.setGravity(Gravity.CENTER_HORIZONTAL);
+        e.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 48), Ui.dpi(ctx, 16), Ui.dpi(ctx, 16));
+        e.addView(Widgets.icon(ctx, R.drawable.ic_bell, Colors.DISABLED_TEXT, 48));
+        TextView t = Widgets.text(ctx, 20, Colors.WHITE, Widgets.bold());
+        t.setText("אין תזכורות");
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dpi(ctx, 12), 0, Ui.dpi(ctx, 6));
+        e.addView(t);
+        TextView h = Widgets.text(ctx, 16, Colors.MUTED, Typeface.DEFAULT);
+        h.setText("אפשר לקבל התראה כל יום, למשל 5 דקות אחרי צאת הכוכבים");
+        h.setGravity(Gravity.CENTER);
+        h.setLineSpacing(0, 1.15f);
+        e.addView(h);
+        return e;
+    }
+
+    private View rowFor(ZmanReminder r, GeoLocation place) {
+        LinearLayout card = Widgets.row(ctx);
+        card.setBackground(Ui.ripple(ctx, Colors.CARD, 20));
+        card.setMinimumHeight(Ui.dpi(ctx, 88));
+        card.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 14), Ui.dpi(ctx, 16), Ui.dpi(ctx, 14));
+        card.setClickable(true);
+        card.setOnClickListener(v -> { if (cb != null) cb.open(r); });
+        LinearLayout texts = Widgets.column(ctx);
+        TextView title = Widgets.text(ctx, 18, r.on ? Colors.WHITE : Colors.DISABLED_TEXT, Widgets.bold());
+        title.setText(ZmanReminderText.summary(r));
+        texts.addView(title);
+        TextView days = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
+        days.setText(ZmanReminderText.days(r));
+        texts.addView(days);
+        TextView next = Widgets.text(ctx, 14, Colors.ACCENT, Widgets.bold());
+        long at = r.on ? ZmanReminderTimes.next(r, System.currentTimeMillis(), place) : -1;
+        next.setText(!r.on ? "כבויה" : at < 0 ? "אין הפעלה קרובה" : "הקרובה: " + ZmanReminderText.when(at, place.getTimeZone().toZoneId()));
+        if (!r.on || at < 0) next.setTextColor(Colors.DISABLED_TEXT);
+        next.setPadding(0, Ui.dpi(ctx, 4), 0, 0);
+        texts.addView(next);
+        card.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        SwitchView sv = new SwitchView(ctx);
+        sv.setOn(r.on);
+        sv.setClickable(true);
+        sv.setOnClickListener(v -> { if (cb != null) cb.toggle(r, !r.on); });
+        card.addView(sv);
+        String said = ZmanReminderText.summary(r) + ", " + ZmanReminderText.days(r);
+        card.setContentDescription(said);
+        sv.setContentDescription((r.on ? "כיבוי" : "הפעלה") + ": " + ZmanReminderText.summary(r));
+        sv.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        return card;
+    }
+}

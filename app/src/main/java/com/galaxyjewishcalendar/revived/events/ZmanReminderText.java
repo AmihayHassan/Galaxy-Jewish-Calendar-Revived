@@ -40,8 +40,16 @@ public final class ZmanReminderText {
         return r.minutes == 0 ? zmanName(r.key) : offset(r) + " " + zmanName(r.key);
     }
 
+    /** "יום שני, 7 בדצמבר, 17:03". */
+    public static String when(long millis, java.time.ZoneId zone) {
+        java.time.ZonedDateTime t = java.time.Instant.ofEpochMilli(millis).atZone(zone);
+        return com.galaxyjewishcalendar.revived.calendar.MonthModel.dayName(t.toLocalDate()) + ", " + t.getDayOfMonth() + " ב"
+                + com.galaxyjewishcalendar.revived.calendar.DatePickerModel.GREG_MONTH[t.getMonthValue() - 1] + ", " + String.format(java.util.Locale.US, "%d:%02d", t.getHour(), t.getMinute());
+    }
+
     /** "כל יום", "ימים א׳–ה׳" or the letters of the chosen days. */
     public static String days(ZmanReminder r) {
+        if (r.once) return r.shabbat ? "פעם אחת, גם בשבת וחג" : "פעם אחת";
         if (r.days == ZmanReminder.EVERY_DAY) return r.shabbat ? "כל יום, גם בשבת וחג" : "כל יום, מלבד שבת וחג";
         if (r.days == ZmanReminder.WEEKDAYS) return r.shabbat ? "ימים א׳–ה׳, גם בחג" : "ימים א׳–ה׳";
         StringBuilder b = new StringBuilder();

@@ -65,6 +65,17 @@ public class ZmanReminderTest {
         assertNotNull("the next one is set", shadowOf(c.getSystemService(AlarmManager.class)).getNextScheduledAlarm());
     }
 
+    @Test public void aOneTimeReminderFiresOnceThenSwitchesItselfOff() {
+        ZmanReminderStore s = new ZmanReminderStore(c);
+        ZmanReminder r = s.save(new ZmanReminder(0, "tzeit", true, 5, ZmanReminder.EVERY_DAY, false, true, true));
+        assertTrue("saved as one-time", s.get(r.id).once);
+        new ReminderReceiver().onReceive(c, new Intent(c, ReminderReceiver.class).setAction(Reminders.ACTION_ZMAN).putExtra(Reminders.EXTRA_ID, r.id));
+        assertEquals(1, shadowOf(c.getSystemService(NotificationManager.class)).size());
+        assertTrue("it stays in the list, switched off", s.get(r.id) != null && !s.get(r.id).on);
+        Reminders.scheduleZman(c, s.get(r.id));
+        assertNull("and nothing is set for tomorrow", shadowOf(c.getSystemService(AlarmManager.class)).getNextScheduledAlarm());
+    }
+
     @Test public void aDeletedOrSwitchedOffReminderStaysSilent() {
         ZmanReminderStore s = new ZmanReminderStore(c);
         ZmanReminder r = s.save(tzeit().withOn(false));

@@ -106,6 +106,46 @@ public final class Widgets {
         return t;
     }
 
+    /** A whole-row on/off switch: title, help line, the word "פעיל"/"כבוי" and the large switch. Tapping anywhere runs {@code toggle}. */
+    public static View switchRow(Context c, String title, String help, boolean on, Runnable toggle) {
+        LinearLayout row = row(c);
+        row.setMinimumHeight(Ui.dpi(c, 72));
+        row.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 10), Ui.dpi(c, 16), Ui.dpi(c, 10));
+        row.setBackground(Ui.ripple(c, 0x00000000, 16));
+        row.setClickable(true);
+        row.setOnClickListener(v -> toggle.run());
+        LinearLayout texts = column(c);
+        TextView t = text(c, 17, Colors.WHITE, bold());
+        t.setText(title);
+        texts.addView(t);
+        if (help != null && !help.isEmpty()) {
+            TextView h = text(c, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+            h.setText(help);
+            h.setLineSpacing(0, 1.1f);
+            texts.addView(h);
+        }
+        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        TextView word = text(c, 14, on ? Colors.WHITE : Colors.DISABLED_TEXT, bold());
+        word.setText(on ? "פעיל" : "כבוי");
+        word.setPadding(Ui.dpi(c, 8), 0, Ui.dpi(c, 10), 0);
+        row.addView(word);
+        SwitchView sv = new SwitchView(c);
+        sv.setOn(on);
+        row.addView(sv);
+        String said = title + (help == null || help.isEmpty() ? "" : ", " + help);
+        row.setContentDescription(said);
+        row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName("android.widget.Switch");
+                info.setCheckable(true);
+                info.setChecked(on);
+                info.setText(said + ", " + (on ? "פעיל" : "כבוי"));
+            }
+        });
+        return row;
+    }
+
     /** Radio row for option lists: title, optional help, 24 dp circle. Selected = filled ring with check, bold, tinted background. */
     public static View optionRow(Context c, String title, String help, boolean sel, Runnable pick) {
         LinearLayout row = row(c);

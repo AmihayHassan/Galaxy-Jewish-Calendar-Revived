@@ -34,7 +34,7 @@ public final class ZmanReminderStore {
         if (r.id <= 0) {
             long id = p.getLong(NEXT_ID, 1);
             p.edit().putLong(NEXT_ID, id + 1).apply();
-            r = new ZmanReminder(id, r.key, r.after, r.minutes, r.days, r.shabbat, r.on);
+            r = r.withId(id);
             list.add(r);
         } else {
             boolean found = false;

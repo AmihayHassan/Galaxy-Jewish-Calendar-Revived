@@ -50,7 +50,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
                     .build();
             try { nm.notify(Reminders.ZMAN_CODE_BASE + (int) id, n); } catch (SecurityException ignored) { /* notification permission refused: nothing to show */ }
         }
-        Reminders.scheduleZman(c, r); // the next one
+        if (r.once) new ZmanReminderStore(c).save(r.withOn(false)); // a one-time reminder is done: it stays in the list, switched off
+        else Reminders.scheduleZman(c, r); // the next one
     }
 
     private void notify(Context c, Event e) {

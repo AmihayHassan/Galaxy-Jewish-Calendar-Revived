@@ -28,7 +28,8 @@ public final class SettingsScreen extends LinearLayout {
     private final Context ctx;
     private final Prefs prefs;
     private final LinearLayout column;
-    private Runnable onBack, onChange;
+    private Runnable onBack, onChange, onReminders;
+    private java.util.function.Supplier<String> remindersSummary = () -> "";
     private int tier = Tier.A;
     private MonthModel.Mode mode = MonthModel.Mode.HEBREW;
     private GeoLocation place;
@@ -61,6 +62,12 @@ public final class SettingsScreen extends LinearLayout {
     public void setOnBack(Runnable r) { onBack = r; }
 
     public void setOnChange(Runnable r) { onChange = r; }
+
+    /** Draw again (something shown here changed elsewhere, like the reminders summary). */
+    public void rebuild() { build(); }
+
+    /** The row that opens the time-of-day reminders; {@code summary} is its second line (read each time the screen is built). */
+    public void setReminders(Runnable open, java.util.function.Supplier<String> summary) { onReminders = open; remindersSummary = summary; }
 
     /** Rebuild for the current screen tier and calendar mode (the other-date switch names the other calendar). */
     public void show(int tier, MonthModel.Mode mode, GeoLocation place, LocalDate selected) {
@@ -209,15 +216,43 @@ public final class SettingsScreen extends LinearLayout {
             }
             candle.addView(st);
         } else shown.remove("stepper");
+        heading("תזכורות");
+        LinearLayout reminders = card();
+        reminders.addView(remindersRow());
         column.addView(versionLine());
     }
 
     /** The installed version, small and quiet at the very bottom: it tells which build is running, for bug reports. */
+    private View remindersRow() {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dpi(ctx, 72));
+        row.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 10), Ui.dpi(ctx, 16), Ui.dpi(ctx, 10));
+        row.setBackground(Ui.ripple(ctx, 0x00000000, 16));
+        row.setClickable(true);
+        row.setOnClickListener(v -> { if (onReminders != null) onReminders.run(); });
+        row.addView(Widgets.icon(ctx, R.drawable.ic_bell, Colors.ACCENT, 24));
+        LinearLayout texts = new LinearLayout(ctx);
+        texts.setOrientation(VERTICAL);
+        texts.setPadding(0, 0, Ui.dpi(ctx, 12), 0);
+        TextView t = Widgets.text(ctx, 17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setText("תזכורות לזמני היום");
+        TextView h = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        h.setText(remindersSummary.get());
+        texts.addView(t);
+        texts.addView(h);
+        row.addView(texts, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        row.addView(Widgets.icon(ctx, R.drawable.ic_chev_left, Colors.DISABLED_TEXT, 28));
+        row.setContentDescription("תזכורות לזמני היום, " + remindersSummary.get());
+        return row;
+    }
+
     private TextView versionLine() {
         String v = "?";
         try { v = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException ignored) { /* shows "?" */ }
         TextView t = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
-        t.setText("גרסה " + v);
+        // the number is its own left-to-right run, so "0.2.2-beta" keeps its order in the right-to-left line
+        t.setText("גרסה " + android.text.BidiFormatter.getInstance(true).unicodeWrap(v, android.text.TextDirectionHeuristics.LTR));
         t.setGravity(Gravity.CENTER);
         t.setPadding(Ui.dpi(ctx, 16), Ui.dpi(ctx, 20), Ui.dpi(ctx, 16), Ui.dpi(ctx, 28));
         return t;

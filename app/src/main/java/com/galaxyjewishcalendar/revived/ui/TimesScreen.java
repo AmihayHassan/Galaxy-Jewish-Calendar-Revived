@@ -29,6 +29,17 @@ public final class TimesScreen {
     private boolean expanded; // collapsed to start with; kept while the app runs
     private final LinearLayout col;
 
+    /** What the bells of the card do: the list of reminders, a new one for one time, and which times already have one. */
+    public interface Reminders {
+        void openList();
+        void newFor(String key);
+        java.util.Set<String> keysWithReminders();
+    }
+
+    private Reminders reminders;
+
+    public void setReminders(Reminders r) { reminders = r; }
+
     public TimesScreen(Context c, Sheet sheet) {
         ctx = c;
         this.sheet = sheet;
@@ -176,6 +187,7 @@ public final class TimesScreen {
         TopBar bar = new TopBar(ctx, R.drawable.ic_close, "סגירה", sheet::dismiss, false);
         bar.setTitle("זמני היום");
         bar.setLayoutParams(TopBar.size(ctx));
+        if (reminders != null) bar.addView(bell(true, "תזכורות לזמני היום", () -> { sheet.dismiss(); reminders.openList(); }), new LinearLayout.LayoutParams(Ui.dpi(ctx, 48), Ui.dpi(ctx, 48)));
         return bar;
     }
 
@@ -327,11 +339,30 @@ public final class TimesScreen {
         time.setTextDirection(View.TEXT_DIRECTION_LTR);
         time.setFontFeatureSettings("tnum");
         row.addView(time);
+        if (reminders != null) {
+            boolean has = reminders.keysWithReminders().contains(r.key);
+            String what = r.name + (r.key.endsWith("Mga") || r.key.endsWith("Gra") ? ", " + r.sub : "");
+            row.addView(bell(has, has ? "יש תזכורת ל" + what + ", לחצו לרשימת התזכורות" : "תזכורת ל" + what,
+                    () -> { sheet.dismiss(); if (has) reminders.openList(); else reminders.newFor(r.key); }), new LinearLayout.LayoutParams(Ui.dpi(ctx, 48), Ui.dpi(ctx, 48)));
+        }
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Ui.dpi(ctx, 3);
         row.setLayoutParams(lp);
         return row;
+    }
+
+    /** A round 48 dp bell button; bright when {@code lit}. */
+    private View bell(boolean lit, String description, Runnable click) {
+        ImageView b = new ImageView(ctx);
+        b.setImageResource(R.drawable.ic_bell);
+        b.setColorFilter(lit ? Colors.ACCENT : Colors.DISABLED_TEXT);
+        b.setScaleType(ImageView.ScaleType.CENTER);
+        b.setBackground(Ui.ripple(ctx, 0x00000000, 24));
+        b.setClickable(true);
+        b.setContentDescription(description);
+        b.setOnClickListener(v -> click.run());
+        return b;
     }
 
     private View nowDivider(String hhmm) {

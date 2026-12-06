@@ -23,6 +23,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     private SettingsScreen settings;
     private Prefs prefs;
     private EventsController events;
+    private ZmanRemindersController zmanReminders;
     private com.galaxyjewishcalendar.revived.place.PlaceProvider place;
     private FrameLayout root;
 
@@ -66,6 +67,10 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         home.setPlace(place.current());
         if (!place.hasPermission() && !prefs.askedLocation()) { prefs.setAskedLocation(); place.requestPermission(this); }
         events = new EventsController(this, root, home);
+        zmanReminders = new ZmanRemindersController(this, root, place::current);
+        settings.setReminders(zmanReminders::openList, zmanReminders::summary);
+        times.setReminders(zmanReminders.forTimes());
+        zmanReminders.setOnListClosed(settings::rebuild);
         com.galaxyjewishcalendar.revived.events.Reminders.ensureChannel(this);
         com.galaxyjewishcalendar.revived.events.Reminders.scheduleAll(this);
         // edge to edge: keep content clear of the system bars
@@ -94,13 +99,14 @@ public class MainActivity extends Activity implements HomeScreen.Host {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        zmanReminders.onPermissionResult();
         if (code == com.galaxyjewishcalendar.revived.place.PlaceProvider.REQUEST_CODE) place.refresh(this::placeFound);
     }
 
     @Override public void openTimes() { times.show(home.selectedDate(), home.place(), home.isSelectedToday()); }
 
     @Override public void onBackPressed() {
-        if (events.onBack()) return;
+        if (events.onBack() || zmanReminders.onBack()) return;
         if (settings.getVisibility() == View.VISIBLE) closeSettings();
         else if (timesSheet.isShowing()) timesSheet.dismiss();
         else super.onBackPressed();
