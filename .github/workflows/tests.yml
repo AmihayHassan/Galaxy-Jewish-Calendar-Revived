@@ -1,0 +1,43 @@
+name: Tests
+
+# The same unit and UI tests you run locally (`./gradlew testDebugUnitTest`, Robolectric on the JVM, no phone), on every pull request and every push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # the Run workflow button, to run it by hand
+
+permissions:
+  contents: read
+
+# a new push to the same branch or pull request cancels the run that is still going
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # a hung build must not run for six hours
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Unit and UI tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Lint
+        run: ./gradlew lintDebug
+
+      - name: Test report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report
+          path: app/build/reports/tests/testDebugUnitTest

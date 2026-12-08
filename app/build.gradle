@@ -1,0 +1,74 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'com.galaxyjewishcalendar.revived'
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = 'com.galaxyjewishcalendar.revived'
+        minSdk = 26
+        targetSdk = 35
+        // the release workflow passes the tag's version; local builds stay 0.0.1
+        versionCode = Integer.parseInt((project.findProperty('appVersionCode') ?: '1').toString())
+        versionName = project.findProperty('appVersion') ?: '0.0.1'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        release {
+            // only when the release workflow (or you) provide a keystore through the environment
+            if (System.getenv('KEYSTORE_FILE')) {
+                storeFile = file(System.getenv('KEYSTORE_FILE'))
+                storePassword = System.getenv('KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('KEY_ALIAS')
+                keyPassword = System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = '.debug' // installs next to the signed release, so testing never touches a real install
+        }
+        release {
+            minifyEnabled = true // R8 drops the unused parts of the zmanim library and shortens names: a much smaller APK
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (System.getenv('KEYSTORE_FILE')) signingConfig = signingConfigs.release
+        }
+    }
+
+    lint {
+        abortOnError = true // a real lint error fails the build (an API newer than minSdk would crash old phones)
+        // Switched off on purpose, each for the same reason on every hit:
+        disable 'ViewConstructor' // custom views are only ever built in code, never inflated from XML
+        disable 'SetTextI18n' // one language (Hebrew); text is composed in code
+        disable 'ClickableViewAccessibility' // the touch handlers are swipe and drag surfaces; the tap targets inside them are separate views with descriptions
+        disable 'LockedOrientationActivity', 'DiscouragedApi' // portrait only, by design (the month grid)
+        disable 'ObsoleteSdkInt' // only left: the launcher icon folder is named -v26, and AAPT does not accept a bare 'anydpi' name
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+        unitTests.includeAndroidResources = true // Robolectric loads the app's resources
+        unitTests.all {
+            testLogging {
+                events 'passed', 'failed', 'skipped' // one line per test; add -PtestLog to also see every tap and what was on screen
+                showStandardStreams = project.hasProperty('testLog')
+                exceptionFormat = 'full'
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.kosherjava:zmanim:3.1.0' // LGPL-2.1
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1' // UI tests on the JVM, no phone
+}

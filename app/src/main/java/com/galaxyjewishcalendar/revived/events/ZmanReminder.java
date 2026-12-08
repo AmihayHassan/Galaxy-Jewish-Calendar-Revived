@@ -1,0 +1,63 @@
+package com.galaxyjewishcalendar.revived.events;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** A reminder tied to a time of day: "every day, 5 minutes after tzeit". Plain data; the next moment is worked out by ZmanReminderTimes. */
+public final class ZmanReminder {
+    /** Days as bits, Sunday = bit 0 … Saturday = bit 6. */
+    public static final int EVERY_DAY = 0x7F, WEEKDAYS = 0x1F; // Sunday–Thursday
+    public static final int MAX_MINUTES = 180, MAX_NOTE = 60;
+
+    public final long id;
+    /** A {@code ZmanimRows.Row.key}. */
+    public final String key;
+    public final boolean after;
+    public final int minutes;
+    public final int days;
+    /** Also on Shabbat and yom tov (off by default). */
+    public final boolean shabbat;
+    public final boolean on;
+    /** Fires once (on {@link #date} when it has one, else the next time the time comes) and then removes itself. */
+    public final boolean once;
+    /** For a one-time reminder: the day it is for, as an epoch day; 0 = no day, the next time the time comes. */
+    public final long date;
+    /** What the user wants the notification (and the list) to say instead of the timing text; empty = the timing text. */
+    public final String note;
+
+    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on) { this(id, key, after, minutes, days, shabbat, on, false, 0); }
+
+    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on, boolean once) { this(id, key, after, minutes, days, shabbat, on, once, 0); }
+
+    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on, boolean once, long date) { this(id, key, after, minutes, days, shabbat, on, once, date, ""); }
+
+    public ZmanReminder(long id, String key, boolean after, int minutes, int days, boolean shabbat, boolean on, boolean once, long date, String note) {
+        String n = note == null ? "" : note.trim();
+        this.note = n.length() > MAX_NOTE ? n.substring(0, MAX_NOTE).trim() : n;
+        this.once = once; this.date = date;
+        this.id = id; this.key = key; this.after = after;
+        this.minutes = Math.max(0, Math.min(MAX_MINUTES, minutes));
+        this.days = days & EVERY_DAY; this.shabbat = shabbat; this.on = on;
+    }
+
+    public ZmanReminder with(String key, boolean after, int minutes, int days, boolean shabbat, boolean once, long date) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once, date, note); }
+    public ZmanReminder withOn(boolean on) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once, date, note); }
+    public ZmanReminder withNote(String note) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once, date, note); }
+    ZmanReminder withId(long id) { return new ZmanReminder(id, key, after, minutes, days, shabbat, on, once, date, note); }
+
+    /** A one-time reminder for one chosen day. */
+    public boolean dated() { return once && date > 0; }
+
+    /** Signed offset from the time, in milliseconds. */
+    public long offsetMillis() { return (after ? 1 : -1) * minutes * 60000L; }
+
+    public boolean hasDay(int dayOfWeekSundayIs0) { return (days >> dayOfWeekSundayIs0 & 1) != 0; }
+
+    JSONObject toJson() throws JSONException {
+        return new JSONObject().put("id", id).put("key", key).put("after", after).put("min", minutes).put("days", days).put("shabbat", shabbat).put("on", on).put("once", once).put("date", date).put("note", note);
+    }
+
+    static ZmanReminder fromJson(JSONObject o) throws JSONException {
+        return new ZmanReminder(o.getLong("id"), o.getString("key"), o.getBoolean("after"), o.getInt("min"), o.getInt("days"), o.getBoolean("shabbat"), o.getBoolean("on"), o.optBoolean("once", false), o.optLong("date", 0), o.optString("note", ""));
+    }
+}
