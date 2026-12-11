@@ -19,6 +19,7 @@ import android.view.animation.DecelerateInterpolator;
 public class MainActivity extends Activity implements HomeScreen.Host {
     private HomeScreen home;
     private TimesScreen times;
+    private com.galaxyjewishcalendar.revived.ui.LearningSheet learning;
     private com.galaxyjewishcalendar.revived.ui.Sheet timesSheet;
     private SettingsScreen settings;
     private Prefs prefs;
@@ -65,6 +66,14 @@ public class MainActivity extends Activity implements HomeScreen.Host {
             times.fakeNow = java.time.LocalTime.of(m / 60 % 24, m % 60);
         }
         root.addView(timesSheet, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // the daily-learning card shares the times card's sheet (one card at a time); its tables are read once, in the background
+        com.galaxyjewishcalendar.revived.calendar.DailyLearning tables = new com.galaxyjewishcalendar.revived.calendar.DailyLearning(name -> getAssets().open("learning/" + name));
+        learning = new com.galaxyjewishcalendar.revived.ui.LearningSheet(this, timesSheet, tables, prefs);
+        learning.setOnChoose(this::openSettings);
+        Thread warm = new Thread(() -> tables.of(Today.date(), java.util.EnumSet.allOf(com.galaxyjewishcalendar.revived.calendar.DailyLearning.Cycle.class)), "learning");
+        warm.setDaemon(true);
+        warm.setPriority(Thread.MIN_PRIORITY);
+        warm.start();
         settings = new SettingsScreen(this, prefs);
         settings.setVisibility(View.GONE);
         settings.setOnBack(this::closeSettings);
@@ -139,8 +148,10 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     @Override public java.util.List<com.galaxyjewishcalendar.revived.events.Event> eventsOn(LocalDate d) { return events == null ? java.util.Collections.emptyList() : events.eventsOn(d); }
     @Override public void openEvents() { events.openDay(home.selectedDate()); }
     @Override public void openMenu() {
-        events.openMenu(this::openPicker, this::openSettings);
+        events.openMenu(this::openLearning, this::openPicker, this::openSettings);
     }
+
+    private void openLearning() { learning.show(home.selectedDate()); }
 
     private void openSettings() {
         settings.show(home.tier(), home.mode(), place.current(), home.selectedDate());

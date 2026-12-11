@@ -86,6 +86,21 @@ public final class Prefs {
     public String skippedVersion() { return local.getString("updSkip", ""); }
     public void setSkippedVersion(String v) { local.edit().putString("updSkip", v).apply(); }
 
+    /**
+     * Daily learning: the cycles the user turned off (their ids, comma separated). Everything is on to start with, and a
+     * cycle added in a later version shows up on its own.
+     */
+    public java.util.Set<String> learningHidden() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String s : p.getString("learnHide", "").split(",")) if (!s.isEmpty()) out.add(s);
+        return out;
+    }
+    public void setLearningShown(String id, boolean shown) {
+        java.util.Set<String> h = learningHidden();
+        if (shown) h.remove(id); else h.add(id);
+        p.edit().putString("learnHide", String.join(",", new java.util.TreeSet<>(h))).apply();
+    }
+
     /** The location permission is asked once; after that the user decides in the system settings. */
     public boolean askedLocation() { return local.getBoolean("askedLocation", false); }
     public void setAskedLocation() { local.edit().putBoolean("askedLocation", true).apply(); }
