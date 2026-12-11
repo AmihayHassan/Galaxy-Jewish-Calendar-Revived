@@ -201,9 +201,10 @@ final class EventsController {
     }
 
     // ---------- ⋮ menu ----------
-    void openMenu(Runnable goToDate, Runnable settings) {
+    void openMenu(Runnable agenda, Runnable goToDate, Runnable settings) {
         LinearLayout b = sheet.body();
         b.removeAllViews();
+        b.addView(menuRow(R.drawable.ic_agenda, "סדר יום וחיפוש", "חגים ואירועים בשבועות הקרובים, וחיפוש באירועים", () -> { sheet.dismiss(); agenda.run(); }));
         b.addView(menuRow(R.drawable.ic_events, "מעבר לתאריך", null, () -> { sheet.dismiss(); goToDate.run(); }));
         b.addView(menuRow(R.drawable.ic_settings, "הגדרות", null, () -> { sheet.dismiss(); settings.run(); }));
         b.addView(menuRow(R.drawable.ic_export, "ייצוא אירועים", "קובץ ‎.ics‎ לגוגל קלנדר ולוחות שנה אחרים", () -> { sheet.dismiss(); startExport(); }));

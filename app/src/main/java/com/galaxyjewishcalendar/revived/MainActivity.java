@@ -21,6 +21,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     private TimesScreen times;
     private com.galaxyjewishcalendar.revived.ui.Sheet timesSheet;
     private SettingsScreen settings;
+    private com.galaxyjewishcalendar.revived.ui.AgendaScreen agenda;
     private Prefs prefs;
     private EventsController events;
     private ZmanRemindersController zmanReminders;
@@ -70,6 +71,12 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         settings.setOnBack(this::closeSettings);
         settings.setOnChange(() -> { home.render(0); com.galaxyjewishcalendar.revived.events.Reminders.scheduleAllZman(this); }); // candle minutes move those reminders
         root.addView(settings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        agenda = new com.galaxyjewishcalendar.revived.ui.AgendaScreen(this);
+        agenda.setVisibility(View.GONE);
+        agenda.setOnBack(this::closeAgenda);
+        agenda.setEvents(this::allEvents);
+        agenda.setOnDay(d -> { closeAgenda(); home.goTo(d); events.openDay(d); }); // the day in the calendar, with its events card open
+        root.addView(agenda, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         place = new com.galaxyjewishcalendar.revived.place.PlaceProvider(this, prefs);
         home.setPlace(place.current());
         if (savedInstanceState != null && savedInstanceState.containsKey(STATE_DAY)) home.goTo(LocalDate.ofEpochDay(savedInstanceState.getLong(STATE_DAY))); // a font or dark-mode change recreates the screen: stay on the day
@@ -132,6 +139,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     @Override public void onBackPressed() {
         if (events.onBack() || zmanReminders.onBack()) return;
         if (settings.getVisibility() == View.VISIBLE) closeSettings();
+        else if (agenda.getVisibility() == View.VISIBLE) closeAgenda();
         else if (timesSheet.isShowing()) timesSheet.dismiss();
         else super.onBackPressed();
     }
@@ -139,7 +147,17 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     @Override public java.util.List<com.galaxyjewishcalendar.revived.events.Event> eventsOn(LocalDate d) { return events == null ? java.util.Collections.emptyList() : events.eventsOn(d); }
     @Override public void openEvents() { events.openDay(home.selectedDate()); }
     @Override public void openMenu() {
-        events.openMenu(this::openPicker, this::openSettings);
+        events.openMenu(this::openAgenda, this::openPicker, this::openSettings);
+    }
+
+    private void openAgenda() {
+        agenda.show(home.selectedDate());
+        slideIn(agenda);
+    }
+
+    private void closeAgenda() {
+        agenda.hideKeyboard();
+        slideOut(agenda);
     }
 
     private void openSettings() {
