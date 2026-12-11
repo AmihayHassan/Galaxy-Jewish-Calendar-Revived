@@ -58,6 +58,13 @@ public class TimesSheetTest extends AppDriver {
         return a[1] - b[1];
     }
 
+    @Test public void theCardSaysTheWeeksPortionAndTheComingMolad() {
+        open(12 * 60); // the test clock: Tuesday 15 December 2026, 5 Tevet 5787
+        assertTrue(dump(), hasExact("פרשת השבוע: ויגש"));
+        assertTrue(dump(), hasExact("מולד חודש שבט: יום חמישי, 7 בינואר 2027, 23:55 ו־5 חלקים"));
+        assertFalse("no Omer in Tevet", has("ספירת העומר"));
+    }
+
     @Test public void lateEveningStillShowsTheNowLineBeforeMidnight() {
         open(20 * 60); // after the last real time of the day: this is the case that used to show no line at all
         View now = nowLine();
