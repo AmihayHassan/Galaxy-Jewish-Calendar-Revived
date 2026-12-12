@@ -17,14 +17,14 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
 
-/** "Times of day" card: one day, Or HaChaim only. Key moments have a muted tint and a dot; today has a "now" divider that moves with the clock. Lives in a {@link Sheet}. */
+/** "Times of day" card: one day, Or HaChaim only, under a box with the week's portion, the Omer count and the coming molad. Key moments have a muted tint and a dot; today has a "now" divider that moves with the clock. Lives in a {@link Sheet}. */
 public final class TimesScreen {
     private final Context ctx;
     private final Sheet sheet;
     private final LinearLayout list;
     private final TextView dayLine, gregLine;
     private TextView placeName, lat, lon, elev;
-    private LinearLayout card, row, details;
+    private LinearLayout card, row, details, dayInfo;
     private ImageView chevron;
     private boolean expanded; // collapsed to start with; kept while the app runs
     private final LinearLayout col;
@@ -56,6 +56,10 @@ public final class TimesScreen {
         head.addView(dayLine);
         head.addView(gregLine);
         col.addView(head);
+        dayInfo = Widgets.column(c); // the week's portion, the Omer and the molad: filled in build()
+        dayInfo.setBackground(Ui.round(c, Colors.BAR, 16));
+        dayInfo.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 4), Ui.dpi(c, 16), Ui.dpi(c, 12));
+        col.addView(dayInfo, cardParams(c));
         col.addView(placeCard(c), cardParams(c));
         list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -180,6 +184,23 @@ public final class TimesScreen {
         return v;
     }
 
+    /** One line of the day box: its name small above, the words below; one TalkBack stop for both. */
+    private View infoLine(com.galaxyjewishcalendar.revived.calendar.DayDetails.Line l) {
+        LinearLayout r = Widgets.column(ctx);
+        r.setPadding(0, Ui.dpi(ctx, 8), 0, 0);
+        r.setFocusable(true);
+        r.setContentDescription(l.label + ": " + l.text);
+        TextView a = Widgets.text(ctx, 14, Colors.ACCENT, Widgets.bold());
+        a.setText(l.label);
+        a.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        r.addView(a);
+        TextView b = Widgets.text(ctx, 17, Colors.WHITE, Typeface.DEFAULT);
+        b.setText(l.text);
+        b.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        r.addView(b);
+        return r;
+    }
+
     /** The fixed title row: the same bar as every page, without its fill. */
     private View titleBar() {
         TopBar bar = new TopBar(ctx, R.drawable.ic_close, "סגירה", sheet::dismiss, false);
@@ -267,6 +288,8 @@ public final class TimesScreen {
         boolean isToday = shownToday;
         dayLine.setText(MonthModel.dayName(day) + " · " + MonthModel.hebrewFull(day));
         gregLine.setText(MonthModel.gregorianFull(day));
+        dayInfo.removeAllViews();
+        for (com.galaxyjewishcalendar.revived.calendar.DayDetails.Line l : com.galaxyjewishcalendar.revived.calendar.DayDetails.of(day)) dayInfo.addView(infoLine(l));
         placeName.setText(where.getLocationName());
         double la = where.getLatitude(), lo = where.getLongitude();
         String laDir = la >= 0 ? "צפון" : "דרום", loDir = lo >= 0 ? "מזרח" : "מערב"; // a word, never a minus sign
