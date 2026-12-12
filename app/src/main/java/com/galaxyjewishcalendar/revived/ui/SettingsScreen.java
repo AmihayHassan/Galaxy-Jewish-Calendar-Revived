@@ -253,6 +253,14 @@ public final class SettingsScreen extends LinearLayout {
             }
             candle.addView(st);
         } else shown.remove("stepper");
+        heading("לימוד יומי");
+        LinearLayout learn = card();
+        LinearLayout cycles = group(learn, "מסלולים שיוצגו", "הלימוד היומי נפתח מתפריט \"עוד\" ומחושב לכל תאריך");
+        java.util.Set<String> hidden = prefs.learningHidden();
+        for (com.galaxyjewishcalendar.revived.calendar.DailyLearning.Cycle c : com.galaxyjewishcalendar.revived.calendar.DailyLearning.Cycle.values()) {
+            boolean on = !hidden.contains(c.id);
+            cycles.addView(switchRow("learn:" + c.id, c.label, null, on, () -> { prefs.setLearningShown(c.id, !on); changed(); }));
+        }
         heading("תזכורות");
         LinearLayout reminders = card();
         reminders.addView(remindersRow());

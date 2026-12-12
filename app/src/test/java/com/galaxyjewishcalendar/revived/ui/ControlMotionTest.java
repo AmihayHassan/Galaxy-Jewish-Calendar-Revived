@@ -53,13 +53,14 @@ public class ControlMotionTest extends AppDriver {
         launch();
         settings();
         motionOn();
-        List<Float> before = amts(SwitchView.class);
-        assertEquals(1, before.size());
+        List<Float> before = amts(SwitchView.class); // the first switch is this one; the daily-learning switches come further down
+        assertTrue(before.size() > 1);
         need("הצג גם את התאריך הלועזי", false, 0).performClick(); // no idle: the motion has only just started
         assertEquals("starts where it was", before, amts(SwitchView.class));
         advance(500);
-        assertNotEquals("ends in the other state", before, amts(SwitchView.class));
-        assertEquals(1f - before.get(0), amts(SwitchView.class).get(0), 0.001f);
+        List<Float> after = amts(SwitchView.class);
+        assertEquals(1f - before.get(0), after.get(0), 0.001f);
+        assertEquals("the other switches stay as they were", before.subList(1, before.size()), after.subList(1, after.size()));
     }
 
     @Test public void optionMarkFillsAndTheOldOneEmpties() throws Exception {
