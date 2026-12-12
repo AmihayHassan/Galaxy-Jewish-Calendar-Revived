@@ -27,6 +27,7 @@ Inspired by the Jewish calendar of the old Galaxy devices.
 - Times of day (Or HaChaim) for any day, calculated for your place and elevation; the card says which method it follows. Candle lighting is 18 minutes before sunset by default, or your own number.
 - Events: one-time, daily, weekly, monthly and yearly (Gregorian or Hebrew), with reminders and undo for delete. A Hebrew day 30 falls on the 29th in a 29-day month, and an Adar I or II yearly event falls in Adar in a plain year.
 - Time-of-day reminders: before, at or after any time of day, or candle lighting; once or on chosen days; silent on Shabbat and holidays by default.
+- Agenda: the coming 60 days that have a holiday or an event, from the chosen day, and a search that finds events by their title; tapping one goes to its day.
 - Go to any date; export and import events as `.ics` (Hebrew repeats are exported as dated events, because other calendars have no Hebrew repeat).
 - Dark theme, large high-contrast targets, TalkBack labels, follows the system font size and "remove animations".
 
