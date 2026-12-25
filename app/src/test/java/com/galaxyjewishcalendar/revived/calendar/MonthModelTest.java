@@ -12,6 +12,25 @@ import org.junit.Test;
 public class MonthModelTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 3);
 
+    private static Cell cellOf(MonthModel m, LocalDate d) {
+        for (Cell c : m.cells) if (c.date.equals(d)) return c;
+        throw new AssertionError("no cell for " + d);
+    }
+
+    @Test public void theDaysOfTheOmerCarryTheirNumberAlsoOutsideTheMonth() {
+        MonthModel may = MonthModel.build(Mode.GREGORIAN, LocalDate.of(2027, 5, 1), TODAY, TODAY);
+        Cell day38 = cellOf(may, LocalDate.of(2027, 5, 30));
+        assertEquals(38, day38.omer);
+        assertTrue("TalkBack hears the count\n" + day38.description, day38.description.endsWith(", שמונה ושלושים יום לעומר"));
+        Cell day3 = cellOf(may, LocalDate.of(2027, 4, 25)); // the grid's first row still shows April
+        assertFalse(day3.inMonth);
+        assertEquals("a day of another month is counted too", 3, day3.omer);
+        MonthModel june = MonthModel.build(Mode.GREGORIAN, LocalDate.of(2027, 6, 1), TODAY, TODAY);
+        assertEquals("the last day of the count", 49, cellOf(june, LocalDate.of(2027, 6, 10)).omer);
+        assertEquals("Shavuot: counting is over", 0, cellOf(june, LocalDate.of(2027, 6, 11)).omer);
+        for (Cell c : MonthModel.build(Mode.GREGORIAN, LocalDate.of(2026, 12, 1), TODAY, TODAY).cells) assertEquals(c.date.toString(), 0, c.omer);
+    }
+
     @Test public void gregorianDecember2026() {
         LocalDate a = MonthModel.monthStart(Mode.GREGORIAN, TODAY);
         assertEquals(LocalDate.of(2026, 12, 1), a);
@@ -32,7 +51,7 @@ public class MonthModelTest {
         assertEquals("כסלו", m.monthTitle);
         assertEquals("תשפ״ז", m.yearTitle);
         int lead = a.getDayOfWeek().getValue() % 7;
-        assertEquals("א׳", m.cells.get(lead).main);
+        assertEquals("א", m.cells.get(lead).main);
         long inMonth = m.cells.stream().filter(c -> c.inMonth).count();
         assertEquals(MonthModel.monthLength(Mode.HEBREW, a), inMonth);
         assertTrue(m.cells.get(lead).description.contains("כסלו"));

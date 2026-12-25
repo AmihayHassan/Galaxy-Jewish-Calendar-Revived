@@ -58,13 +58,8 @@ public class UiPolishTest extends AppDriver {
         List<View> all = new ArrayList<>();
         walk(activity.getWindow().getDecorView(), all);
         List<View> cells = new ArrayList<>();
-        for (View v : all) if (v instanceof CellView && v.isShown() && v.getParent() instanceof ViewGroup && desc(v.getParent() instanceof View ? (View) v.getParent() : v).startsWith("תצוגה מקדימה")) cells.add(v);
+        for (View v : all) if (v instanceof CellView && v.isShown() && v.getParent().getParent() instanceof ViewGroup && desc((View) v.getParent().getParent()).startsWith("תצוגה מקדימה") && ((ViewGroup) v.getParent().getParent()).indexOfChild((View) v.getParent()) == 1) cells.add(v); // the middle week; the weeks beside it are not touchable
         return cells;
-    }
-
-    private static void walk(View v, List<View> out) {
-        out.add(v);
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) walk(((ViewGroup) v).getChildAt(i), out);
     }
 
     private View cellWith(String flag) { for (View c : previewCells()) if (desc(c).contains(flag)) return c; return null; }
@@ -73,10 +68,12 @@ public class UiPolishTest extends AppDriver {
         launch();
         tapExact("עוד");
         tapExact("הגדרות");
+        tapExact("תצוגה");
         assertEquals("a week of cells", 7, previewCells().size());
         View today = cellWith(", היום");
         assertTrue("today's cell in the preview", today != null);
-        assertTrue("today is also the selected day at first", desc(today).contains(", נבחר"));
+        assertFalse("the preview opens on another day, so today shows in its own colour", desc(today).contains(", נבחר"));
+        assertTrue("and another day is selected", cellWith(", נבחר") != null);
         View other = null;
         for (View c : previewCells()) if (!desc(c).contains(", היום")) { other = c; break; }
         tapView(other);
@@ -90,6 +87,7 @@ public class UiPolishTest extends AppDriver {
         launch();
         tapExact("עוד");
         tapExact("הגדרות");
+        tapExact("תצוגה");
         List<View> before = previewCells();
         View other = null;
         for (View c : before) if (!desc(c).contains(", היום")) { other = c; break; }
@@ -100,7 +98,7 @@ public class UiPolishTest extends AppDriver {
         assertTrue(desc(other).contains(", נבחר"));
     }
 
-    @Test public void settingsEndWithTheVersionNumber() {
+    @Test public void theSettingsListEndsWithTheVersionNumber() {
         launch();
         tapExact("עוד");
         tapExact("הגדרות");
@@ -108,10 +106,20 @@ public class UiPolishTest extends AppDriver {
         String text = ((android.widget.TextView) line).getText().toString();
         assertTrue("\"גרסה <number>\", was: " + text, text.matches("גרסה .*\\d+\\.\\d+\\.\\d+.*"));
         ViewGroup column = (ViewGroup) line.getParent();
-        assertSame("the version is the very last thing in the settings list", line, column.getChildAt(column.getChildCount() - 1));
+        assertSame("the version is the very last thing on the settings list", line, column.getChildAt(column.getChildCount() - 1));
     }
 
     @Test public void holidayNamesAreShownByDefault() {
         assertEquals(Prefs.HOL_NAME, new Prefs(RuntimeEnvironment.getApplication()).holidayStyle());
+    }
+
+    @Test public void everyLinkRowKeepsOffTheCardEdgeWithOrWithoutASubtitle() {
+        android.content.Context c = RuntimeEnvironment.getApplication();
+        int side = Ui.dpi(c, 16);
+        View one = Widgets.linkRow(c, com.galaxyjewishcalendar.revived.R.drawable.ic_info, "כותרת", null, () -> { });
+        View two = Widgets.linkRow(c, com.galaxyjewishcalendar.revived.R.drawable.ic_info, "כותרת", "שורה שנייה", () -> { });
+        for (View row : new View[] {one, two}) assertTrue("16 dp at both sides", row.getPaddingLeft() == side && row.getPaddingRight() == side);
+        assertEquals("a one-line row is centred by its height, not padded", 0, one.getPaddingTop());
+        assertEquals(Ui.dpi(c, 10), two.getPaddingTop());
     }
 }

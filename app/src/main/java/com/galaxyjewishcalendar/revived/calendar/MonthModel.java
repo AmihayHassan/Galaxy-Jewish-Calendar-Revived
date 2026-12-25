@@ -3,7 +3,6 @@ package com.galaxyjewishcalendar.revived.calendar;
 import com.kosherjava.zmanim.hebrewcalendar.JewishDate;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 
@@ -17,6 +16,8 @@ public final class MonthModel {
     public static final class Cell {
         public final LocalDate date;
         public final boolean inMonth, today, selected;
+        /** The day of the Omer count this date is (1..49), 0 outside it. */
+        public final int omer;
         /** Weekday column, 0 = Sunday (drawn at the right edge in RTL). */
         public final int column;
         /** Big text and the small text of the other calendar. */
@@ -27,9 +28,12 @@ public final class MonthModel {
         public final String description;
         /** Set by the screen after building the model: at least one event happens on this day (drawn as a small dot in the corner). */
         public boolean hasEvents;
+        /** Every event of the day has an alert that stays silent (Shabbat or a holiday): the mark is a ring. */
+        public boolean silent;
 
         Cell(LocalDate date, boolean inMonth, boolean today, boolean selected, int column, String main, String sub,
-             String label, String kind, String description) {
+             String label, String kind, String description, int omer) {
+            this.omer = omer;
             this.date = date; this.inMonth = inMonth; this.today = today; this.selected = selected; this.column = column;
             this.main = main; this.sub = sub; this.label = label; this.kind = kind; this.description = description;
         }
@@ -51,6 +55,9 @@ public final class MonthModel {
     private static final String[] GREG_MONTH = {"ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"};
     private static final String[] WEEKDAY = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
 
+    /** "שני": the weekday without "יום", for a slot with little room. */
+    public static String weekdayShort(LocalDate d) { return WEEKDAY[d.getDayOfWeek().getValue() % 7]; }
+
     public static String dayName(LocalDate d) {
         int w = d.getDayOfWeek().getValue() % 7;
         return w == 6 ? "שבת" : "יום " + WEEKDAY[w];
@@ -59,16 +66,49 @@ public final class MonthModel {
     public static String hebrewFull(LocalDate d) { return hebrewDayMonth(d) + " " + hebrewYear(d); }
 
     /** "כ״ו בכסלו". */
-    public static String hebrewDayMonth(LocalDate d) {
-        JewishDate h = new JewishDate(d);
-        return Letters.number(h.getJewishDayOfMonth()) + " ב" + HolidayInfo.monthName(h);
-    }
+    public static String hebrewDayMonth(LocalDate d) { return hebrewDay(d) + " " + hebrewMonth(d); }
+
+    /** "כ״ו". */
+    public static String hebrewDay(LocalDate d) { return Letters.number(new JewishDate(d).getJewishDayOfMonth()); }
+
+    /** "בכסלו". */
+    public static String hebrewMonth(LocalDate d) { return "ב" + HolidayInfo.monthName(new JewishDate(d)); }
 
     /** "תשפ״ז". */
     public static String hebrewYear(LocalDate d) { return Letters.number(new JewishDate(d).getJewishYear() % 1000); }
 
-    public static String gregorianFull(LocalDate d) {
-        return d.getDayOfMonth() + " ב" + GREG_MONTH[d.getMonthValue() - 1] + " " + d.getYear();
+    public static String gregorianFull(LocalDate d) { return d.getDayOfMonth() + " " + gregorianMonth(d) + " " + d.getYear(); }
+
+    /** "בדצמבר". */
+    public static String gregorianMonth(LocalDate d) { return "ב" + GREG_MONTH[d.getMonthValue() - 1]; }
+
+    /**
+     * The date in the other calendar as four separate pieces: short weekday, day, month ("ב…"), year; {@code hebrew} for the Hebrew date.
+     */
+    public static String[] dateParts(LocalDate d, boolean hebrew) {
+        return hebrew
+                ? new String[] {weekdayShort(d), hebrewDay(d), hebrewMonth(d), hebrewYear(d)}
+                : new String[] {weekdayShort(d), String.valueOf(d.getDayOfMonth()), gregorianMonth(d), String.valueOf(d.getYear())};
+    }
+
+    /** Every text one piece of {@link #dateParts} can take in one calendar, to give each its width once (the widest is what counts). */
+    public static List<String> datePartSamples(int part, boolean hebrew) {
+        List<String> out = new ArrayList<>();
+        switch (part) {
+            case 0: for (int i = 0; i < 7; i++) out.add(weekdayShort(LocalDate.of(2026, 12, 13).plusDays(i))); break;
+            case 1:
+                if (hebrew) for (int i = 1; i <= 30; i++) out.add(Letters.number(i));
+                else for (int i = 1; i <= 31; i++) out.add(String.valueOf(i));
+                break;
+            case 2:
+                if (hebrew) for (int m = 1; m <= 13; m++) out.add("ב" + HolidayInfo.monthName(new JewishDate(5784, m, 1))); // 5784 has the Adar I and II
+                else for (String m : GREG_MONTH) out.add("ב" + m);
+                break;
+            default:
+                if (hebrew) for (int y = 5700; y < 5900; y++) out.add(Letters.number(y % 1000));
+                else out.add("2026");
+        }
+        return out;
     }
 
     /** Name of a holiday as it fits in a narrow cell; the bottom card shows the full name. */
@@ -136,12 +176,14 @@ public final class MonthModel {
             boolean in = i >= lead && i < lead + len;
             JewishDate h = new JewishDate(d);
             HolidayInfo info = HolidayInfo.of(h);
-            String hebDay = Letters.number(h.getJewishDayOfMonth());
+            String hebDay = Letters.glyph(h.getJewishDayOfMonth()); // a numeral alone in a cell: no marks
             String gregDay = String.valueOf(d.getDayOfMonth());
+            int omer = Omer.day(d);
             String desc = dayName(d) + ", " + hebrewFull(d) + ", " + gregorianFull(d)
-                    + (info.names.isEmpty() ? "" : ", " + String.join(", ", info.names));
+                    + (info.names.isEmpty() ? "" : ", " + String.join(", ", info.names))
+                    + (omer > 0 ? ", " + Omer.titleWords(omer) : "");
             cells.add(new Cell(d, in, d.equals(today), d.equals(selected), i % 7, heb ? hebDay : gregDay, heb ? gregDay : hebDay,
-                    info.names.isEmpty() ? "" : shortName(info.names.get(0)), info.kind, desc));
+                    info.names.isEmpty() ? "" : shortName(info.names.get(0)), info.kind, desc, omer));
         }
         JewishDate ah = new JewishDate(anchor);
         String month = heb ? HolidayInfo.monthName(ah) : GREG_MONTH[anchor.getMonthValue() - 1];

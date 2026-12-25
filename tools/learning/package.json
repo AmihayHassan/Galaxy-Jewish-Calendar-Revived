@@ -1,0 +1,12 @@
+{
+  "name": "learning-oracle",
+  "private": true,
+  "description": "Writes what the tests expect of the daily-learning cycles (app/src/test/resources/learning/expected.txt) from @hebcal/learning (BSD-2-Clause). Dev tool only; nothing here ships in the app.",
+  "type": "module",
+  "scripts": { "generate": "node generate.mjs" },
+  "dependencies": {
+    "@hebcal/core": "6.17.1",
+    "@hebcal/hdate": "0.23.1",
+    "@hebcal/learning": "6.13.2"
+  }
+}

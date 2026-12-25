@@ -27,11 +27,6 @@ public class UnifiedLookTest extends AppDriver {
         return r;
     }
 
-    private static void walk(View v, List<View> out) {
-        out.add(v);
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) walk(((ViewGroup) v).getChildAt(i), out);
-    }
-
     private TopBar shownBar() {
         List<TopBar> bars = all(TopBar.class, true);
         assertEquals("exactly one bar on show", 1, bars.size());
@@ -79,6 +74,15 @@ public class UnifiedLookTest extends AppDriver {
         assertCloseAtTheBottom(shown.get(0));
     }
 
+    /** The pill and the buttons at the end of a card's bar stand on the X's line. */
+    private static void assertButtonsInTheCorner(TopBar bar, float dp) {
+        assertTrue("something at the end", bar.getChildCount() > 2);
+        for (int i = 2; i < bar.getChildCount(); i++) {
+            View end = bar.getChildAt(i);
+            assertEquals("child " + i + " centre from the top", TopBar.CARD_Y * dp, (end.getTop() + end.getBottom()) / 2f, 1f);
+        }
+    }
+
     @Test public void topBarsMatchOnCardAndPages() {
         launch();
         tapExact("זמני היום");
@@ -94,12 +98,28 @@ public class UnifiedLookTest extends AppDriver {
         idle();
         TopBar form = shownBar();
         for (TopBar b : new TopBar[] {settings, form}) {
-            assertEquals("same height", card.getHeight(), b.getHeight());
             assertEquals("same title size", card.title().getTextSize(), b.title().getTextSize(), 0.01f);
-            assertEquals("same title place", card.title().getRight(), b.title().getRight(), 1);
             assertEquals("same button size", ((ViewGroup) card).getChildAt(0).getWidth(), ((ViewGroup) b).getChildAt(0).getWidth());
         }
-        assertEquals(56 * activity.getResources().getDisplayMetrics().density, card.getHeight(), 1f);
+        float dp = activity.getResources().getDisplayMetrics().density;
+        assertEquals("a page's bar", 56 * dp, settings.getHeight(), 1f);
+        // a card's bar is 20 dp taller: the buttons stand higher, near the corner, the title is on the same line
+        assertEquals(TopBar.CARD_HEIGHT * dp, card.getHeight(), 1f);
+        View x = ((ViewGroup) card).getChildAt(0);
+        assertEquals("X centre from the top", TopBar.CARD_Y * dp, (x.getTop() + x.getBottom()) / 2f, 1f);
+        assertEquals("X centre from the edge", TopBar.CARD_Y * dp, card.getWidth() - (x.getLeft() + x.getRight()) / 2f, 1f);
+        TextView t = card.title();
+        assertEquals("the title is in the middle of the card", card.getWidth() / 2f, (t.getLeft() + t.getRight()) / 2f, 1f);
+        assertEquals("title centre from the top", TopBar.CARD_Y * dp, (t.getTop() + t.getPaddingTop() + t.getBottom() - t.getPaddingBottom()) / 2f, 1f);
+        assertButtonsInTheCorner(card, dp);
+        View bell = ((ViewGroup) card).getChildAt(2);
+        assertEquals("the bell is the X's mirror", TopBar.CARD_Y * dp, (bell.getLeft() + bell.getRight()) / 2f, 1f);
+        back();
+        tapExact("אירועי היום"); // its "היום" pill is a text: it must not follow the title's baseline; it takes room at the end, and the title must still be in the middle
+        idle();
+        TopBar events = shownBar();
+        assertButtonsInTheCorner(events, dp);
+        assertEquals("events: the title is in the middle too", events.getWidth() / 2f, (events.title().getLeft() + events.title().getRight()) / 2f, 1f);
     }
 
     @Test public void newEventRisesFromTheBottomLikeACard() throws Exception {

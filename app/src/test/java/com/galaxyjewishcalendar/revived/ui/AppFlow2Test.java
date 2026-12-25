@@ -48,7 +48,7 @@ public class AppFlow2Test extends AppDriver {
 
     /** Types a time into the time sheet, field by field, like the phone test. */
     void setTime(String row, int hh, int mm) {
-        tapExact(row);
+        tap(row);
         tapField("שעה");
         typeFocused(String.format("%02d", hh));
         tapField("דקות");
@@ -74,13 +74,58 @@ public class AppFlow2Test extends AppDriver {
         assertTrue("sheet closed together with the snack", has("אין אירועים ביום זה"));
     }
 
+    /** A time field's text: its parts (hour, colon, minute) read left to right. */
+    private String clockText(View box) {
+        java.util.List<View> parts = new java.util.ArrayList<>();
+        walk(box, parts);
+        StringBuilder s = new StringBuilder();
+        for (View v : parts) if (v instanceof android.widget.TextView) s.append(text(v));
+        return s.toString();
+    }
+
+    @Test public void endDatePickerCannotGoBeforeTheStartDay() {
+        tap("אירוע חדש");
+        java.util.List<View> dates = new java.util.ArrayList<>();
+        for (View v : screen()) if (text(v).startsWith("יום") && text(v).contains("\n")) dates.add(v);
+        dates.get(1).performClick(); // the end date
+        assertTrue("choosing a value says אישור, not מעבר", hasExact("אישור"));
+        assertFalse(hasExact("מעבר"));
+        String start = desc(wheel("יום "));
+        need("יום אחורה", false, 0).performClick();
+        assertEquals("the wheels stay on the start day", start, desc(wheel("יום ")));
+        need("יום קדימה", false, 0).performClick();
+        assertTrue("a later day is allowed", !start.equals(desc(wheel("יום "))));
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // real text widths
+    public void atALargeFontTheShownDateSitsUnderTheTitle() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h891dp-xhdpi");
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f);
+        launch();
+        tapExact("עוד");
+        tap("מעבר לתאריך");
+        View title = findAll("מעבר לתאריך", true).get(0);
+        View date = need("יום ", false, 0); // the line's description starts with the weekday
+        for (View v = date; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null)
+            assertTrue("the date shares the title's row, which then breaks inside a word", v != title.getParent() || v == date);
+    }
+
+    @Test public void theYearLineOverAListGrowsWithTheFont() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2.0f);
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        assertEquals(Ui.dpi(app, 48), new YearStrip(app, Type.BODY, 24, 32, 16).getChildAt(0).getLayoutParams().height);
+    }
+
     @Test public void t18_time_sheet_plus_hour() {
         tap("אירוע חדש");
-        String before = text(byDesc("שעת התחלה"));
-        tapExact("שעת התחלה");
+        String before = clockText(need("שעת התחלה", false, 0));
+        tap("שעת התחלה");
         tap("+שעה");
         tapExact("אישור");
-        String after = text(byDesc("שעת התחלה"));
+        String after = clockText(need("שעת התחלה", false, 0));
+        byDesc("שעת התחלה, " + after); // a screen reader hears the time, not only which box it is
+        need("תאריך התחלה, ", false, 0); // and which of the two dates it is on
+        need("תאריך סיום, ", false, 0);
         int h = (Integer.parseInt(before.substring(0, 2)) + 1) % 24;
         assertEquals(String.format("%02d", h) + before.substring(2), after);
     }
@@ -124,31 +169,32 @@ public class AppFlow2Test extends AppDriver {
     }
 
     @Test public void t22_export_empty_and_repeat_dialog() {
-        tapExact("עוד");
-        tap("ייצוא אירועים");
+        tapInEvents("ייצוא אירועים");
         assertTrue(dump(), has("אין אירועים לייצוא"));
+        back();
+        back();
         tap("אירוע חדש");
         type("כותרת", "E2Eheb");
         tapExact("חד-פעמי");
+        tap("לפי לוח עברי");
         tap("מדי חודש");
         if (has("מדי שנה") && hasExact("חזרה")) back();
         tapExact("שמירה");
-        tapExact("עוד");
-        tap("ייצוא אירועים");
+        tapInEvents("ייצוא אירועים");
         assertTrue(dump(), has("חזרה לפי לוח עברי"));
         assertTrue("horizon options missing", has("30 חודשים") && has("10 שנים"));
         tapExact("ביטול");
+        back();
+        back();
         assertTrue(has("חודש קדימה"));
     }
 
     @Test public void t23_export_import_open_picker() {
         newEvent("E2Eexp");
-        tapExact("עוד");
-        tap("ייצוא אירועים");
+        tapInEvents("ייצוא אירועים");
         tapExact("ייצוא");
         Intent i = shadowOf(activity).getNextStartedActivity();
         assertTrue("export should open the system file picker", i != null && Intent.ACTION_CREATE_DOCUMENT.equals(i.getAction()));
-        tapExact("עוד");
         tap("ייבוא אירועים");
         Intent j = shadowOf(activity).getNextStartedActivity();
         assertTrue("import should open the system file picker", j != null && Intent.ACTION_OPEN_DOCUMENT.equals(j.getAction()));
@@ -216,15 +262,16 @@ public class AppFlow2Test extends AppDriver {
     }
 
     @Test public void t31_settings_preview_follows_choices() {
-        tapExact("עוד");
-        tapExact("הגדרות");
-        assertTrue("settings has no preview section", has("תצוגה מקדימה"));
+        openSettingsPage("תצוגה");
+        assertTrue("display has no preview section", has("תצוגה מקדימה"));
         assertTrue("preview strip missing", has("תצוגה מקדימה של שבוע"));
-        assertTrue("next Friday's candle time missing", has("בשישי הקרוב"));
         for (String choice : new String[] {"לא להציג", "נקודה"}) if (hasExact(choice)) {
             tapExact(choice);
             assertTrue("preview vanished after choosing " + choice, has("תצוגה מקדימה של שבוע"));
         }
+        back();
+        tapExact("שבת וחג");
+        assertTrue("next Friday's candle time missing", has("בשישי הקרוב"));
         tap("18 דקות");
         String line18 = candleLine();
         tap("40 דקות");
@@ -233,18 +280,18 @@ public class AppFlow2Test extends AppDriver {
     }
 
     private String candleLine() {
-        for (View v : screen()) if (text(v).contains("בשישי הקרוב")) return text(v);
+        for (View v : screen()) if (desc(v).contains("בשישי הקרוב")) return desc(v); // one spoken line; its digits are separate views
         return "";
     }
 
     private View wheel(String prefix) {
-        for (View v : screen()) if (desc(v).startsWith(prefix)) return v;
+        for (View v : screen()) if (v instanceof Wheel && desc(v).startsWith(prefix)) return v; // not the date line, which also starts with "יום "
         throw new AssertionError("no wheel " + prefix + (char) 10 + dump());
     }
 
     @Test public void t32_time_wheel_drag_and_typing_rules() {
         tap("אירוע חדש");
-        tapExact("שעת התחלה");
+        tap("שעת התחלה");
         int before = Integer.parseInt(fieldText("שעה"));
         View w = wheel("שעות");
         float row = w.getHeight() / 5f;

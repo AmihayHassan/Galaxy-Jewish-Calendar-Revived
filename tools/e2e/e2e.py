@@ -46,7 +46,7 @@ def clear_field(label, value, index=0, select_all=False):
 
 
 def set_time(row_label, hh, mm):
-    tap(row_label, exact=True)
+    tap(row_label + ", ")  # the box says its time after the name
     wait("אישור")
     clear_field("שעה", f"{hh:02d}", select_all=True)
     clear_field("דקות", f"{mm:02d}", select_all=True)
@@ -73,10 +73,13 @@ def new_event(title, repeat=None, reminder=None, save=True):
     hide_keyboard()
     if repeat:
         tap("חד-פעמי", exact=True)
-        wait("מדי שנה")
+        wait("לפי לוח עברי")
+        if not has(repeat):  # inside a collapsed group: the Hebrew one
+            tap("לפי לוח עברי")
+            time.sleep(0.6)
         tap(repeat)
         time.sleep(0.5)
-        if has("חזרה", exact=True) and has("מדי שנה"):  # sheet still open (calendar-specific rows)
+        if has("חזרה", exact=True) and has("לפי לוח לועזי"):  # sheet still open (calendar-specific rows)
             back()
     if reminder:
         tap("בזמן האירוע", exact=True)
@@ -109,6 +112,13 @@ def no_crash():
     ok(lib.alive(), "app process is gone")
 
 
+def settings(page):
+    tap("עוד", exact=True)
+    tap("הגדרות", exact=True)
+    tap(page + ", ")
+    time.sleep(0.5)
+
+
 # ---------- tests ----------
 @test()
 def t01_launch():
@@ -116,6 +126,20 @@ def t01_launch():
     for l in ("זמני היום", "אירועי היום", "עוד", "חודש קדימה", "אירוע חדש"):
         ok(has(l), f"home is missing {l!r}")
     lib.today_cell()
+
+
+@test()
+def t01b_week_portion_pill():
+    """The week's Torah portion is a pill at the top of the home card: there on opening, not a button, and a swipe that starts on it still moves the day."""
+    start(clear=True)
+    pill = [n for n in screen() if n.text.startswith("שבוע פרשת")]
+    ok(pill, "the week's portion pill is not on the home card")
+    ok(not pill[0].clickable, "the portion pill must not be a button")
+    ok(lib.today_cell(), "today is not selected")
+    swipe(200, pill[0].cy, 900, pill[0].cy)  # a drag along the pill's row, outside the pill itself
+    time.sleep(0.6)
+    ok(not [n for n in screen() if "היום, נבחר" in n.desc], "swiping from the pill's row did not move the day")
+    no_crash()
 
 
 @test()
@@ -149,12 +173,14 @@ def t03_month_swipe():
 @test()
 def t04_gregorian_toggle():
     start(clear=True)
+    headers = lambda: {n.text for n in screen() if n.clickable and n.text}  # the toggle, the month and the year
+    hebrew = headers()
     tap("לועזי", exact=True)
     time.sleep(0.6)
     ok(find("דצמבר", exact=True), "Gregorian month name not shown as the header")
     tap("עברי", exact=True)
     time.sleep(0.6)
-    ok(find("כסלו", exact=True), "Hebrew month name not shown after switching back")
+    ok(headers() == hebrew, "Hebrew month and year not back after switching back")
 
 
 @test()
@@ -186,11 +212,12 @@ def t05b_times_card_now_line_and_pull_down():
 def t06_menu_and_settings():
     start(clear=True)
     tap("עוד", exact=True)
-    for l in ("מעבר לתאריך", "הגדרות", "ייצוא אירועים", "ייבוא אירועים"):
+    for l in ("מעבר לתאריך", "הגדרות", "סדר יום וחיפוש", "לימוד יומי"):
         wait(l)
     tap("הגדרות", exact=True)
-    wait("תצוגת הלוח")
-    ok(has("הדלקת נרות בערב שבת"), "candle lighting setting missing")
+    tap("שבת וחג, ")
+    wait("הדלקת נרות בערב שבת")
+    back()
     back()
     wait("חודש קדימה")
 
@@ -334,10 +361,14 @@ def t16_repeat_sheet_all_options():
     tap("אירוע חדש")
     wait("שמירה")
     time.sleep(0.8)
+    hide_keyboard()
     tap("חד-פעמי", exact=True)
     for l in ("יומי", "שבועי", "לפי לוח עברי", "לפי לוח לועזי"):
         wait(l)
-    ok(len([n for n in screen() if n.text == "מדי חודש"]) == 2 and len([n for n in screen() if n.text == "מדי שנה"]) == 2, "monthly/yearly options not shown for both calendars")
+    for group in ("לפי לוח עברי", "לפי לוח לועזי"):
+        tap(group)
+        time.sleep(0.6)
+        ok(has("מדי חודש") and has("מדי שנה"), f"monthly/yearly options not shown under {group}")
     tap("שבועי")
     time.sleep(0.5)
     ok(has("שבועי"), "chosen repeat not shown on the form")
@@ -364,13 +395,15 @@ def t18_time_sheet_plus_hour():
     tap("אירוע חדש")
     wait("שמירה")
     time.sleep(0.8)
-    before = [n.text for n in screen() if n.desc == "שעת התחלה"][0]
-    tap("שעת התחלה", exact=True)
+    hide_keyboard()
+    start_time = lambda: [n.desc for n in screen() if n.desc.startswith("שעת התחלה, ")][0][-5:]
+    before = start_time()
+    tap("שעת התחלה, ")
     wait("אישור")
     tap("+שעה")
     tap("אישור", exact=True)
     time.sleep(0.5)
-    after = [n.text for n in screen() if n.desc == "שעת התחלה"][0]
+    after = start_time()
     h = (int(before[:2]) + 1) % 24
     ok(after == f"{h:02d}{before[2:]}", f"start time {before} -> {after}, expected hour {h:02d}")
 
@@ -413,18 +446,22 @@ def t21_alarm_scheduled():
 @test()
 def t22_export_empty_and_repeat_dialog():
     start(clear=True)
-    tap("עוד", exact=True)
+    settings("גיבוי ושחזור אירועים")
     tap("ייצוא אירועים")
     wait("אין אירועים לייצוא", timeout=3)
     time.sleep(0.3)
+    back()
+    back()
     new_event("E2Eheb", repeat="מדי חודש")  # first match = Hebrew monthly
     time.sleep(0.3)
-    tap("עוד", exact=True)
+    settings("גיבוי ושחזור אירועים")
     tap("ייצוא אירועים")
     time.sleep(1)
     ok(has("חזרה לפי לוח עברי"), "Hebrew-repeat export explanation missing")
     ok(has("30 חודשים") and has("10 שנים"), "horizon options missing")
     tap("ביטול", exact=True)
+    back()
+    back()
     wait("חודש קדימה")
 
 
@@ -434,7 +471,7 @@ def t23_export_import_open_picker():
     new_event("E2Eexp")
     time.sleep(0.3)
     for item in ("ייצוא אירועים", "ייבוא אירועים"):
-        tap("עוד", exact=True)
+        settings("גיבוי ושחזור אירועים")
         tap(item)
         time.sleep(1)
         if item == "ייצוא אירועים":
@@ -466,13 +503,13 @@ def t24_large_font_and_display():
 @test()
 def t25_settings_toggles_no_crash():
     start(clear=True)
-    tap("עוד", exact=True)
-    tap("הגדרות", exact=True)
+    settings("תצוגה")
     wait("תצוגת הלוח")
     for l in ("הצג גם את התאריך הלועזי", "הצג גם את התאריך העברי", "נקודה", "לא להציג", "השם כתוב בתוך היום"):
         if has(l):
             tap(l)
             time.sleep(0.3)
+    back()
     back()
     wait("חודש קדימה")
     no_crash()
@@ -499,7 +536,7 @@ def t26_hebrew_and_long_titles_home_and_day_sheet():
     start(clear=True)
     seed_names()
     on_screen()
-    ok(has(SHORT_HE) or has("האירוע הבא"), "next-event row missing")
+    ok(has("לחיצה לפתיחת כל האירועים"), "next-event row missing")
     open_day()
     for t in (SHORT_HE, MIXED):
         ok(has(t), f"title not shown in the day sheet: {t[:15]}")
@@ -570,30 +607,28 @@ def t30_typed_title_is_capped():
 @test()
 def t31_settings_preview_follows_choices():
     start(clear=True)
-    tap("עוד", exact=True)
-    tap("הגדרות", exact=True)
+    settings("תצוגה")
     wait("תצוגת הלוח")
-    ok(has("תצוגה מקדימה"), "settings has no preview section")
     ok(has("תצוגה מקדימה של שבוע"), "preview strip missing")
-    ok(has("בשישי הקרוב"), "next Friday's candle time missing in the candle section")
-    before = {n.text for n in screen() if n.text}
     for choice in ("לא להציג", "נקודה"):
         if has(choice):
             tap(choice, exact=True)
             time.sleep(0.4)
-            ok(has("תצוגה מקדימה של שבוע"), f"preview vanished after choosing {choice!r}")
+            ok(has("תצוגה מקדימה"), f"preview vanished after choosing {choice!r}")
+    back()
+    tap("שבת וחג, ")
+    wait("בשישי הקרוב")
+
     def candle_line():
-        return [n.text for n in screen() if "בשישי הקרוב" in n.text]
-    line_before = candle_line()
-    swipe(636, 2200, 636, 700)   # the presets are below the fold
+        return [n.desc for n in screen() if "בשישי הקרוב" in n.desc]  # the line's description says the time
     tap("18 דקות")
-    swipe(636, 800, 636, 2200)   # back up to read the line
+    time.sleep(0.6)
     line18 = candle_line()
-    swipe(636, 2200, 636, 700)
     tap("40 דקות")
-    swipe(636, 800, 636, 2200)
+    time.sleep(0.6)
     line40 = candle_line()
     ok(line18 and line40 and line18 != line40, f"candle time did not change with the minutes: {line18} / {line40}")
+    back()
     back()
     wait("חודש קדימה")
 
@@ -601,7 +636,7 @@ def t31_settings_preview_follows_choices():
 @test(slow=True)
 def t90_reminder_fires():
     start(clear=True)
-    now = datetime.datetime.now() + datetime.timedelta(minutes=2)
+    now = datetime.datetime.strptime(sh("date +%H:%M").strip(), "%H:%M") + datetime.timedelta(minutes=2)  # the phone's clock, not this computer's
     tap("אירוע חדש")
     wait("שמירה")
     time.sleep(0.8)
@@ -627,14 +662,15 @@ def t91_random_taps():
     import random
     rnd = random.Random(7)
     start(clear=True)
+    w, h = map(int, sh("wm size").split()[-1].split("x"))  # inside the screen, clear of the system's own swipe zones
     for i in range(200):
         if lib.PKG not in lib.focus():
             start(clear=False)
         r = rnd.random()
         if r < 0.7:
-            sh(f"input tap {rnd.randint(20, 1250)} {rnd.randint(150, 2700)}")
+            sh(f"input tap {rnd.randint(20, w - 20)} {rnd.randint(150, h - 150)}")
         elif r < 0.9:
-            sh(f"input swipe {rnd.randint(20, 1250)} {rnd.randint(300, 2500)} {rnd.randint(20, 1250)} {rnd.randint(300, 2500)} 150")
+            sh(f"input swipe {rnd.randint(100, w - 100)} {rnd.randint(300, h - 400)} {rnd.randint(100, w - 100)} {rnd.randint(300, h - 400)} 150")
         else:
             sh("input keyevent KEYCODE_BACK")
         if i % 25 == 0:
@@ -651,7 +687,7 @@ def _field(desc):
 
 
 def _wheel(prefix):
-    return [n for n in screen() if n.desc.startswith(prefix)][0]
+    return max((n for n in screen() if n.desc.startswith(prefix)), key=lambda n: n.box[3] - n.box[1])  # the wheel, not a date that starts the same way
 
 
 @test()
@@ -660,7 +696,7 @@ def t32_time_wheel_drag_and_typing_rules():
     tap("אירוע חדש")
     wait("שמירה")
     time.sleep(0.8)
-    tap("שעת התחלה", exact=True)
+    tap("שעת התחלה, ")
     wait("אישור")
     time.sleep(0.5)
     before = int(_field("שעה"))

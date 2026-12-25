@@ -45,7 +45,7 @@ final class Wheel extends LinearLayout {
         setContentDescription(name);
         for (int i = 0; i < ROWS; i++) {
             int off = i - 2;
-            TextView t = Widgets.text(c, off == 0 ? 24 : 19, off == 0 ? Colors.WHITE : Math.abs(off) == 1 ? Colors.GRAY : 0xFF8A93A3,
+            TextView t = Widgets.text(c, off == 0 ? 24 : 19, off == 0 ? Colors.ON_SURFACE : Math.abs(off) == 1 ? Colors.ON_SURFACE_DIM : Colors.OUTLINE,
                     off == 0 ? Typeface.DEFAULT_BOLD : Widgets.medium());
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
@@ -69,7 +69,7 @@ final class Wheel extends LinearLayout {
             for (TextView t : rows) {
                 t.animate().cancel();
                 t.setTranslationY(Math.max(-step, Math.min(step, t.getTranslationY() + step * s))); // keeps flowing when steps come fast
-                t.animate().translationY(0).setDuration(Motion.CONTROL * 7 / 10).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+                t.animate().translationY(0).setDuration(Motion.CONTROL * 7 / 10).setInterpolator(Motion.STANDARD).start();
             }
         }
     }
@@ -132,7 +132,7 @@ final class Wheel extends LinearLayout {
     private void settle() {
         animate().cancel();
         if (!Motion.enabled(getContext())) { setTranslationY(0); return; }
-        animate().translationY(0).setDuration(Motion.SNAP_BACK).setInterpolator(Motion.SETTLE).start();
+        animate().translationY(0).setDuration(Motion.SNAP_BACK).setInterpolator(Motion.DECELERATE).start();
     }
 
     /** A short nudge toward {@code dir} (+1 = down) that springs back: the wheel hit the end of its range. */

@@ -141,7 +141,7 @@ final class MonthSwipe {
         if (!Motion.enabled(ctx) || dist == 0) { end(); return; }
         ValueAnimator a = ValueAnimator.ofFloat(tx, 0f);
         a.setDuration(ms);
-        a.setInterpolator(Motion.SETTLE);
+        a.setInterpolator(Motion.DECELERATE);
         a.addUpdateListener(v -> place((float) v.getAnimatedValue()));
         a.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator x) { settler = null; end(); }

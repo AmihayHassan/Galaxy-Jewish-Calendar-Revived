@@ -2,7 +2,6 @@ package com.galaxyjewishcalendar.revived.calendar;
 
 import com.kosherjava.zmanim.hebrewcalendar.JewishDate;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 
@@ -16,9 +15,12 @@ public final class HolidayInfo {
     public final List<String> names;
     /** Colour class of the day: "hol", "fast", "erev", "rc" or "" when the day has no name. */
     public final String kind;
+    /** The colour class of each name, in the order of {@link #names}. */
+    public final List<String> kinds;
 
-    private HolidayInfo(List<String> names, String kind) {
+    private HolidayInfo(List<String> names, List<String> kinds, String kind) {
         this.names = Collections.unmodifiableList(names);
+        this.kinds = Collections.unmodifiableList(kinds);
         this.kind = kind;
     }
 
@@ -57,11 +59,13 @@ public final class HolidayInfo {
         final int dow = h.getDayOfWeek() - 1; // 0 = Sunday
         final String mo = monthName(h);
         final List<String> names = new ArrayList<>();
+        final List<String> kinds = new ArrayList<>();
         final String[] kind = {NONE};
 
         class Adder {
             void add(String n, String k) {
                 names.add(n);
+                kinds.add(k);
                 if (k.equals(HOLIDAY) || (k.equals(FAST) && !kind[0].equals(HOLIDAY))
                         || ((k.equals(ROSH_CHODESH) || k.equals(ERUV)) && kind[0].isEmpty())) kind[0] = k;
             }
@@ -83,8 +87,9 @@ public final class HolidayInfo {
             if (d == 22) a.add("שמיני עצרת ושמחת תורה", HOLIDAY);
             if (d == 23) a.add("אסרו חג", HOLIDAY);
         }
-        if (m == JewishDate.CHESHVAN && d == 29 && y >= 5769) a.add("סיגד", HOLIDAY); // Knesset law 2008
-        if (m == JewishDate.NISSAN && d == 10 && y >= 5777) a.add("יום העלייה", HOLIDAY); // Knesset law 2016
+        // Official days are marked when their law says, moved off Shabbat and its neighbours (weekday 0 = Sunday, 5 = Friday).
+        if (m == JewishDate.CHESHVAN && y >= 5777 && d == (a.baseDow(7) == 5 ? 5 : 7)) a.add("יום העלייה", HOLIDAY); // Aliyah Day Law 2016
+        if (m == JewishDate.CHESHVAN && y >= 5769 && d == (a.baseDow(29) == 6 ? 27 : 29)) a.add("סיגד", HOLIDAY); // Sigd Law 2008: Shabbat only
         if (m == JewishDate.KISLEV && d == 24) a.add("ערב חנוכה", ERUV);
         if (m == JewishDate.KISLEV && d >= 25) a.add(Letters.number(d - 24) + " חנוכה", HOLIDAY);
         if (m == JewishDate.TEVES) {
@@ -109,12 +114,15 @@ public final class HolidayInfo {
             if (d == 15) a.add("פסח", HOLIDAY);
             if (d > 15 && d < 21) a.add("חול המועד פסח", HOLIDAY);
             if (d == 21) a.add("שביעי של פסח", HOLIDAY);
-            if (d == 27 && y >= 5711) a.add("יום השואה", FAST); // state observance since 1951
+            int shoah = a.baseDow(27) == 5 ? 26 : a.baseDow(27) == 0 ? 28 : 27;
+            if (d == shoah && y >= 5711) a.add("יום השואה", FAST); // state observance since 1951
         }
         if (m == JewishDate.IYAR) {
-            if (d == 4 && y >= 5711) a.add("יום הזיכרון", FAST); // separate day since 1951
-            if (d == 5 && y >= 5708) a.add("יום העצמאות", HOLIDAY); // since the 1948 declaration
-            if (d == 18) a.add("ל״ג בעומר", HOLIDAY);
+            // Friday or Shabbat: earlier, to Thursday. Monday (since 2004): to Tuesday, so the memorial day does not start as Shabbat ends.
+            int fifth = a.baseDow(5), independence = y < 5709 ? 5 : fifth == 5 ? 4 : fifth == 6 ? 3 : fifth == 1 && y >= 5764 ? 6 : 5;
+            if (d == independence - 1 && y >= 5711) a.add("יום הזיכרון", FAST); // separate day since 1951
+            if (d == independence && y >= 5708) a.add("יום העצמאות", HOLIDAY); // since the 1948 declaration
+            if (d == 18) a.add("ל״ג לעומר", HOLIDAY);
             if (d == 28 && y >= 5728) a.add("יום ירושלים", HOLIDAY); // first observed 1968
         }
         if (m == JewishDate.SIVAN && d == 6) a.add("שבועות", HOLIDAY);
@@ -129,6 +137,6 @@ public final class HolidayInfo {
             next.plusDays(1);
             a.add("ראש חודש " + monthName(next), ROSH_CHODESH);
         }
-        return new HolidayInfo(names, kind[0]);
+        return new HolidayInfo(names, kinds, kind[0]);
     }
 }

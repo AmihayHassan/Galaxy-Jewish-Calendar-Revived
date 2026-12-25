@@ -14,6 +14,14 @@ public class TierTest {
         assertEquals(Tier.D, Tier.of(47.9f, -1));
     }
 
+    @Test public void largeTextCountsAsASmallCellSoNamesBecomeDots() {
+        assertEquals(Tier.A, Tier.forFont(Tier.A, 1.15f)); // still fits
+        assertEquals(Tier.C, Tier.forFont(Tier.A, 1.3f));
+        assertEquals(Tier.C, Tier.forFont(Tier.B, 2f));
+        assertEquals(Tier.D, Tier.forFont(Tier.D, 2f)); // never bigger than it was
+        assertEquals(Tier.B, Tier.forFont(Tier.B, 1f));
+    }
+
     @Test public void hysteresisKeepsThePreviousTierNearAnEdge() {
         assertEquals(Tier.A, Tier.of(63.5f, Tier.A)); // was A, 1.5 dp under the edge: stay
         assertEquals(Tier.B, Tier.of(62.9f, Tier.A)); // more than 2 dp under: change

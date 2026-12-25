@@ -24,7 +24,8 @@ import java.util.function.Consumer;
  */
 public final class PlaceProvider {
     public static final int REQUEST_CODE = 2;
-    private static final String DEFAULT_NAME = "ירושלים (ברירת מחדל)", UNKNOWN_NAME = "מיקום לא ידוע";
+    public static final String DEFAULT_NAME = "ירושלים (ברירת מחדל)";
+    private static final String UNKNOWN_NAME = "מיקום לא ידוע";
 
     private final Context ctx;
     private final Prefs prefs;

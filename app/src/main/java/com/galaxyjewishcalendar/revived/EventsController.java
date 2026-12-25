@@ -28,6 +28,8 @@ import com.galaxyjewishcalendar.revived.ui.Motion;
 import com.galaxyjewishcalendar.revived.ui.Sheet;
 import com.galaxyjewishcalendar.revived.ui.Snack;
 import com.galaxyjewishcalendar.revived.ui.TimeSheet;
+import com.galaxyjewishcalendar.revived.ui.Type;
+import com.galaxyjewishcalendar.revived.zmanim.RestTimes;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Consumer;
@@ -68,6 +70,11 @@ final class EventsController {
             @Override public void edit(Event e, LocalDate d) { openForm(e, d, true); }
             @Override public void delete(Event e) { deleteWithUndo(e); day.refresh(); }
             @Override public void deleteAll(List<Event> events, LocalDate d) { confirmDeleteAll(events, d); }
+
+            @Override public String silence(Event e, LocalDate d) {
+                com.kosherjava.zmanim.util.GeoLocation where = home.place();
+                return e.silentOn(d, Today.zone(), RestTimes.in(where)) ? RestTimes.name(e.alertMillis(d, Today.zone()), where) : "";
+            }
         });
     }
 
@@ -105,15 +112,25 @@ final class EventsController {
     }
 
     private final EventForm.Callbacks formCallbacks = new EventForm.Callbacks() {
-        @Override public void pickDate(String title, LocalDate current, Consumer<LocalDate> done) {
-            picker.show(title, home.mode(), current, Today.date(), done);
+        @Override public void pickDate(String title, LocalDate current, LocalDate min, Consumer<LocalDate> done) {
+            picker.show(title, home.mode(), current, Today.date(), min, done);
         }
 
         @Override public void pickTime(String title, int minutes, java.util.function.IntConsumer done) { timeSheet.show(title, minutes, done); }
 
-        @Override public void pickRepeat(Event e, java.util.function.IntConsumer done) {
-            choices.options("חזרה", EventForm.repeatItems(e, home.mode() == Mode.HEBREW), e.repeat.ordinal(), done::accept);
+        @Override public void pickRepeat(Event e, int selected, java.util.function.IntConsumer done) {
+            choices.options("חזרה", EventForm.repeatItems(e, hebrewFirst()), selected, done::accept);
         }
+
+        @Override public com.kosherjava.zmanim.util.GeoLocation place() { return home.place(); }
+
+        @Override public boolean hebrewFirst() { return home.mode() == Mode.HEBREW; }
+
+        @Override public void showNext(ChoiceSheets.Pager next) {
+            choices.pages("האירועים הבאים", "לפי הבחירות הנוכחיות", next, 10, "להציג עוד", "אין עוד אירועים");
+        }
+
+        @Override public void confirmShabbat(Runnable allow) { choices.confirmShabbat(allow); }
 
         @Override public void pickReminder(Event e, java.util.function.IntConsumer done) {
             choices.options("תזכורת", Event.REMINDER_LABEL, e.reminder, done::accept);
@@ -125,7 +142,7 @@ final class EventsController {
             askNotificationPermission(e);
             closeForm(null);
             returnToDay = null;
-            if (isNew || e.repeat == Event.Repeat.ONCE) home.goTo(e.start);
+            if (isNew || e.repeat == Event.Repeat.ONCE) home.goTo(e.start.equals(home.civilDate()) ? home.selectedDate() : e.start); // an event for tonight keeps the card on tonight
             else home.render(0);
             snack.show(!armed ? "האירוע נשמר, אבל לא נקבעה לו תזכורת (יותר מדי תזכורות)"
                     : e.reminderMissed(Today.millis(), Today.zone()) ? "האירוע נשמר, אבל זמן התזכורת כבר עבר" : "האירוע נשמר", null);
@@ -174,13 +191,19 @@ final class EventsController {
         showUndo();
     }
 
+    private Runnable onRestored = () -> { };
+
+    /** Run when a deleted event is brought back. */
+    void setOnRestored(Runnable r) { onRestored = r; }
+
     private void showUndo() {
         if (undos.isEmpty() || android.os.SystemClock.elapsedRealtime() - undos.peek().at > UNDO_MS) { undos.clear(); return; } // older ones are older still
         Undo u = undos.peek();
         snack.show(u.msg, () -> {
             undos.pop();
             u.restore.run();
-            day.refreshIfOpen();
+            day.refresh();
+            onRestored.run();
             showUndo();
         }, sheet.isShowing());
     }
@@ -201,13 +224,14 @@ final class EventsController {
     }
 
     // ---------- ⋮ menu ----------
-    void openMenu(Runnable goToDate, Runnable settings) {
+    void openMenu(Runnable agenda, Runnable learning, Runnable goToDate, Runnable settings) {
         LinearLayout b = sheet.body();
         b.removeAllViews();
-        b.addView(menuRow(R.drawable.ic_events, "מעבר לתאריך", null, () -> { sheet.dismiss(); goToDate.run(); }));
+        b.addView(menuRow(R.drawable.ic_search, "סדר יום וחיפוש", "חגים, פרשיות והאירועים שלי", () -> { sheet.dismiss(); agenda.run(); }));
+        b.addView(menuRow(R.drawable.ic_book, "לימוד יומי", "דף יומי, משנה, רמב״ם ועוד, לפי היום שנבחר", () -> { sheet.dismiss(); learning.run(); }));
+        b.addView(menuRow(R.drawable.ic_date, "מעבר לתאריך", null, () -> { sheet.dismiss(); goToDate.run(); }));
+        b.addView(Widgets.divider(activity));
         b.addView(menuRow(R.drawable.ic_settings, "הגדרות", null, () -> { sheet.dismiss(); settings.run(); }));
-        b.addView(menuRow(R.drawable.ic_export, "ייצוא אירועים", "קובץ ‎.ics‎ לגוגל קלנדר ולוחות שנה אחרים", () -> { sheet.dismiss(); startExport(); }));
-        b.addView(menuRow(R.drawable.ic_import, "ייבוא אירועים", "מקובץ ‎.ics‎", () -> { sheet.dismiss(); startImport(); }));
         sheet.show();
     }
 
@@ -218,13 +242,13 @@ final class EventsController {
         r.setBackground(Ui.ripple(activity, 0x00000000, 16));
         r.setClickable(true);
         r.setOnClickListener(v -> click.run());
-        r.addView(Widgets.icon(activity, icon, Colors.ACCENT, 40));
+        r.addView(Widgets.icon(activity, icon, Colors.PRIMARY, 40));
         LinearLayout t = Widgets.column(activity);
-        TextView l = Widgets.text(activity, 17, Colors.WHITE, Widgets.bold());
+        TextView l = Widgets.text(activity, Type.TITLE, Colors.ON_SURFACE, Widgets.bold());
         l.setText(label);
         t.addView(l);
         if (help != null) {
-            TextView h = Widgets.text(activity, 13, Colors.MUTED, Typeface.DEFAULT);
+            TextView h = Widgets.text(activity, Type.SMALL, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
             h.setText(help);
             t.addView(h);
         }
@@ -241,7 +265,7 @@ final class EventsController {
     private static final int MAX_IMPORT_BYTES = 8 * 1024 * 1024, MAX_IMPORT_EVENTS = 10000; // a Hebrew repeat exported for years is many separate events
     private String pendingExport;
 
-    private void startExport() {
+    void startExport() {
         List<Event> all = store.all();
         if (all.isEmpty()) { snack.show("אין אירועים לייצוא", null); return; }
         exportSheet(all, 0, 10);
@@ -252,17 +276,17 @@ final class EventsController {
     private void exportSheet(List<Event> all, int choice, int years) {
         LinearLayout b = sheet.body();
         b.removeAllViews();
-        TextView title = Widgets.text(activity, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView title = Widgets.text(activity, Type.HEADING, Colors.ON_SURFACE, Typeface.DEFAULT_BOLD);
         title.setText("ייצוא אירועים");
         Ui.heading(title);
         b.addView(title);
         Widgets.gap(activity, b, 8);
-        TextView n = Widgets.text(activity, 15, Colors.MUTED, Typeface.DEFAULT);
+        TextView n = Widgets.text(activity, Type.BODY, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
         n.setText(all.size() == 1 ? "אירוע אחד" : all.size() + " אירועים");
         b.addView(n);
         if (Ics.hasHebrewRepeat(all)) {
             Widgets.gap(activity, b, 12);
-            TextView why = Widgets.text(activity, 15, Colors.MUTED, Typeface.DEFAULT);
+            TextView why = Widgets.text(activity, Type.BODY, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
             why.setText("בלוחות שנה אחרים אין חזרה לפי לוח עברי. לכן כל חזרה כזו תיווצר כאירועים נפרדים, לתקופה שתבחר:");
             why.setLineSpacing(0, 1.15f);
             b.addView(why);
@@ -273,14 +297,14 @@ final class EventsController {
             if (choice == 2) b.addView(yearsStepper(all, years));
             Widgets.gap(activity, b, 10);
             int copies = Ics.totalCopies(all, horizonMonths(choice, years));
-            TextView count = Widgets.text(activity, 15, Colors.ACCENT, Widgets.bold());
+            TextView count = Widgets.text(activity, Type.BODY, Colors.PRIMARY, Widgets.bold());
             count.setText("ייווצרו " + copies + " אירועים נפרדים (לא חזרה אחת)");
             count.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             b.addView(count);
         }
         Widgets.gap(activity, b, 18);
         LinearLayout actions = Widgets.row(activity);
-        TextView cancel = Widgets.outline(activity, "ביטול", Colors.WHITE, 52);
+        TextView cancel = Widgets.outline(activity, "ביטול", Colors.ON_SURFACE, 52);
         cancel.setOnClickListener(v -> sheet.dismiss());
         actions.addView(cancel, Widgets.weight(activity, 1, 52, 5));
         TextView go = Widgets.primary(activity, "ייצוא", 52);
@@ -301,17 +325,17 @@ final class EventsController {
         int[] steps = {-5, -1, 1, 5};
         for (int i = 0; i < 4; i++) {
             if (i == 2) {
-                TextView num = Widgets.text(activity, 22, Colors.WHITE, Typeface.DEFAULT_BOLD);
+                TextView num = Widgets.text(activity, Type.LARGE, Colors.ON_SURFACE, Typeface.DEFAULT_BOLD);
                 num.setText(String.valueOf(years));
                 num.setGravity(android.view.Gravity.CENTER);
-                num.setBackground(Ui.round(activity, Colors.BG, 28));
+                num.setBackground(Ui.round(activity, Colors.SURFACE, 28));
                 num.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
                 LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(Ui.dpi(activity, 84), Ui.dpi(activity, 56));
                 np.setMargins(Ui.dpi(activity, 4), 0, Ui.dpi(activity, 4), 0);
                 row.addView(num, np);
             }
             int step = steps[i], target = Math.max(1, Math.min(100, years + step));
-            TextView bt = Widgets.outline(activity, (step > 0 ? "+" : "−") + Math.abs(step), Colors.WHITE, 48);
+            TextView bt = Widgets.outline(activity, (step > 0 ? "+" : "−") + Math.abs(step), Colors.ON_SURFACE, 48);
             bt.setTextDirection(View.TEXT_DIRECTION_LTR);
             bt.setContentDescription((step > 0 ? "הוסף " : "הפחת ") + Math.abs(step) + (Math.abs(step) == 1 ? " שנה" : " שנים"));
             bt.setOnClickListener(v -> exportSheet(all, 2, target));
@@ -320,7 +344,7 @@ final class EventsController {
         return row;
     }
 
-    private void startImport() {
+    void startImport() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"text/calendar", "text/x-vcalendar", "application/ics", "application/octet-stream"});
         activity.startActivityForResult(i, REQ_IMPORT);
@@ -358,7 +382,7 @@ final class EventsController {
     }
 
     /** What makes two events the same one when a file is imported twice. */
-    private static String key(Event e) { return String.join("|", e.title, e.start.toString(), e.end.toString(), String.valueOf(e.startMin), String.valueOf(e.endMin), e.repeat.name()); }
+    private static String key(Event e) { return String.join("|", e.title, e.start.toString(), e.end.toString(), String.valueOf(e.startMin), String.valueOf(e.endMin), e.repeat.name(), String.valueOf(e.days)); }
 
     private void importText(String text, boolean cut) {
         Ics.Imported r = Ics.read(text, java.time.ZoneId.systemDefault());

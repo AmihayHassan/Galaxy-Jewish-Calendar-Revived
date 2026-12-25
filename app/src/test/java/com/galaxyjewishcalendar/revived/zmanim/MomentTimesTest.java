@@ -32,4 +32,18 @@ public class MomentTimesTest {
         assertTrue(out > candlesFri); // stars out is later than the previous evening's candles
         assertTrue("stars out around 16:45: " + out, out > 16 * 60 + 30 && out < 17 * 60 + 15);
     }
+
+    @Test public void aMinorFastStartsAtDawnAndEndsAtStars() {
+        LocalDate fast = LocalDate.of(2026, 9, 14); // צום גדליה
+        java.util.List<ShabbatLine.Moment> ms = ShabbatLine.day(2026, 9, 14);
+        int start = minutes(MomentTimes.time(ms.get(0), fast, TLV, 18)), end = minutes(MomentTimes.time(ms.get(1), fast, TLV, 18));
+        assertTrue("dawn is before sunrise: " + start, start > 4 * 60 && start < 6 * 60);
+        assertTrue("stars are after sunset: " + end, end > 18 * 60 && end < 20 * 60);
+    }
+
+    @Test public void tishaBavStartsAtSunsetOnItsEve() {
+        LocalDate eve = LocalDate.of(2026, 7, 22);
+        int start = minutes(MomentTimes.time(ShabbatLine.day(2026, 7, 22).get(0), eve, TLV, 18));
+        assertTrue("sunset in July: " + start, start > 19 * 60 && start < 20 * 60 + 15);
+    }
 }

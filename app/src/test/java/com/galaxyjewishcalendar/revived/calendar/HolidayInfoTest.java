@@ -12,7 +12,7 @@ import java.util.List;
 import org.junit.Test;
 
 public class HolidayInfoTest {
-    /** Every day of 2026-2036: the Java port must give exactly what the final mockup's logic gave (golden file). */
+    /** Every day of 2026-2036: the Java port must give exactly what the final mockup's logic gave (golden file; official days as their laws set them). */
     @Test public void matchesTheMockupForTenYears() throws Exception {
         List<String> golden = new ArrayList<>();
         try (InputStream in = getClass().getResourceAsStream("/holidays-golden-2026-2036.txt");
@@ -26,6 +26,14 @@ public class HolidayInfoTest {
         }
         assertEquals(golden.size(), mine.size());
         for (int k = 0; k < golden.size(); k++) assertEquals("line " + (k + 1), golden.get(k), mine.get(k));
+    }
+
+    /** 5 Iyar on Shabbat (2025), which the golden years do not have: Thursday, as on calendar.2net.co.il. */
+    @Test public void independenceDayFallingOnShabbatIsMarkedOnThursday() {
+        assertEquals("[יום הזיכרון]", HolidayInfo.of(2025, 4, 30).names.toString());
+        assertEquals("[יום העצמאות]", HolidayInfo.of(2025, 5, 1).names.toString());
+        assertEquals("[]", HolidayInfo.of(2025, 5, 3).names.toString());
+        assertEquals("[יום העצמאות]", HolidayInfo.of(1948, 5, 14).names.toString()); // the declaration, a Friday, before the law
     }
 
     @Test public void lettersAreWrittenLikeTheCalendar() {

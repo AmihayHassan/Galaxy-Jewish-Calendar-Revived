@@ -19,6 +19,12 @@ public final class Tier {
     /** Height of one cell when the screen area (below the status bar, above the nav bar) is {@code areaHeightDp}. */
     public static float cellHeightDp(float areaHeightDp) { return (areaHeightDp - CHROME_DP) / 6f; }
 
+    /** From this font scale a holiday name no longer fits a cell (two-line names are cut at 1.3, still fit at 1.15). */
+    static final float LARGE_TEXT = 1.3f;
+
+    /** The tier to draw with: large text counts as a small cell, so the name gives way to a dot (the saved choice stays; the bottom card keeps the name). */
+    public static int forFont(int tier, float fontScale) { return fontScale >= LARGE_TEXT && tier > C ? C : tier; }
+
     /** Tier for a cell height; {@code previous} is the tier used before (or -1) to apply the hysteresis. */
     public static int of(float cellDp, int previous) {
         int t = D;

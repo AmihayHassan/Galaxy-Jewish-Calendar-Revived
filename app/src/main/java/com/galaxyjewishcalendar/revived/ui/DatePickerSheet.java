@@ -35,10 +35,18 @@ public final class DatePickerSheet {
     private boolean built;
     private LinearLayout top, bottom;
     private Wheel dayW, monW, yearW;
-    private String title = "מעבר לתאריך";
+    private static final String JUMP_TITLE = "מעבר לתאריך";
+    private String title = JUMP_TITLE;
     // these live across refreshes too, so a change can slide instead of being redrawn
     private Segmented modes;
     private SlideLabel unitName, monthName;
+    private View todayBtn;
+    private static final int GAP_DP = 4, MIN_PILL_ROOM_DP = 12; // between the pieces of the date; the least free room each side of the pill
+    private LinearLayout dateRow; // the weekday and the other calendar's date: four fixed slots, each rolling with the wheels
+    private SlideLabel[] dateParts;
+    private TextView dateDot; // the still "·" between the weekday and the date, as on the day cards: it does not roll, and goes with the weekday
+    private int dotPx;
+    private int[][] slotPx; // per calendar shown (0 Gregorian, 1 Hebrew), per piece: the widest text it can take (they add up to the width of the date's room)
     private int unitDir, monthDir, lastMonthKey;
     private LocalDate lastDate; // the date the wheels showed before, to know which way a jump moved them
 
@@ -47,11 +55,17 @@ public final class DatePickerSheet {
         this.sheet = sheet;
     }
 
-    public void show(Mode mode, LocalDate date, LocalDate today, Consumer<LocalDate> onPick) { show("מעבר לתאריך", mode, date, today, onPick); }
+    /** Going to a day ("מעבר"): any day will do. */
+    public void show(Mode mode, LocalDate date, LocalDate today, Consumer<LocalDate> onPick) { show(JUMP_TITLE, mode, date, today, null, onPick); }
 
-    public void show(String title, Mode mode, LocalDate date, LocalDate today, Consumer<LocalDate> onPick) {
+    /** Choosing a day for something ("אישור"). */
+    public void show(String title, Mode mode, LocalDate date, LocalDate today, Consumer<LocalDate> onPick) { show(title, mode, date, today, null, onPick); }
+
+    /** As above, but the wheels cannot go to a day before {@code min} (when not null), as they cannot go before the year limits. */
+    public void show(String title, Mode mode, LocalDate date, LocalDate today, LocalDate min, Consumer<LocalDate> onPick) {
         this.title = title;
         this.model = new DatePickerModel(mode, date);
+        model.setMin(min);
         this.today = today;
         this.onPick = onPick;
         unit = 0;
@@ -64,6 +78,48 @@ public final class DatePickerSheet {
 
     /** A wheel step happened (redraw) or hit the end of its range. */
     private boolean moved(boolean changed) { if (changed) refresh(); return changed; }
+
+    /** The four slots are made once, each as wide as the widest text it can take, so the line is always the same width. */
+    private void buildDateRow() {
+        dateRow = Widgets.row(ctx);
+        dateRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL); // the date sits at the left edge of its room, which keeps one width
+        dateRow.setFocusable(true);
+        dateRow.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        dateRow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        dateParts = new SlideLabel[4];
+        slotPx = new int[2][4];
+        android.graphics.Paint paint = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE_DIM, Typeface.DEFAULT).getPaint();
+        for (int h = 0; h < 2; h++) for (int i = 0; i < 4; i++) for (String s : MonthModel.datePartSamples(i, h == 1)) slotPx[h][i] = Math.max(slotPx[h][i], (int) Math.ceil(paint.measureText(s)));
+        dateDot = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE_DIM, Typeface.DEFAULT);
+        dateDot.setText("·");
+        dateDot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        dotPx = (int) Math.ceil(paint.measureText("·"));
+        for (int i = 0; i < 4; i++) {
+            dateParts[i] = new SlideLabel(ctx, Type.BODY, Colors.ON_SURFACE_DIM).regular().vertical().wrapping().quick(); // each as wide as its text, so the date reads as one line
+            dateParts[i].setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (i > 0) p.setMarginStart(Ui.dpi(ctx, GAP_DP));
+            dateRow.addView(dateParts[i], p);
+            if (i == 0) {
+                LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                dp.setMarginStart(Ui.dpi(ctx, GAP_DP));
+                dateRow.addView(dateDot, dp);
+            }
+        }
+    }
+
+    /**
+     * Whether the date, with or without its weekday, has room in the title row beside the whole title and the pill (with the weekday: with room around the
+     * pill too). Judged by the widest date, so the line never changes as the date does. On a narrow screen or with a large font the weekday is left out, and
+     * when even the rest does not fit, the date goes under the title.
+     */
+    private boolean fits(TextView titleView, int[] slots, boolean weekday) {
+        int used = Ui.dpi(ctx, GAP_DP) * (weekday ? 4 : 2) + (int) Math.ceil(titleView.getPaint().measureText(titleView.getText().toString()));
+        todayBtn.measure(0, 0);
+        used += Math.max(Ui.dpi(ctx, 56), todayBtn.getMeasuredWidth()) + Ui.dpi(ctx, weekday ? 2 * MIN_PILL_ROOM_DP : MIN_PILL_ROOM_DP) + (weekday ? dotPx : 0); // the pill and the room beside it
+        for (int i = weekday ? 0 : 1; i < slots.length; i++) used += slots[i];
+        return used <= ctx.getResources().getDisplayMetrics().widthPixels - 2 * Ui.dpi(ctx, 20); // the sheet's own side padding
+    }
 
     private void refresh() {
         refreshing = true;
@@ -85,30 +141,44 @@ public final class DatePickerSheet {
             cols.addView(yearW, Widgets.weight(ctx, 1.2f, 200, 4));
             modes = new Segmented(ctx, new String[] {"עברי", "לועזי"}, 40);
             modes.setOnPick(i -> { model.setMode(i == 0 ? Mode.HEBREW : Mode.GREGORIAN); lastMonthKey = Integer.MIN_VALUE; lastDate = null; refresh(); });
-            unitName = new SlideLabel(ctx, 16, Colors.WHITE);
-            monthName = new SlideLabel(ctx, 16, Colors.WHITE);
+            unitName = new SlideLabel(ctx, Type.TITLE, Colors.ON_SURFACE);
+            monthName = new SlideLabel(ctx, Type.TITLE, Colors.ON_SURFACE);
+            buildDateRow();
+            todayBtn = Widgets.todayPill(ctx, 48, () -> { model.setDate(today); refresh(); });
+            todayBtn.setContentDescription("בחירת התאריך של היום"); // here it picks a value, it does not go back
             body.addView(top);
             body.addView(Widgets.wheelBand(ctx, cols));
             body.addView(bottom);
             built = true;
         }
-        for (View keep : new View[] {modes, unitName, monthName}) if (keep.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) keep.getParent()).removeView(keep); // they live on, only their rows are rebuilt
+        for (View keep : new View[] {modes, unitName, monthName, todayBtn, dateRow}) if (keep.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) keep.getParent()).removeView(keep); // they live on, only their rows are rebuilt
         top.removeAllViews();
         bottom.removeAllViews();
         LinearLayout b = top;
         boolean heb = model.mode() == Mode.HEBREW;
         LocalDate d = model.date();
 
+        int dd = lastDate == null ? 0 : Integer.signum(d.compareTo(lastDate)); // wheels glide, and the date line slides, the way a jump, today or typing moved the date
+        lastDate = d;
         LinearLayout head = Widgets.row(ctx);
-        TextView titleView = Widgets.text(ctx, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView titleView = Widgets.text(ctx, Type.HEADING, Colors.ON_SURFACE, Typeface.DEFAULT_BOLD);
         titleView.setText(title);
         Ui.heading(titleView);
         head.addView(titleView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView other = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Typeface.DEFAULT);
-        other.setText(MonthModel.dayName(d) + " · " + (heb ? MonthModel.gregorianFull(d) : MonthModel.hebrewFull(d)));
-        other.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        head.addView(other);
-        b.addView(head);
+        TopBar.pin(head, titleView, todayBtn); // the "היום" pill, right after the title: the date after it is wider in one calendar than in the other, so a pill in the middle of the free room would move
+        Motion.pop(todayBtn, !d.equals(today) && model.reaches(today), !fresh); // today may be before the start of an event
+        String[] parts = MonthModel.dateParts(d, !heb); // the other calendar's date
+        for (int i = 0; i < 4; i++) dateParts[i].set(parts[i], dd);
+        dateRow.setContentDescription(MonthModel.dayName(d) + ", " + parts[1] + " " + parts[2] + " " + parts[3]); // spoken with "יום", as one line
+        int[] slots = slotPx[heb ? 0 : 1]; // the shown date is the other calendar's
+        boolean weekday = fits(titleView, slots, true);
+        dateParts[0].setVisibility(weekday ? View.VISIBLE : View.GONE);
+        dateDot.setVisibility(weekday ? View.VISIBLE : View.GONE);
+        int room = Ui.dpi(ctx, GAP_DP) * (weekday ? 4 : 2) + (weekday ? dotPx : 0);
+        for (int i = weekday ? 0 : 1; i < 4; i++) room += slots[i];
+        boolean below = !weekday && !fits(titleView, slots, false); // beside the date the title would be squeezed, or the date cut
+        (below ? b : head).addView(dateRow, new LinearLayout.LayoutParams(room, LinearLayout.LayoutParams.WRAP_CONTENT)); // the room is as wide as the widest date of this calendar; the date sits at its start
+        b.addView(head, below ? 0 : b.getChildCount());
         Widgets.gap(ctx, b, 14);
 
         // calendar switch (the thumb slides)
@@ -122,12 +192,10 @@ public final class DatePickerSheet {
         String[] dl = new String[5], ml = new String[5], yl = new String[5];
         for (int i = 0; i < 5; i++) {
             int o = i - 2;
-            dl[i] = day + o >= 1 && day + o <= dayCount ? model.dayText(day + o) : "";
-            ml[i] = mi + o >= 0 && mi + o < months.size() ? months.get(mi + o) : "";
-            yl[i] = model.yearText(year + o);
+            dl[i] = day + o >= 1 && day + o <= dayCount && model.dayVisible(day + o) ? model.dayText(day + o) : "";
+            ml[i] = mi + o >= 0 && mi + o < months.size() && model.monthVisible(mi + o) ? months.get(mi + o) : "";
+            yl[i] = model.yearVisible(year + o) ? model.yearText(year + o) : "";
         }
-        int dd = lastDate == null ? 0 : Integer.signum(d.compareTo(lastDate)); // wheels glide the way a jump, today or typing moved the date
-        lastDate = d;
         dayW.setLabels(dl, dd);
         monW.setLabels(ml, dd);
         yearW.setLabels(yl, dd);
@@ -135,22 +203,17 @@ public final class DatePickerSheet {
         Widgets.gap(ctx, b, 14);
 
         // quick jump
-        LinearLayout qh = Widgets.row(ctx);
-        TextView ql = Widgets.text(ctx, 13, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        TextView ql = Widgets.text(ctx, Type.SMALL, Colors.ON_SURFACE_DIM, Typeface.DEFAULT);
         ql.setText("קפיצה מהירה");
-        qh.addView(ql, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView todayBtn = pill("היום", Colors.SELECTED, Colors.WHITE, 32, 14);
-        todayBtn.setOnClickListener(v -> { model.setDate(today); refresh(); });
-        qh.addView(todayBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dpi(ctx, 32)));
-        b.addView(qh);
+        b.addView(ql);
         Widgets.gap(ctx, b, 8);
         LinearLayout jump = Widgets.row(ctx);
-        TextView back = Widgets.outline(ctx, "אחורה", Colors.WHITE, 48, 15);
+        TextView back = Widgets.outline(ctx, "אחורה", Colors.ON_SURFACE, 48, Type.BODY);
         back.setContentDescription(UNIT_NAME[unit] + " אחורה");
         back.setOnClickListener(v -> { model.jump(UNITS[unit], -1); refresh(); });
         jump.addView(back, Widgets.weight(ctx, 1, 48, 4));
         jump.addView(unitSelector(), new LinearLayout.LayoutParams(Ui.dpi(ctx, 116), Ui.dpi(ctx, 48)));
-        TextView fwd = Widgets.outline(ctx, "קדימה", Colors.WHITE, 48, 15);
+        TextView fwd = Widgets.outline(ctx, "קדימה", Colors.ON_SURFACE, 48, Type.BODY);
         fwd.setContentDescription(UNIT_NAME[unit] + " קדימה");
         fwd.setOnClickListener(v -> { model.jump(UNITS[unit], 1); refresh(); });
         jump.addView(fwd, Widgets.weight(ctx, 1, 48, 4));
@@ -158,7 +221,7 @@ public final class DatePickerSheet {
         Widgets.gap(ctx, b, 14);
 
         // typed date
-        TextView tl = Widgets.text(ctx, 13, Colors.DISABLED_TEXT, Typeface.DEFAULT);
+        TextView tl = Widgets.text(ctx, Type.SMALL, Colors.ON_SURFACE_DIM, Typeface.DEFAULT);
         tl.setText("הקלדת תאריך");
         b.addView(tl);
         Widgets.gap(ctx, b, 6);
@@ -172,11 +235,11 @@ public final class DatePickerSheet {
         Widgets.gap(ctx, b, 18);
 
         LinearLayout actions = Widgets.row(ctx);
-        TextView cancel = Widgets.outline(ctx, "ביטול", Colors.WHITE, 52);
-        cancel.setBackground(Widgets.ring(ctx, 0x00000000, Colors.DIVIDER, 26));
+        TextView cancel = Widgets.outline(ctx, "ביטול", Colors.ON_SURFACE, 52);
+        cancel.setBackground(Widgets.ring(ctx, 0x00000000, Colors.OUTLINE_VARIANT, 26));
         cancel.setOnClickListener(v -> sheet.dismiss());
         actions.addView(cancel, Widgets.weight(ctx, 1, 52, 5));
-        TextView go = pill("מעבר", Colors.ACCENT, Colors.ON_ACCENT, 52, 16);
+        TextView go = pill(title.equals(JUMP_TITLE) ? "מעבר" : "אישור", Colors.PRIMARY, Colors.ON_PRIMARY, 52, Type.TITLE);
         go.setTypeface(Typeface.DEFAULT_BOLD);
         go.setOnClickListener(v -> commit());
         actions.addView(go, Widgets.weight(ctx, 1, 52, 5));
@@ -198,16 +261,17 @@ public final class DatePickerSheet {
     private View unitSelector() {
         SwipeRow box = new SwipeRow(ctx);
         box.setOnSwipe(dir -> { unit = (unit + dir + UNITS.length) % UNITS.length; unitDir = dir; refresh(); }); // swipe or the arrows
-        box.setBackground(ringFill(Colors.BG, 0xFF2A2E38, 24));
-        box.addView(arrow(R_RIGHT, "יחידה קודמת", -1), new LinearLayout.LayoutParams(Ui.dpi(ctx, 30), LinearLayout.LayoutParams.MATCH_PARENT));
+        box.setBackground(ringFill(Colors.SURFACE, Colors.OUTLINE_VARIANT, 24));
+        box.addView(arrow(R_RIGHT, "יחידה קודמת", -1), new LinearLayout.LayoutParams(Ui.dpi(ctx, ARROW_DP), LinearLayout.LayoutParams.MATCH_PARENT));
         unitName.set(UNIT_NAME[unit], unitDir);
         unitDir = 0;
         unitName.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         box.addView(unitName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
-        box.addView(arrow(R_LEFT, "יחידה הבאה", 1), new LinearLayout.LayoutParams(Ui.dpi(ctx, 30), LinearLayout.LayoutParams.MATCH_PARENT));
+        box.addView(arrow(R_LEFT, "יחידה הבאה", 1), new LinearLayout.LayoutParams(Ui.dpi(ctx, ARROW_DP), LinearLayout.LayoutParams.MATCH_PARENT));
         return box;
     }
 
+    private static final int ARROW_DP = 34;
     private static final int R_RIGHT = com.galaxyjewishcalendar.revived.R.drawable.ic_chev_right, R_LEFT = com.galaxyjewishcalendar.revived.R.drawable.ic_chev_left;
 
     private android.graphics.drawable.Drawable ringFill(int fill, int stroke, float radiusDp) {
@@ -217,10 +281,8 @@ public final class DatePickerSheet {
     }
 
     private View arrow(int res, String description, int step) {
-        android.widget.ImageView v = new android.widget.ImageView(ctx);
-        v.setImageResource(res);
-        v.setColorFilter(Colors.GRAY);
-        v.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        android.widget.ImageView v = Widgets.symbol(ctx, res, Colors.ON_SURFACE_VARIANT, ARROW_DP, 28); // wider than the old 28 dp, with a pressed state; 48 dp does not fit beside the name
+        v.setBackground(Ui.ripple(ctx, 0x00000000, 14));
         v.setContentDescription(description);
         v.setClickable(true);
         v.setOnClickListener(x -> { unit = (unit + step + UNITS.length) % UNITS.length; unitDir = step; refresh(); });
@@ -237,7 +299,7 @@ public final class DatePickerSheet {
     private View monthStepper(String name) {
         SwipeRow box = new SwipeRow(ctx);
         box.setOnSwipe(this::stepMonth); // swipe or the arrows
-        box.setBackground(ringFill(Colors.BG, 0xFF3D424D, 14));
+        box.setBackground(ringFill(Colors.SURFACE, Colors.OUTLINE, 14));
         int key = model.year() * 100 + model.monthIndex();
         int dir = monthDir != 0 ? monthDir : lastMonthKey == Integer.MIN_VALUE ? 0 : Integer.compare(key, lastMonthKey); // wheels and typing slide the way the date moved
         monthDir = 0;
@@ -246,10 +308,10 @@ public final class DatePickerSheet {
         prev.setOnClickListener(x -> stepMonth(-1));
         android.widget.ImageView next = (android.widget.ImageView) arrow(R_LEFT, "חודש הבא", 0);
         next.setOnClickListener(x -> stepMonth(1));
-        box.addView(prev, new LinearLayout.LayoutParams(Ui.dpi(ctx, 28), LinearLayout.LayoutParams.MATCH_PARENT));
+        box.addView(prev, new LinearLayout.LayoutParams(Ui.dpi(ctx, ARROW_DP), LinearLayout.LayoutParams.MATCH_PARENT));
         monthName.set(name, dir);
         box.addView(monthName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
-        box.addView(next, new LinearLayout.LayoutParams(Ui.dpi(ctx, 28), LinearLayout.LayoutParams.MATCH_PARENT));
+        box.addView(next, new LinearLayout.LayoutParams(Ui.dpi(ctx, ARROW_DP), LinearLayout.LayoutParams.MATCH_PARENT));
         return box;
     }
 
@@ -258,13 +320,7 @@ public final class DatePickerSheet {
         return (src, st, en, dest, ds, de) -> {
             String r = dest.subSequence(0, ds).toString() + src.subSequence(st, en) + dest.subSequence(de, dest.length());
             if (ok.test(r)) return null;
-            if (Motion.enabled(ctx) && self[0] != null) {
-                float d = Ui.dp(ctx, 5);
-                EditText f = self[0];
-                f.animate().cancel();
-                f.animate().translationX(d).setDuration(45).withEndAction(() -> f.animate().translationX(-d).setDuration(60)
-                        .withEndAction(() -> f.animate().translationX(0).setDuration(45).start()).start()).start();
-            }
+            if (self[0] != null) Motion.nudge(self[0]);
             return "";
         };
     }
@@ -273,15 +329,15 @@ public final class DatePickerSheet {
         EditText e = new EditText(ctx);
         e.setText(value);
         e.setContentDescription(description);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, Type.HEADING);
         e.setTypeface(Typeface.DEFAULT_BOLD);
-        e.setTextColor(Colors.WHITE);
+        e.setTextColor(Colors.ON_SURFACE);
         e.setGravity(Gravity.CENTER);
         e.setSingleLine(true);
         e.setSelectAllOnFocus(true); // typing replaces what is there
         e.setInputType(model.mode() == Mode.HEBREW ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS : InputType.TYPE_CLASS_NUMBER); // digits only for the Gregorian calendar
         e.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        e.setBackground(ringFill(Colors.BG, 0xFF3D424D, 14));
+        e.setBackground(ringFill(Colors.SURFACE, Colors.OUTLINE, 14));
         e.setPadding(0, 0, 0, 0);
         e.setOnEditorActionListener((v, action, ev) -> { applyTyped(); return false; });
         e.setFilters(new android.text.InputFilter[] {guard(new EditText[] {e}, ok)}); // after setText: only typing is checked

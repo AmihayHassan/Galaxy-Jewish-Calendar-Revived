@@ -55,6 +55,12 @@ public final class ZmanReminderStore {
         return null;
     }
 
+    /** An Omer reminder as saved, or as it starts ({@link ZmanReminder#omerDefault}) when it was never touched. */
+    public ZmanReminder omer(long id) {
+        ZmanReminder r = get(id);
+        return r != null ? r : ZmanReminder.omerDefault(id);
+    }
+
     /** Adds a new one (its id is chosen here when it has none) or replaces the one with the same id. Returns what was saved. */
     public ZmanReminder save(ZmanReminder r) {
         synchronized (LOCK) { return saveLocked(r); }

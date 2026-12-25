@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import com.galaxyjewishcalendar.revived.Prefs;
 import com.galaxyjewishcalendar.revived.place.PlaceProvider;
+import com.galaxyjewishcalendar.revived.zmanim.RestTimes;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanReminderTimes;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
@@ -61,10 +62,13 @@ public final class Reminders {
     /** (Re)schedule the next reminder of this event, or cancel when it has none. False when Android refused the alarm. */
     public static boolean schedule(Context c, Event e) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        return am == null || set(c, am, e, nextMillis(e));
+        return am == null || set(c, am, e, nextMillis(e, place(c)));
     }
 
-    private static long nextMillis(Event e) { return e.nextReminderMillis(Today.millis(), ZoneId.systemDefault()); }
+    private static GeoLocation place(Context c) { return new PlaceProvider(c, new Prefs(c)).current(); }
+
+    /** The reminder is silent while Shabbat or a holiday is in force at the saved place (the same rule as the times-of-day reminders). */
+    private static long nextMillis(Event e, GeoLocation where) { return e.nextReminderMillis(Today.millis(), ZoneId.systemDefault(), RestTimes.in(where)); }
 
     private static boolean set(Context c, AlarmManager am, Event e, long at) {
         if (at < 0) { am.cancel(intent(c, e.id)); return true; }
@@ -127,9 +131,10 @@ public final class Reminders {
         EventStore store = new EventStore(c);
         List<Event> events;
         try { events = store.all(); } finally { store.close(); }
+        GeoLocation where = place(c);
         List<long[]> due = new ArrayList<>(); // {index, moment}
         for (int i = 0; i < events.size(); i++) {
-            long at = nextMillis(events.get(i));
+            long at = nextMillis(events.get(i), where);
             if (at >= 0) due.add(new long[] {i, at});
             else if (am != null) am.cancel(intent(c, events.get(i).id));
         }

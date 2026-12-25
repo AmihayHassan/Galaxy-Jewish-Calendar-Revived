@@ -2,7 +2,6 @@ package com.galaxyjewishcalendar.revived.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
@@ -39,11 +38,6 @@ public class TimesSheetTest extends AppDriver {
         throw new AssertionError("no sheet");
     }
 
-    private static void walk(View v, List<View> out) {
-        out.add(v);
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) walk(((ViewGroup) v).getChildAt(i), out);
-    }
-
     private Sheet sheet() { return timesSheet(); }
 
     private View nowLine() {
@@ -56,6 +50,35 @@ public class TimesSheetTest extends AppDriver {
         v.getLocationInWindow(a);
         root.getLocationInWindow(b);
         return a[1] - b[1];
+    }
+
+    @Test public void aHolidayIsNamedAboveTheDateAndAPlainDayHasNoSuchLine() {
+        com.galaxyjewishcalendar.revived.Today.use(java.time.Clock.fixed(java.time.Instant.parse("2026-09-28T09:00:00Z"), java.time.ZoneId.of("Asia/Jerusalem"))); // Chol HaMoed Sukkot
+        open(-1);
+        assertEquals("the holiday is named on the card", 1, findAll("חול המועד סוכות", false).size());
+        com.galaxyjewishcalendar.revived.Today.use(java.time.Clock.fixed(java.time.Instant.parse("2026-12-21T09:00:00Z"), java.time.ZoneId.of("Asia/Jerusalem"))); // an ordinary Monday
+        open(-1);
+        assertTrue("a plain day shows no name line", first(Sheet.class) != null && findAll("חול המועד", false).isEmpty());
+    }
+
+    @Test public void aFastDayShowsWhenItStartsAndEndsUnderItsName() {
+        com.galaxyjewishcalendar.revived.Today.use(java.time.Clock.fixed(java.time.Instant.parse("2026-09-14T09:00:00Z"), java.time.ZoneId.of("Asia/Jerusalem"))); // צום גדליה
+        open(-1);
+        assertEquals(1, findAll("כניסת הצום", false).size());
+        com.galaxyjewishcalendar.revived.Today.use(java.time.Clock.fixed(java.time.Instant.parse("2026-12-21T09:00:00Z"), java.time.ZoneId.of("Asia/Jerusalem")));
+        open(-1);
+        assertTrue("no such line on a plain day", findAll("כניסת הצום", false).isEmpty());
+    }
+
+    @Test public void candlesAndHavdalahAreInTheHeaderNotInTheList() {
+        com.galaxyjewishcalendar.revived.Today.use(java.time.Clock.fixed(java.time.Instant.parse("2026-12-25T09:00:00Z"), java.time.ZoneId.of("Asia/Jerusalem"))); // a Friday
+        open(-1);
+        assertEquals("candle lighting is said once, on the top line", 1, findAll("כניסת שבת", false).size());
+        assertTrue("no list row for it", findAll("הדלקת נרות", false).isEmpty());
+        com.galaxyjewishcalendar.revived.Today.use(java.time.Clock.fixed(java.time.Instant.parse("2026-12-26T09:00:00Z"), java.time.ZoneId.of("Asia/Jerusalem"))); // Shabbat
+        open(-1);
+        assertEquals("and so is its end", 1, findAll("צאת שבת", false).size());
+        assertTrue("the stars-out row is not relabelled", findAll("הבדלה", false).isEmpty());
     }
 
     @Test public void lateEveningStillShowsTheNowLineBeforeMidnight() {
@@ -168,13 +191,15 @@ public class TimesSheetTest extends AppDriver {
         assertEquals("closed at the end", View.GONE, details.getVisibility());
     }
 
-    @Test public void methodLineIsCentredAboveTheDate() {
+    @Test public void methodLineIsTheTitlesSubtitle() {
         open(12 * 60);
         android.widget.TextView method = null;
         for (View v : findAll("חישוב לפי שיטת אור החיים", false)) if (v instanceof android.widget.TextView && v.isShown()) method = (android.widget.TextView) v;
         assertTrue("the method line is on show\n" + dump(), method != null);
         assertEquals("centred", android.view.Gravity.CENTER, method.getGravity());
-        assertTrue("above the date line", top(method, sheet()) < top(need("2026", false, 0), sheet()));
+        assertTrue("fixed in the header, so it stays under the title when the list scrolls", method.getParent() == sheet().header());
+        View title = need("זמני היום", false, 0);
+        assertTrue("right under the title: " + top(method, sheet()) + " vs " + top(title, sheet()), top(method, sheet()) > top(title, sheet()) && top(method, sheet()) - top(title, sheet()) < Ui.dpi(activity, 40));
     }
 
     @Test public void midDayPutsTheLineBetweenPassedAndComingTimes() {

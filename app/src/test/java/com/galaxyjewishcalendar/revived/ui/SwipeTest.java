@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
-import android.view.ViewGroup;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,11 +17,6 @@ import org.robolectric.RobolectricTestRunner;
 public class SwipeTest extends AppDriver {
     private HomeScreen home;
     private SwipeCard card;
-
-    private static void walk(View v, List<View> out) {
-        out.add(v);
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) walk(((ViewGroup) v).getChildAt(i), out);
-    }
 
     private <T extends View> T first(Class<T> type, View in) {
         List<View> all = new ArrayList<>();

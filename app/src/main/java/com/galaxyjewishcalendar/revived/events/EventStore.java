@@ -14,14 +14,20 @@ import java.util.List;
 public final class EventStore extends SQLiteOpenHelper {
     private static final String TABLE = "events";
 
-    public EventStore(Context c) { super(c, "events.db", null, 1); }
+    public EventStore(Context c) { super(c, "events.db", null, 3); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE " + TABLE + " (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, start_day INTEGER NOT NULL,"
-                + " end_day INTEGER NOT NULL, start_min INTEGER NOT NULL, end_min INTEGER NOT NULL, repeat INTEGER NOT NULL, reminder INTEGER NOT NULL)");
+                + " end_day INTEGER NOT NULL, start_min INTEGER NOT NULL, end_min INTEGER NOT NULL, repeat INTEGER NOT NULL, reminder INTEGER NOT NULL,"
+                + " shabbat INTEGER NOT NULL DEFAULT 0, days INTEGER NOT NULL DEFAULT " + Event.WEEKDAYS + ")");
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { /* version 1 only; a future change must migrate with ALTER TABLE, never drop the table */ }
+    /** A change must migrate with ALTER TABLE, never drop the table. Version 2: events that already existed keep ringing on Shabbat, as they did. Version 3: the days of a repeat on chosen days. */
+    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
+        from = db.getVersion(); // read again, now inside the transaction: the update receiver may have upgraded it meanwhile
+        if (from < 2) db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN shabbat INTEGER NOT NULL DEFAULT 1");
+        if (from < 3) db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN days INTEGER NOT NULL DEFAULT " + Event.WEEKDAYS); // the old Sunday-to-Thursday repeat
+    }
 
     /** An older app version opening a newer file must not throw (the default) or the events look lost: keep the data as it is. */
     @Override public void onDowngrade(SQLiteDatabase db, int from, int to) { }
@@ -36,6 +42,8 @@ public final class EventStore extends SQLiteOpenHelper {
         v.put("end_min", e.endMin);
         v.put("repeat", e.repeat.ordinal());
         v.put("reminder", e.reminder);
+        v.put("shabbat", e.shabbat ? 1 : 0);
+        v.put("days", e.days);
         return v;
     }
 
@@ -68,10 +76,14 @@ public final class EventStore extends SQLiteOpenHelper {
             Event.Repeat[] reps = Event.Repeat.values();
             while (c.moveToNext()) {
                 int rep = c.getInt(c.getColumnIndexOrThrow("repeat"));
-                out.add(new Event(c.getLong(c.getColumnIndexOrThrow("id")), c.getString(c.getColumnIndexOrThrow("title")),
+                Event e = new Event(c.getLong(c.getColumnIndexOrThrow("id")), c.getString(c.getColumnIndexOrThrow("title")),
                         LocalDate.ofEpochDay(c.getLong(c.getColumnIndexOrThrow("start_day"))), c.getInt(c.getColumnIndexOrThrow("start_min")),
                         LocalDate.ofEpochDay(c.getLong(c.getColumnIndexOrThrow("end_day"))), c.getInt(c.getColumnIndexOrThrow("end_min")),
-                        reps[Math.max(0, Math.min(rep, reps.length - 1))], c.getInt(c.getColumnIndexOrThrow("reminder"))));
+                        reps[Math.max(0, Math.min(rep, reps.length - 1))], c.getInt(c.getColumnIndexOrThrow("reminder")));
+                e.shabbat = c.getInt(c.getColumnIndexOrThrow("shabbat")) != 0;
+                int days = c.getInt(c.getColumnIndexOrThrow("days")) & ZmanReminder.EVERY_DAY;
+                e.days = days == 0 ? Event.WEEKDAYS : days; // a repeat on no day would never happen
+                out.add(e);
             }
         }
         return out;

@@ -27,11 +27,12 @@ public class ImportFlowTest extends AppDriver {
     private void importFile(String text) {
         Uri uri = Uri.parse("content://test/file" + System.nanoTime() + ".ics");
         shadowOf(activity.getContentResolver()).registerInputStream(uri, new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
-        tapExact("עוד");
-        tap("ייבוא אירועים");
+        tapInEvents("ייבוא אירועים");
         ShadowActivity.IntentForResult picker = shadowOf(activity).getNextStartedActivityForResult();
         shadowOf(activity).receiveResult(picker.intent, Activity.RESULT_OK, new Intent().setData(uri));
         idle();
+        back(); // the events screen to the settings list
+        back(); // out of settings, to the calendar the result shows on
     }
 
     private int stored() {
@@ -46,6 +47,12 @@ public class ImportFlowTest extends AppDriver {
         importFile(ICS);
         assertEquals("duplicates are skipped", 2, stored());
         assertTrue(dump(), has("יובאו 0 אירועים") && has("2 כבר היו"));
+    }
+
+    @Test public void twoEventsThatDifferOnlyInTheirWeekdaysAreBothKept() {
+        String one = "BEGIN:VEVENT\r\nSUMMARY:gym\r\nDTSTART:20261220T090000\r\nDTEND:20261220T100000\r\nRRULE:FREQ=WEEKLY;BYDAY=SU,";
+        importFile("BEGIN:VCALENDAR\r\n" + one + "TU\r\nEND:VEVENT\r\n" + one + "WE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        assertEquals(dump(), 2, stored());
     }
 
     @Test public void aFileThatIsNotACalendarAddsNothing() {

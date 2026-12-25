@@ -4,13 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import android.view.View;
 import com.galaxyjewishcalendar.revived.Today;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -87,10 +85,16 @@ public class AppFlowTest extends AppDriver {
 
     @Test public void t06_menu_and_settings() {
         tapExact("עוד");
-        for (String l : new String[] {"מעבר לתאריך", "הגדרות", "ייצוא אירועים", "ייבוא אירועים"}) assertTrue(l + "\n" + dump(), has(l));
+        for (String l : new String[] {"לימוד יומי", "מעבר לתאריך", "הגדרות"}) assertTrue(l + "\n" + dump(), has(l));
+        assertFalse("import and export live in settings", has("ייצוא אירועים") || has("ייבוא אירועים"));
         tapExact("הגדרות");
-        assertTrue(has("תצוגת הלוח"));
+        for (String row : new String[] {"תצוגה", "שבת וחג", "מסלולי לימוד", "גיבוי ושחזור אירועים", "עדכונים", "פותח במקור על ידי", "קוד המקור זמין באתר GitHub"}) assertTrue(row + " missing from the settings list\n" + dump(), has(row));
+        tapExact("תצוגה");
+        assertTrue("calendar display missing", has("תצוגת הלוח"));
+        back();
+        tapExact("שבת וחג");
         assertTrue("candle lighting setting missing", has("הדלקת נרות בערב שבת"));
+        back();
         back();
         assertTrue(has("חודש קדימה"));
     }
@@ -195,11 +199,83 @@ public class AppFlowTest extends AppDriver {
     @Test public void t16_repeat_sheet_all_options() {
         tap("אירוע חדש");
         tapExact("חד-פעמי");
-        for (String l : new String[] {"יומי", "שבועי", "לפי לוח עברי", "לפי לוח לועזי"}) assertTrue(l, has(l));
+        for (String l : new String[] {"יומי", "ימים א–ה", "בחירת ימים", "שבועי", "לפי לוח עברי", "לפי לוח לועזי"}) assertTrue(l, has(l));
+        assertEquals("the two calendars' choices stay closed until a group is opened", 0, findAll("מדי חודש", true).size());
+        tap("לפי לוח עברי");
+        assertEquals(1, findAll("מדי חודש", true).size());
+        tap("לפי לוח לועזי");
         assertEquals(2, findAll("מדי חודש", true).size());
         assertEquals(2, findAll("מדי שנה", true).size());
         tap("שבועי");
         assertTrue("chosen repeat not shown on the form", has("שבועי"));
+    }
+
+    @Test public void t16b_sundayToThursdayIsPickedAndTheGroupOfTheCurrentChoiceOpensItself() {
+        tap("אירוע חדש");
+        tapExact("חד-פעמי");
+        tap("ימים א–ה");
+        assertTrue("the form shows the chosen repeat", has("ימים א–ה"));
+        tapExact("ימים א–ה");
+        tap("לפי לוח עברי");
+        tap("מדי חודש");
+        tapExact("חודשי · לוח עברי");
+        assertEquals("the Hebrew group holds the current choice, so it is open", 1, findAll("מדי חודש", true).size());
+        assertEquals("the Gregorian group stays closed: only the Hebrew yearly choice shows", 1, findAll("מדי שנה", true).size());
+    }
+
+    @Test public void t16c_aRepeatShowsItsSummaryTheNextStartAndTheShabbatSwitch() {
+        tap("אירוע חדש");
+        assertFalse("a one-time event has no repeat details", has("הבא:") || has("לא להתריע בשבת ובחג"));
+        tapExact("חד-פעמי");
+        tap("יומי");
+        assertTrue(dump(), has("כל יום בשעה"));
+        assertTrue("the next start", has("הבא:"));
+        assertTrue("a repeat with a reminder can be kept silent on Shabbat", has("לא להתריע בשבת ובחג"));
+        assertTrue(has("שקט מהשקיעה עד צאת"));
+        tap("לא להתריע בשבת ובחג");
+        assertTrue("allowing Shabbat asks first", has("להתריע גם בשבת ובחג?"));
+        tapExact("להישאר בלי התראה בשבת");
+        assertTrue("staying silent changes nothing", has("שקט מהשקיעה עד צאת"));
+        tap("לא להתריע בשבת ובחג");
+        tapExact("להתריע גם בשבת");
+        assertTrue(dump(), has("התזכורת תצלצל גם בשבת ובחג"));
+    }
+
+    @Test public void t16e_aRepeatHasNoEndDateAndItComesBackForAOneTimeEvent() {
+        tap("אירוע חדש");
+        tapExact("חד-פעמי");
+        tap("יומי");
+        assertTrue(dump(), has("מסתיים בשעה"));
+        tapExact("יומי");
+        tap("חד-פעמי");
+        assertTrue("a one-time event has its end date again", has("מסתיים") && !has("מסתיים בשעה"));
+    }
+
+    @Test public void t16d_aSundayToThursdayRepeatDoesNotStartOnAFriday() {
+        Today.use(Clock.fixed(Instant.parse("2026-12-18T09:00:00Z"), ZoneId.of("Asia/Jerusalem"))); // a Friday
+        launch();
+        tap("אירוע חדש");
+        tapExact("חד-פעמי");
+        tap("ימים א–ה");
+        assertTrue("the start moved to Sunday the 20th\n" + dump(), has("יום ראשון, 20"));
+    }
+
+    @Test public void t16f_choosingDaysStartsFromTheStartDayAndShowsTheChips() {
+        Today.use(Clock.fixed(Instant.parse("2026-12-18T09:00:00Z"), ZoneId.of("Asia/Jerusalem"))); // a Friday
+        launch();
+        tap("אירוע חדש");
+        tapExact("חד-פעמי");
+        tap("בחירת ימים");
+        assertTrue("only the start day is on\n" + dump(), has("יום ו בשעה") && hasExact("בחירת ימים"));
+        assertTrue("the chips are there", has("יום ג"));
+        tapExact("יום ג");
+        tapExact("יום ו");
+        assertTrue("the start moved to Tuesday the 22nd\n" + dump(), has("יום שלישי, 22"));
+        tapExact("יום ב");
+        assertTrue("a day added before it brings the start back to Monday the 21st\n" + dump(), has("יום שני, 21"));
+        tapExact("יום ב");
+        tapExact("יום ג");
+        assertTrue("no day chosen: nothing is said about them\n" + dump(), !has("אף יום") && !has("הבא:"));
     }
 
     @Test public void t17_reminder_sheet() {

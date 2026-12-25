@@ -10,6 +10,29 @@ import java.time.LocalDate;
 import org.junit.Test;
 
 public class DatePickerModelTest {
+    @Test public void anEndDateStopsAtItsStartAndShowsNothingEarlier() {
+        LocalDate start = LocalDate.of(2026, 12, 17);
+        DatePickerModel m = new DatePickerModel(Mode.GREGORIAN, LocalDate.of(2027, 12, 10));
+        m.setMin(start);
+        m.setYear(2026); // 10 December 2026 is before the start: it lands on the start day, it is not refused
+        assertEquals(start, m.date());
+        m.setDay(16);
+        assertEquals("a day before the start stays on the start", start, m.date());
+        m.setMonthIndex(10);
+        assertEquals("so does a month that ends before it", start, m.date());
+        assertFalse("the 16th is in the past", m.dayVisible(16));
+        assertTrue(m.dayVisible(17));
+        assertFalse("November has no day on or after the start", m.monthVisible(10));
+        assertTrue(m.monthVisible(11));
+        assertFalse(m.yearVisible(2025));
+        assertTrue(m.yearVisible(2026));
+        DatePickerModel h = new DatePickerModel(Mode.HEBREW, LocalDate.of(2027, 12, 10));
+        h.setMin(start);
+        h.setYear(h.year() - 1);
+        assertEquals("the same in the Hebrew calendar", start, h.date());
+        assertFalse(h.yearVisible(h.year() - 1));
+    }
+
     @Test public void parseNumbers() {
         assertEquals(15, DatePickerModel.parseNumber("טו"));
         assertEquals(15, DatePickerModel.parseNumber("ט״ו"));

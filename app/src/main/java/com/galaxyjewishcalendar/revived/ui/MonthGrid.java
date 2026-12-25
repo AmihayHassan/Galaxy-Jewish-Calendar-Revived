@@ -17,6 +17,7 @@ public final class MonthGrid extends ViewGroup {
 
     public MonthGrid(Context c) {
         super(c);
+        if (Colors.GRID_GAP != 0) setBackgroundColor(Colors.GRID_GAP);
         for (int i = 0; i < MAX_CELLS; i++) {
             CellView v = new CellView(c);
             v.setOnClickListener(x -> {

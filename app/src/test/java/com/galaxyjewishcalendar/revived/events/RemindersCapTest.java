@@ -56,7 +56,7 @@ public class RemindersCapTest {
         EventStore store = new EventStore(c);
         List<Event> all = store.all();
         store.close();
-        for (Event e : all) at[Integer.parseInt(e.title.substring(1))] = e.nextReminderMillis(System.currentTimeMillis(), java.time.ZoneId.systemDefault());
+        for (Event e : all) at[Integer.parseInt(e.title.substring(1))] = e.nextReminderMillis(System.currentTimeMillis(), java.time.ZoneId.systemDefault(), moment -> false);
         firstWaiting = at[Reminders.MAX_ARMED];
         assertTrue("a refill is set", refill > 0);
         assertTrue("and it comes before the 401st event is due", refill < firstWaiting);

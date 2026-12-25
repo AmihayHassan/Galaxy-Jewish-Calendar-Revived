@@ -2,9 +2,11 @@
 
   python tools/e2e/screens.py
 
+The app is told it is Hanukkah (debug-only `fakeDate`); the settings preview is taken in Chol HaMoed Pesach, in the Omer.
+
 Privacy rules (CONTRIBUTING.md): the phone's real place and time never appear.
  - Location permission is withheld, so the app shows its default place, Jerusalem.
- - The "now" line uses the debug-only `fakeNowMin` extra (12:30).
+ - The "now" line uses the debug-only `fakeNowMin` extra (08:30).
  - The status bar and navigation bar are cropped away.
  - Events are made-up Hebrew samples written straight into the app's database (adb cannot type Hebrew).
 Wipes the debug app's data on the phone. Needs Pillow (pip install pillow).
@@ -19,6 +21,9 @@ MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יו�
 TOP, BOTTOM = 140, 131  # status bar and navigation bar, in screen pixels (phone 1272x2772 at density 476)
 CARD_TOP = 120  # a card reaches up to the status bar: keep a sliver of the dark band above it (the clock text ends above this line) so its rounded top shows
 FAKE_NOW_MIN = 8 * 60 + 30  # early in the list, so the "now" line shows on the first screen
+TODAY = datetime.date(2026, 12, 7)  # Hanukkah
+OMER_TODAY = datetime.date(2027, 4, 27)  # the preview week 25 April - 1 May 2027: Chol HaMoed Pesach, counting the Omer
+LEARNING = "bavli,yerushalmi,mishna,nach,rambam1,chofetz_chaim,tanya,tehillim"
 
 # title, start minute, end minute, repeat (0 once, 2 weekly), reminder (3 = 15 min before, 4 = 1 hour before)
 SAMPLES = [("הליכת בוקר בטיילת", 8 * 60, 9 * 60, 2, 3), ("פגישה עם רופא המשפחה", 9 * 60 + 30, 10 * 60 + 15, 0, 3), ("ארוחת שישי אצל סבתא", 18 * 60, 21 * 60, 2, 4)]
@@ -27,7 +32,9 @@ SAMPLES = [("הליכת בוקר בטיילת", 8 * 60, 9 * 60, 2, 3), ("פגי�
 REMINDERS = [
     {"id": 1, "key": "candles", "after": False, "min": 10, "days": 127, "shabbat": False, "on": True, "once": False, "date": 0, "note": ""},
     {"id": 2, "key": "tzeit", "after": True, "min": 5, "days": 127, "shabbat": False, "on": True, "once": False, "date": 0, "note": "תפילת ערבית"},
-    {"id": 3, "key": "shkia", "after": False, "min": 30, "days": 31, "shabbat": False, "on": True, "once": False, "date": 0, "note": "תפילת מנחה"},
+    # the built-in Omer pair (fixed ids): the evening one on, on Shabbat too; the morning make-up off
+    {"id": 0x20000001, "key": "tzeit", "after": True, "min": 0, "days": 127, "shabbat": True, "on": True, "once": False, "date": 0, "note": ""},
+    {"id": 0x20000002, "key": "netz", "after": True, "min": 120, "days": 127, "shabbat": False, "on": False, "once": False, "date": 0, "note": ""},
 ]
 
 
@@ -43,7 +50,8 @@ def shot(name, top=TOP):
     print("saved", name, im.size)
 
 
-def launch(extra=""):
+def launch(day=TODAY):
+    extra = f"--es fakeDate {day}T08:30 --ei fakeNowMin {FAKE_NOW_MIN}"
     sh("input keyevent KEYCODE_WAKEUP")  # the phone must already be unlocked: a lock screen cannot be passed from here
     sh(f"am force-stop {PKG}")
     sh(f"am start -n {PKG}/com.galaxyjewishcalendar.revived.MainActivity {extra}")
@@ -88,15 +96,23 @@ def seed(friday):
     put_prefs(tmp, "local", f'<long name="lat" value="{bits(31.7683)}" />' + f'<long name="lon" value="{bits(35.2137)}" />'
               + '<float name="elev" value="780.0" /><string name="placeName">ירושלים</string>')
     put_prefs(tmp, "settings", f'<string name="zmanReminders">{escape(json.dumps(REMINDERS, ensure_ascii=False), {chr(34): "&quot;"})}</string>'
-              + f'<long name="zmanReminderNextId" value="{len(REMINDERS) + 1}" />')
+              + f'<long name="zmanReminderNextId" value="4" />' + f'<string name="learnShow">{LEARNING}</string>')
 
 
 def main():
+    sh("settings put global heads_up_notifications_enabled 0")  # a reminder dated before the phone's clock rings at once and would cover the screen
+    try:
+        retake()
+    finally:
+        sh("settings put global heads_up_notifications_enabled 1")
+
+
+def retake():
     os.makedirs(OUT, exist_ok=True)
-    today = datetime.date.today()
+    today = TODAY
     friday = today - datetime.timedelta(days=(today.weekday() - 4) % 7)  # the Friday on or before today
     seed(friday)
-    launch(f"--ei fakeNowMin {FAKE_NOW_MIN}")
+    launch()
     wait("זמני היום", timeout=10)
     assert not has("מיקום", exact=True), "a permission dialog is on screen"
     tap(f"{friday.day} ב{MONTHS[friday.month - 1]} {friday.year}")  # select that Friday (its cell description holds the date)
@@ -112,7 +128,8 @@ def main():
     wait("אירוע חדש")
     back()
     wait("חודש קדימה")
-    tap("היום", exact=True)  # today, so the times page has its "now" line
+    if has("היום", exact=True):  # back to today, so the times page has its "now" line
+        tap("היום", exact=True)
     time.sleep(0.5)
     tap("זמני היום", exact=True)
     wait("עכשיו")
@@ -128,16 +145,21 @@ def main():
     back()
     wait("חודש קדימה")
     tap("עוד", exact=True)
+    tap("לימוד יומי", exact=True)
+    wait("דף יומי בבלי")
+    shot("learning", CARD_TOP)
+    launch(OMER_TODAY)
+    tap("עוד", exact=True)
     tap("הגדרות", exact=True)
+    tap("תצוגה, ")  # the page with the live week preview
     wait("תצוגת הלוח")
     shot("settings")
-    for _ in range(3):  # the reminders row sits below the first screen
-        lib.swipe(636, 2000, 636, 800, 400)
-    tap("תזכורות לזמני היום")
+    launch()  # back to Hanukkah
+    tap("עוד", exact=True)
+    tap("הגדרות", exact=True)
+    tap("תזכורות לזמני היום, ")
     wait("תזכורת חדשה")
     shot("reminders")
-    back()
-    back()
     sh(f"am force-stop {PKG}")
 
 

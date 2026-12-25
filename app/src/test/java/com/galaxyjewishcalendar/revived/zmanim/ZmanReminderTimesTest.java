@@ -8,7 +8,6 @@ import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.TimeZone;
 import org.junit.Test;
 
 /** 2026-12-04 is a Friday, 12-05 Shabbat, 12-06 Sunday. */
@@ -159,8 +158,8 @@ public class ZmanReminderTimesTest {
 
     @Test public void theHebrewDateTurnsAtSunset() {
         LocalDate d = LocalDate.of(2026, 12, 8);
-        assertTrue("the evening belongs to the next Hebrew day", ZmanReminderTimes.afterSunset(zman(d, "tzeit") + 5 * 60000L, d, JERUSALEM));
-        assertTrue("the morning does not", !ZmanReminderTimes.afterSunset(zman(d, "netz"), d, JERUSALEM));
+        assertTrue("the evening belongs to the next Hebrew day", RestTimes.afterSunset(zman(d, "tzeit") + 5 * 60000L, d, JERUSALEM));
+        assertTrue("the morning does not", !RestTimes.afterSunset(zman(d, "netz"), d, JERUSALEM));
     }
 
     @Test public void noDaysChosenMeansNoReminder() {
@@ -185,5 +184,43 @@ public class ZmanReminderTimesTest {
             long at = ZmanReminderTimes.next(tzeit5(ZmanReminder.EVERY_DAY, false), now, JERUSALEM, 18);
             assertTrue("day " + day, at > now && at - now < 3 * 86400000L);
         }
+    }
+
+    private static LocalDateTime local(long t) { return java.time.Instant.ofEpochMilli(t).atZone(IL).toLocalDateTime(); }
+
+    private static java.util.List<LocalDate> omerRings(long id, boolean shabbat) {
+        ZmanReminder r = new ZmanReminder(id, id == ZmanReminder.OMER_EVENING ? "tzeit" : "netz", true, id == ZmanReminder.OMER_EVENING ? 0 : 120, ZmanReminder.EVERY_DAY, shabbat, true);
+        long from = LocalDate.of(2026, 12, 1).atStartOfDay(IL).toInstant().toEpochMilli();
+        long until = LocalDate.of(2027, 7, 1).atStartOfDay(IL).toInstant().toEpochMilli();
+        java.util.List<LocalDate> days = new java.util.ArrayList<>();
+        for (long at : ZmanReminderTimes.upcoming(r, from, 60, until, JERUSALEM, 18)) days.add(local(at).toLocalDate());
+        return days;
+    }
+
+    /** 2027: Pesach is Thursday 22 April (15 Nisan), Shavuot Friday 11 June; so the count runs from the evening of 22 April to that of 9 June. */
+    @Test public void theOmerRemindersRingThroughTheCountAndOnlyThen() {
+        java.util.List<LocalDate> evening = omerRings(ZmanReminder.OMER_EVENING, true);
+        assertEquals("all 49 nights", 49, evening.size());
+        assertEquals("the night that starts day 1", LocalDate.of(2027, 4, 22), evening.get(0));
+        assertEquals("the night that starts day 49", LocalDate.of(2027, 6, 9), evening.get(48));
+        java.util.List<LocalDate> morning = omerRings(ZmanReminder.OMER_MORNING, true);
+        assertEquals(49, morning.size());
+        assertEquals("the morning of day 1", LocalDate.of(2027, 4, 23), morning.get(0));
+        assertEquals("the morning of day 49", LocalDate.of(2027, 6, 10), morning.get(48));
+    }
+
+    @Test public void theOmerReminderIsSilentOnShabbatByItsEveningAndRingsWhenShabbatEnds() {
+        java.util.List<LocalDate> evening = omerRings(ZmanReminder.OMER_EVENING, false);
+        assertTrue("Friday night is Shabbat", !evening.contains(LocalDate.of(2027, 4, 23)));
+        assertTrue("Motzaei Shabbat rings", evening.contains(LocalDate.of(2027, 4, 24)));
+        assertTrue("the night of the seventh day of Pesach", !evening.contains(LocalDate.of(2027, 4, 27)));
+        assertTrue("Yom HaAtzmaut's night is a weekday", evening.contains(LocalDate.of(2027, 5, 11)));
+        assertTrue("no Shabbat morning", !omerRings(ZmanReminder.OMER_MORNING, false).contains(LocalDate.of(2027, 4, 24)));
+    }
+
+    @Test public void afterShavuotTheOmerReminderWaitsForNextYear() {
+        long after = LocalDate.of(2027, 6, 11).atStartOfDay(IL).toInstant().toEpochMilli();
+        ZmanReminder r = ZmanReminder.omerDefault(ZmanReminder.OMER_EVENING).withOn(true);
+        assertEquals("the evening of 15 Nisan 5788", LocalDate.of(2028, 4, 11), local(ZmanReminderTimes.next(r, after, JERUSALEM, 18)).toLocalDate());
     }
 }

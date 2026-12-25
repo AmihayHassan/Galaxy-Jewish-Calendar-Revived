@@ -4,13 +4,13 @@
 
 ## Supported versions
 
-Only the latest release gets fixes. The app is in beta (0.x).
+Only the latest release gets fixes.
 
 ## Reporting a vulnerability
 
 Please do not open a public issue for a security problem. Use GitHub's private reporting instead: open the **Security** tab of this repository, choose **Report a vulnerability**, and describe what you found, the Android version and how to reproduce it. This is a one-person project, so replies are on a best-effort basis; a fix ships as a new release.
 
-What counts: anything that lets another app or person read or change the app's data, trigger notifications or alarms they should not, run code, or tamper with the release APK or its signature. The app has no account and no server; its only network use is the update check, one request to the GitHub releases API when you press the button or, if you chose so, when the app opens.
+What counts: anything that lets another app or person read or change the app's data, trigger notifications or alarms they should not, run code, or tamper with the release APK or its signature. The app has no account and no server; it goes online only for the update check (a request to the GitHub releases API when you press the button or, if you chose so, at most once a day when the app opens) and to load the GitHub profile pictures shown in Settings (kept for a week).
 
 Release APKs are built only by GitHub Actions from a version tag and come with a `SHA256SUMS.txt` file.
 
@@ -26,13 +26,13 @@ Release APKs are built only by GitHub Actions from a version tag and come with a
 
 ### גרסאות נתמכות
 
-רק הגרסה האחרונה מקבלת תיקונים. האפליקציה בבטא (0.x).
+רק הגרסה האחרונה מקבלת תיקונים.
 
 ### דיווח על פגיעות
 
 אנא אל תפתחו issue ציבורי על בעיית אבטחה. השתמשו בדיווח הפרטי של GitHub: בלשונית **Security** של המאגר בחרו **Report a vulnerability** וכתבו מה מצאתם, באיזו גרסת אנדרואיד ואיך משחזרים. זה פרויקט של אדם אחד, ולכן התגובה היא ככל האפשר; תיקון יוצא כגרסה חדשה.
 
-מה נחשב: כל דבר שמאפשר לאפליקציה או לאדם אחר לקרוא או לשנות את נתוני האפליקציה, להפעיל התראות או שעוני עצר שלא אמורים לפעול, להריץ קוד, או לשבש את ה־APK של הגרסה או את החתימה שלו. באפליקציה אין חשבון ושרת, והשימוש היחיד ברשת הוא בדיקת העדכון: בקשה אחת ל־API של הגרסאות ב־GitHub כשלוחצים על הכפתור או, אם בחרתם כך, כשהאפליקציה נפתחת.
+מה נחשב: כל דבר שמאפשר לאפליקציה או לאדם אחר לקרוא או לשנות את נתוני האפליקציה, להפעיל התראות או שעוני עצר שלא אמורים לפעול, להריץ קוד, או לשבש את ה־APK של הגרסה או את החתימה שלו. באפליקציה אין חשבון ושרת, והיא יוצאת לרשת רק לבדיקת העדכון (בקשה ל־API של הגרסאות ב־GitHub כשלוחצים על הכפתור או, אם בחרתם כך, פעם ביום לכל היותר כשהאפליקציה נפתחת) ולטעינת תמונות הפרופיל ב־GitHub שמוצגות בהגדרות (נשמרות לשבוע).
 
 ה־APK של כל גרסה נבנה רק ב־GitHub Actions מתג גרסה ומגיע עם קובץ `SHA256SUMS.txt`.
 

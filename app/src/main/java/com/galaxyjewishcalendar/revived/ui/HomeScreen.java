@@ -15,8 +15,13 @@ import android.widget.TextView;
 import com.galaxyjewishcalendar.revived.Prefs;
 import com.galaxyjewishcalendar.revived.R;
 import com.galaxyjewishcalendar.revived.Today;
+import com.galaxyjewishcalendar.revived.events.ZmanReminderText;
+import com.galaxyjewishcalendar.revived.zmanim.RestTimes;
 import com.galaxyjewishcalendar.revived.calendar.HolidayInfo;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel;
+import com.galaxyjewishcalendar.revived.zmanim.RestTimes;
+import com.galaxyjewishcalendar.revived.calendar.Omer;
+import com.galaxyjewishcalendar.revived.calendar.WeekPortion;
 import com.galaxyjewishcalendar.revived.calendar.MonthModel.Mode;
 import com.galaxyjewishcalendar.revived.calendar.ShabbatLine;
 import com.galaxyjewishcalendar.revived.zmanim.MomentTimes;
@@ -28,6 +33,8 @@ public final class HomeScreen extends LinearLayout {
     /** Screens and sheets that come in later phases. */
     public interface Host {
         void openTimes();
+        /** The Omer card of the selected day. */
+        void openOmer();
         void openEvents();
         void openMenu();
         void openNew();
@@ -38,13 +45,28 @@ public final class HomeScreen extends LinearLayout {
         java.util.List<com.galaxyjewishcalendar.revived.events.Event> allEvents();
     }
 
+    private static final float PILL_OVER_DP = 7.5f; // how far the portion pill reaches above the card's top edge
+    private static final int PLUS_DP = 56; // the "+" button, a 32 dp glyph inside
+    private static final int PLUS_R_DP = 52; // its corner circle (see DESIGN.md, Layout): 8 dp more than the sheets' 44, because the portion tab takes the top edge and its foot must clear the button
+    private LinearLayout.LayoutParams plusP;
+    private OmerBadge omer;
+    private static final int MIN_TOP_DP = 22; // the card's top padding at the least
+    private static final float PILL_FLARE_DP = 6; // the curve at each foot of the pill, where it meets the card's border
     private final Context ctx;
     private final Prefs prefs;
     private Host host;
     private GeoLocation place = new GeoLocation("Jerusalem", 31.7683, 35.2137, 780, java.time.ZoneId.systemDefault()); // placeholder until the place screen
 
     private Mode mode;
-    private LocalDate today = Today.date(), selected = today, anchor;
+    private LocalDate today = Today.date(), selected = today, anchor; // today: the day the grid marks
+    private LocalDate civil = today; // the clock's own date: the Hebrew one is already ahead of it from nightfall to midnight
+    private boolean night;
+    private final Runnable turn = this::refreshToday; // at nightfall and at midnight, with the app open
+
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(turn); // a screen that was replaced must not stay in memory until tonight
+        super.onDetachedFromWindow();
+    }
     private int lastTier = -1;
     private long lastNav;
 
@@ -71,9 +93,12 @@ public final class HomeScreen extends LinearLayout {
     private boolean fading;                     // a mode-switch fade is running: the grid still shows the old model
     private MonthGrid grid, peek; // peek = the neighbour month during a swipe; they swap roles when a swipe commits
     private CellStyle style;
-    private final TextView names, heb, greg, momentLabel, momentTime;
-    private final LinearLayout momentRow, dateBlock;
-    private final ImageView momentChevron;
+    private final TextView names, heb, greg;
+    private final LinearLayout dateBlock;
+    private final MomentLine moment; // the day's start or end; a fast day has both, side by side
+    private int pillWanted = -1; // 1 the pill is (or is becoming) shown, 0 hidden, -1 not decided yet
+    private final SlideLabel pill; // the week's Torah portion, at the top of the card
+
     private final LinearLayout eventRow;
     private final TextView eventTitle, eventTime, eventMore;
 
@@ -84,7 +109,8 @@ public final class HomeScreen extends LinearLayout {
         mode = prefs.gregorian() ? Mode.GREGORIAN : Mode.HEBREW;
         anchor = MonthModel.monthStart(mode, today);
         setOrientation(VERTICAL);
-        setBackgroundColor(Colors.BG);
+        setBackgroundColor(Colors.SURFACE);
+        setWillNotDraw(false); // onDraw: the high-contrast sheet under the grid and the card
 
         // ---- top bar: switch | today | icons (today is centred between the two groups)
         LinearLayout bar = new LinearLayout(c);
@@ -96,44 +122,34 @@ public final class HomeScreen extends LinearLayout {
         LinearLayout start = new LinearLayout(c);
         start.setGravity(Gravity.CENTER_VERTICAL);
         bar.addView(start, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        modeSwitch = new Segmented(c, new String[] {"עברי", "לועזי"}, 30, 13, 3, true, Motion.TOGGLE);
+        modeSwitch = new Segmented(c, new String[] {"עברי", "לועזי"}, 30, Type.SMALL, 3, true, Motion.TOGGLE);
         modeSwitch.select(mode == Mode.HEBREW ? 0 : 1, false);
         modeSwitch.setOnPick(i -> setMode(i == 0 ? Mode.HEBREW : Mode.GREGORIAN));
         start.addView(modeSwitch);
 
-        todayBtn = new TextView(c);
-        todayBtn.setText("היום");
-        todayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        todayBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        todayBtn.setGravity(Gravity.CENTER);
-        todayBtn.setMinHeight(Ui.dpi(c, 36));
-        todayBtn.setPadding(Ui.dpi(c, 13), 0, Ui.dpi(c, 13), 0);
-        todayBtn.setTextColor(Colors.ON_ACCENT);
-        todayBtn.setBackground(Ui.round(c, Colors.ACCENT, 18));
-        todayBtn.setContentDescription("חזרה להיום");
-        todayBtn.setOnClickListener(v -> goToday());
-        bar.addView(todayBtn, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dpi(c, 36)));
+        todayBtn = Widgets.todayPill(c, 48, this::goToday);
+        bar.addView(todayBtn, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dpi(c, 48)));
 
         LinearLayout end = new LinearLayout(c);
         end.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         bar.addView(end, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        end.addView(iconButton(R.drawable.ic_times, "זמני היום", 44, Colors.WHITE, v -> host().openTimes()));
-        end.addView(iconButton(R.drawable.ic_events, "אירועי היום", 44, Colors.WHITE, v -> host().openEvents()));
-        end.addView(iconButton(R.drawable.ic_more, "עוד", 44, Colors.WHITE, v -> host().openMenu()));
+        end.addView(iconButton(R.drawable.ic_times, "זמני היום", 48, Colors.ON_SURFACE, v -> host().openTimes()));
+        end.addView(iconButton(R.drawable.ic_events, "אירועי היום", 48, Colors.ON_SURFACE, v -> host().openEvents()));
+        end.addView(iconButton(R.drawable.ic_more, "עוד", 48, Colors.ON_SURFACE, v -> host().openMenu()));
 
         // ---- month / year bar
         LinearLayout nav = new LinearLayout(c);
         nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.setPadding(Ui.dpi(c, 8), Ui.dpi(c, 14), Ui.dpi(c, 8), Ui.dpi(c, 10));
         addView(nav, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        nav.addView(iconButton(R.drawable.ic_chev2_right, "שנה אחורה", 44, Colors.WHITE, v -> shiftYear(-1)));
-        nav.addView(iconButton(R.drawable.ic_chev_right, "חודש אחורה", 44, Colors.WHITE, v -> shiftMonth(-1)));
+        nav.addView(iconButton(R.drawable.ic_chev2_right, "שנה אחורה", 48, Colors.ON_SURFACE, v -> shiftYear(-1)));
+        nav.addView(iconButton(R.drawable.ic_chev_right, "חודש אחורה", 48, Colors.ON_SURFACE, v -> shiftMonth(-1)));
         monthBtn = titleButton();
         yearBtn = titleButton();
         nav.addView(monthBtn, titleParams());
         nav.addView(yearBtn, titleParams());
-        nav.addView(iconButton(R.drawable.ic_chev_left, "חודש קדימה", 44, Colors.WHITE, v -> shiftMonth(1)));
-        nav.addView(iconButton(R.drawable.ic_chev2_left, "שנה קדימה", 44, Colors.WHITE, v -> shiftYear(1)));
+        nav.addView(iconButton(R.drawable.ic_chev_left, "חודש קדימה", 48, Colors.ON_SURFACE, v -> shiftMonth(1)));
+        nav.addView(iconButton(R.drawable.ic_chev2_left, "שנה קדימה", 48, Colors.ON_SURFACE, v -> shiftYear(1)));
 
         // ---- weekday row + grid
         LinearLayout body = new LinearLayout(c);
@@ -143,14 +159,13 @@ public final class HomeScreen extends LinearLayout {
 
         LinearLayout wd = new LinearLayout(c);
         wd.setBackgroundColor(Colors.BAR);
-        String[] letters = {"א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"};
         for (int i = 0; i < 7; i++) {
             TextView t = new TextView(c);
-            t.setText(letters[i]);
+            t.setText(ZmanReminderText.dayLetter(i));
             t.setGravity(Gravity.CENTER);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, Type.BODY);
             t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            t.setTextColor(i == 5 ? Colors.FRIDAY_HEADER : i == 6 ? Colors.SATURDAY_HEADER : Colors.GRAY);
+            t.setTextColor(i == 5 ? Colors.FRIDAY_HEADER : i == 6 ? Colors.SATURDAY_HEADER : Colors.ON_SURFACE_DIM);
             t.setPadding(0, Ui.dpi(c, 6), 0, Ui.dpi(c, 6));
             t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); // each day cell already says its weekday
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1);
@@ -179,13 +194,41 @@ public final class HomeScreen extends LinearLayout {
         GradientDrawable cardBg = new GradientDrawable();
         float r = Ui.dp(c, 24);
         cardBg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
-        cardBg.setColor(Colors.CARD);
-        cardBg.setStroke(Ui.dpi(c, 1), Colors.DIVIDER);
+        cardBg.setColor(Colors.SURFACE_CONTAINER);
+        cardBg.setStroke(Ui.dpi(c, 1), Colors.OUTLINE_VARIANT);
         card.setBackground(cardBg);
-        card.setPadding(Ui.dpi(c, 20), Ui.dpi(c, 16), Ui.dpi(c, 20), Ui.dpi(c, 22));
+        card.setPadding(Ui.dpi(c, 20), Ui.dpi(c, MIN_TOP_DP), Ui.dpi(c, 20), Ui.dpi(c, 22)); // the top has room for the lower part of the portion pill (it grows with the pill, see cardHost)
         card.setClipToPadding(false);
         card.setClipChildren(false); // the next-event row slides up from below its slot
-        addView(card, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        // The pill sits on the card's top edge, PILL_OVER_DP over the border and the rest in the card's top padding, which follows the pill's height (a large font makes it taller).
+        FrameLayout cardHost = new FrameLayout(c) {
+            @Override protected void onMeasure(int w, int h) {
+                pill.measure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED);
+                int top = Math.max(Ui.dpi(ctx, MIN_TOP_DP), pill.getMeasuredHeight() - Ui.dpi(ctx, PILL_OVER_DP) + Ui.dpi(ctx, 2));
+                if (card.getPaddingTop() != top) card.setPadding(card.getPaddingLeft(), top, card.getPaddingRight(), card.getPaddingBottom());
+                int plusTop = Math.max(Ui.dpi(ctx, PLUS_R_DP - PLUS_DP / 2), top - Ui.dpi(ctx, 2) + Ui.dpi(ctx, 3)); // the corner circle; but never up into the portion tab (3 dp clear), which a large font makes taller
+                plusP.topMargin = plusTop - top;
+                super.onMeasure(w, h);
+            }
+
+            @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                pill.offsetTopAndBottom(-Ui.dpi(ctx, PILL_OVER_DP)); // over the card edge, the rest inside it
+            }
+        };
+        cardHost.setClipChildren(false);
+        setClipChildren(false); // a child is clipped by its parent's flag: the card (and the pill over its edge) must be allowed past its own bounds
+        cardHost.addView(card, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        addView(cardHost, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        pill = new SlideLabel(c, Type.BODY, Colors.PRIMARY_TEXT).regular().wrapping().quick(); // one line: the old text slides out and the new one in, and the pill follows the text's width
+        // a tab of the card: its colour, outlined only above the edge, flared into the card's border (the middle of that 1 dp line is 0.5 dp below the edge)
+        pill.setBackground(new EdgeBadgeBackground(Colors.SURFACE_CONTAINER, Colors.OUTLINE_VARIANT, Ui.dp(c, 1), Ui.dp(c, PILL_OVER_DP + 0.5f), Ui.dp(c, PILL_FLARE_DP)));
+        pill.setPadding(Ui.dpi(c, 14 + PILL_FLARE_DP), Ui.dpi(c, 4), Ui.dpi(c, 14 + PILL_FLARE_DP), Ui.dpi(c, 4)); // the flares take the extra side room
+        pill.setVisibility(INVISIBLE); // a week without a portion (a festival) has no pill; it rises in and sinks out
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        pp.leftMargin = pp.rightMargin = Ui.dpi(c, 24); // a long name (three Shabbatot at once) ends in an ellipsis before it reaches the card's rounded corners
+        cardHost.addView(pill, pp);
 
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.TOP);
@@ -194,67 +237,69 @@ public final class HomeScreen extends LinearLayout {
         dateBlock = new LinearLayout(c);
         dateBlock.setOrientation(VERTICAL);
         dateBlock.setClickable(true);
+        dateBlock.setBackground(Ui.ripple(c, 0x00000000, 16)); // the whole block opens the times: it answers a press
+        dateBlock.setPadding(Ui.dpi(c, 12), 0, Ui.dpi(c, 12), Ui.dpi(c, 5)); // room round the text inside that press highlight; the margins below take it back so the text stays where it was
         dateBlock.setOnClickListener(v -> host().openTimes());
-        row.addView(dateBlock, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams dateP = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1);
+        dateP.setMarginStart(-Ui.dpi(c, 12));
+        // no room above: the portion tab ends 2 dp over the text, and a highlight under it would show as a trimmed shape
+        dateP.bottomMargin = -Ui.dpi(c, 5); // it ends 3 dp above the next-event row, the gap between rows of the times list
+        dateP.setMarginEnd(Ui.dpi(c, 12)); // and the highlight stops short of the "+"
+        row.addView(dateBlock, dateP);
 
-        names = Widgets.text(ctx, 15, Colors.kindTint(""), Typeface.create("sans-serif-medium", Typeface.BOLD));
+        names = Widgets.text(ctx, Type.BODY, Colors.kindTint(""), Typeface.create("sans-serif-medium", Typeface.BOLD));
         names.setMinLines(ctx.getResources().getConfiguration().fontScale >= 1.5f ? 2 : 1); // the slot never changes height
-        heb = Widgets.text(ctx, 24, Colors.WHITE, Typeface.DEFAULT_BOLD);
-        greg = Widgets.text(ctx, 14, Colors.GRAY, Typeface.DEFAULT);
+        heb = Widgets.text(ctx, Type.XLARGE, Colors.ON_SURFACE, Typeface.DEFAULT_BOLD);
+        greg = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE_DIM, Typeface.DEFAULT);
         dateBlock.addView(names);
         dateBlock.addView(heb);
         dateBlock.addView(greg);
 
-        momentRow = new LinearLayout(c);
-        momentRow.setGravity(Gravity.CENTER_VERTICAL);
-        momentRow.setMinimumHeight(Ui.dpi(c, 32)); // reserved even on days without a line, so nothing jumps
-        momentLabel = Widgets.text(ctx, 16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
-        momentTime = Widgets.text(ctx, 16, Colors.LINE, Typeface.create("sans-serif-medium", Typeface.BOLD));
-        momentTime.setTextDirection(View.TEXT_DIRECTION_LTR);
-        momentTime.setPadding(0, 0, Ui.dpi(c, 6), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
-        momentChevron = new ImageView(c);
-        momentChevron.setImageResource(R.drawable.ic_chev_left);
-        momentChevron.setColorFilter(Colors.LINE);
-        momentChevron.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        momentRow.addView(momentLabel);
-        momentRow.addView(momentTime);
-        momentRow.addView(momentChevron, new LinearLayout.LayoutParams(Ui.dpi(c, 18), Ui.dpi(c, 18)));
-        LayoutParams mp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        moment = new MomentLine(c);
+        LayoutParams mp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         mp.topMargin = Ui.dpi(c, 4);
-        dateBlock.addView(momentRow, mp);
+        dateBlock.addView(moment.row, mp);
 
         ImageView plus = new ImageView(c);
         plus.setImageResource(R.drawable.ic_plus);
-        plus.setColorFilter(Colors.ON_ACCENT);
-        plus.setScaleType(ImageView.ScaleType.CENTER);
-        plus.setBackground(Ui.ripple(c, Colors.ACCENT, 18));
+        plus.setColorFilter(Colors.ON_PRIMARY);
+        plus.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        plus.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12)); // a 32 dp plus in the 56 dp button
+        plus.setBackground(Ui.ripple(c, Colors.PRIMARY, 18));
         plus.setContentDescription("אירוע חדש");
         plus.setClickable(true);
         Ui.press(plus);
         plus.setOnClickListener(v -> host().openNew());
-        row.addView(plus, new LinearLayout.LayoutParams(Ui.dpi(c, 56), Ui.dpi(c, 56)));
+        plusP = new LinearLayout.LayoutParams(Ui.dpi(c, PLUS_DP), LayoutParams.WRAP_CONTENT);
+        plusP.setMarginEnd(Ui.dpi(c, PLUS_R_DP - PLUS_DP / 2 - 20)); // the card pads its content by 20 dp; the circle's centre is PLUS_R_DP from the side (the top margin follows the card's top padding, see cardHost)
+        LinearLayout corner = new LinearLayout(c); // the "+" and, free under it, the Omer
+        corner.setOrientation(VERTICAL);
+        corner.addView(plus, new LinearLayout.LayoutParams(Ui.dpi(c, PLUS_DP), Ui.dpi(c, PLUS_DP)));
+        omer = new OmerBadge(c, () -> host().openOmer());
+        corner.addView(omer, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        row.addView(corner, plusP);
 
         // next-event row: slot is always reserved (invisible without events) so the card never changes height
         eventRow.setGravity(Gravity.CENTER_VERTICAL);
         eventRow.setMinimumHeight(Ui.dpi(c, 48));
         eventRow.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 6), Ui.dpi(c, 12), Ui.dpi(c, 6));
-        eventRow.setBackground(Ui.ripple(c, Colors.BAR, 12));
+        eventRow.setBackground(Ui.ripple(c, Colors.SURFACE_CONTAINER_HIGH, 12));
         eventRow.setClickable(true);
         eventRow.setOnClickListener(v -> host().openEvents());
         View stripe = new View(c);
-        stripe.setBackground(Ui.round(c, 0xFF8DBBF5, 2));
+        stripe.setBackground(Ui.round(c, Colors.PRIMARY, 2));
         eventRow.addView(stripe, new LinearLayout.LayoutParams(Ui.dpi(c, 4), LayoutParams.MATCH_PARENT));
-        eventTitle = Widgets.text(ctx, 15, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        eventTitle = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE, Typeface.create("sans-serif-medium", Typeface.NORMAL));
         eventTitle.setSingleLine(true);
         eventTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         eventTitle.setPadding(Ui.dpi(c, 10), 0, Ui.dpi(c, 10), 0);
         eventRow.addView(eventTitle, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        eventTime = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
+        eventTime = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
         eventTime.setTextDirection(View.TEXT_DIRECTION_LTR);
         eventTime.setFontFeatureSettings("tnum");
         eventRow.addView(eventTime);
-        eventMore = Widgets.text(ctx, 13, Colors.ON_ACCENT, Typeface.create("sans-serif-medium", Typeface.BOLD));
-        eventMore.setBackground(Ui.round(c, Colors.ACCENT, 11));
+        eventMore = Widgets.text(ctx, Type.SMALL, Colors.ON_PRIMARY, Typeface.create("sans-serif-medium", Typeface.BOLD));
+        eventMore.setBackground(Ui.round(c, Colors.PRIMARY, 11));
         eventMore.setPadding(Ui.dpi(c, 9), Ui.dpi(c, 2), Ui.dpi(c, 9), Ui.dpi(c, 2));
         LinearLayout.LayoutParams moreP = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         moreP.setMarginStart(Ui.dpi(c, 8));
@@ -289,7 +334,8 @@ public final class HomeScreen extends LinearLayout {
         ImageView v = new ImageView(ctx);
         v.setImageResource(res);
         v.setColorFilter(tint);
-        v.setScaleType(ImageView.ScaleType.CENTER);
+        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        v.setPadding(Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8)); // a 32 dp symbol in the 48 dp target: the thin Material strokes stay easy to see
         v.setContentDescription(description);
         v.setBackground(Ui.ripple(ctx, 0x00000000, 24));
         v.setClickable(true);
@@ -301,11 +347,13 @@ public final class HomeScreen extends LinearLayout {
 
     private TextView titleButton() {
         TextView t = new TextView(ctx);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, Type.HEADING);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        t.setTextColor(Colors.WHITE);
+        t.setTextColor(Colors.ON_SURFACE);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.ripple(ctx, Colors.CARD, 18));
+        t.setMaxLines(1);
+        t.setAutoSizeTextTypeUniformWithConfiguration(Type.BODY, Type.HEADING, 1, TypedValue.COMPLEX_UNIT_SP); // shrinks to fit the pill (a big font setting never cuts the year)
+        t.setBackground(Ui.ripple(ctx, Colors.SURFACE_CONTAINER, 18));
         t.setClickable(true);
         t.setOnClickListener(v -> host().openPicker());
         return t;
@@ -322,29 +370,53 @@ public final class HomeScreen extends LinearLayout {
         if (m == mode) return;
         mode = m;
         prefs.setGregorian(m == Mode.GREGORIAN);
+        readClock(); // after nightfall the two modes mark different days
         anchor = MonthModel.monthStart(mode, selected);
         modeSwitch.select(m == Mode.HEBREW ? 0 : 1, true);
         if (swipe.active()) swipe.end();
         MonthModel model = model();
+        CharSequence month = monthBtn.getText(), year = yearBtn.getText();
         chrome(model);
         prefetch();
-        // fade-through: the grid content changes completely, so fade out, swap data, fade in
-        grid.animate().cancel();
-        if (!Motion.enabled(ctx)) { grid.setAlpha(1); grid.setModel(model, style); return; }
+        // fade-through: the grid and the month and year titles change completely, so fade out, swap data, fade in
+        View[] changing = {grid, monthBtn, yearBtn};
+        for (View v : changing) v.animate().cancel();
+        if (!Motion.enabled(ctx)) { for (View v : changing) v.setAlpha(1); grid.setModel(model, style); return; }
+        monthBtn.setText(month); // the titles keep their old text until the fade has taken it away
+        yearBtn.setText(year);
         fading = true;
-        grid.animate().alpha(0f).setDuration(Motion.GRID_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN).withEndAction(() -> {
+        monthBtn.animate().alpha(0f).setDuration(Motion.GRID_OUT).setInterpolator(Motion.EMPHASIZED_ACCELERATE).start();
+        yearBtn.animate().alpha(0f).setDuration(Motion.GRID_OUT).setInterpolator(Motion.EMPHASIZED_ACCELERATE).start();
+        grid.animate().alpha(0f).setDuration(Motion.GRID_OUT).setInterpolator(Motion.EMPHASIZED_ACCELERATE).withEndAction(() -> {
             fading = false;
-            grid.setModel(model(), style);
-            grid.animate().alpha(1f).setDuration(Motion.GRID_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+            MonthModel now = model();
+            grid.setModel(now, style);
+            titles(now);
+            for (View v : changing) v.animate().alpha(1f).setDuration(Motion.GRID_IN).setInterpolator(Motion.EMPHASIZED_DECELERATE).start();
         }).start();
+    }
+
+    private void titles(MonthModel m) {
+        monthBtn.setText(m.monthTitle);
+        yearBtn.setText(m.yearTitle);
     }
 
     /** Jump to a day chosen elsewhere (date picker). */
     public void goTo(LocalDate d) { pickDay(d); }
 
+    private int moves;
+
+    /** How many times the chosen day has changed, by a tap, a swipe or a month's turn. */
+    public int moves() { return moves; }
+
+    private void select(LocalDate d) {
+        if (!d.equals(selected)) moves++;
+        selected = d;
+    }
+
     private void pickDay(LocalDate d) {
         cardDir = d.isAfter(selected) ? 1 : d.isBefore(selected) ? -1 : 0;
-        selected = d;
+        select(d);
         LocalDate a = MonthModel.monthStart(mode, d);
         int dir = a.equals(anchor) ? 0 : a.isAfter(anchor) ? 1 : -1;
         anchor = a;
@@ -366,11 +438,11 @@ public final class HomeScreen extends LinearLayout {
                 peek.setModel(peekModel, style);
             }
 
-            @Override public void rebuildGrid() { if (fading) { fading = false; grid.setModel(model(), style); } } // only a cancelled mode-switch fade leaves the old month there
+            @Override public void rebuildGrid() { if (fading) { fading = false; MonthModel now = model(); grid.setModel(now, style); titles(now); } } // only a cancelled mode-switch fade leaves the old month there
 
             @Override public void commit(int dir) {
                 LocalDate a = MonthModel.shiftMonth(mode, anchor, dir);
-                selected = MonthModel.landOn(mode, a, selected);
+                select(MonthModel.landOn(mode, a, selected));
                 anchor = a;
                 MonthGrid t = grid; grid = peek; peek = t;
                 grid.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -411,7 +483,7 @@ public final class HomeScreen extends LinearLayout {
     private void shiftYear(int dir) { land(MonthModel.shiftYear(mode, anchor, dir), 0); } // year jumps only crossfade
 
     private void land(LocalDate newAnchor, int dir) {
-        selected = MonthModel.landOn(mode, newAnchor, selected);
+        select(MonthModel.landOn(mode, newAnchor, selected));
         anchor = newAnchor;
         render(dir);
     }
@@ -425,16 +497,68 @@ public final class HomeScreen extends LinearLayout {
 
     /** Call when the screen comes back: the day may have changed while the app was away. */
     public void refreshToday() {
-        LocalDate now = Today.date();
-        if (!now.equals(today)) {
-            boolean wasToday = selected.equals(today);
-            today = now;
-            if (wasToday) { selected = today; anchor = MonthModel.monthStart(mode, today); }
-        }
+        readClock();
         render(0);
     }
 
-    public int tier() { return lastTier < 0 ? Tier.A : lastTier; }
+    /**
+     * Which day the grid marks: in Hebrew mode the new Hebrew day from nightfall on, in Gregorian mode the clock's date until midnight. A
+     * selection that was on the marked day follows it.
+     */
+    private void readClock() {
+        long now = Today.millis();
+        civil = Today.date();
+        long stars = RestTimes.nightfall(civil, place);
+        night = now >= stars;
+        LocalDate marked = night && mode == Mode.HEBREW ? civil.plusDays(1) : civil;
+        if (!marked.equals(today)) {
+            boolean wasToday = selected.equals(today);
+            today = marked;
+            if (wasToday) { selected = today; anchor = MonthModel.monthStart(mode, today); }
+        }
+        removeCallbacks(turn);
+        long midnight = civil.plusDays(1).atStartOfDay(Today.zone()).toInstant().toEpochMilli();
+        postDelayed(turn, Math.max(1000, (night ? midnight : Math.min(stars, midnight)) - now + 500));
+    }
+
+    /** The card is about tonight: the marked day is selected and the stars are out. */
+    private boolean tonight() { return night && selected.equals(today); }
+
+    /** The day whose Hebrew date, holiday, Omer count and portion the card shows. */
+    public LocalDate hebrewDate() { return tonight() ? civil.plusDays(1) : selected; }
+
+    /** The day of the card's clock things: times of day, candle lighting, events, "+". */
+    public LocalDate civilDate() { return tonight() ? civil : selected; }
+
+    public LocalDate markedToday() { return today; }
+
+    /** The day of the event the row shows, else {@link #civilDate}. */
+    public LocalDate eventDay() { return rowDay != null ? rowDay : civilDate(); } // as drawn: a tap opens what the row says
+
+    private int tonightEvents; // how many of the row's events are still tonight's, ahead of the marked day's own
+
+    /** What the row pages through. When the marked day is tomorrow by the clock, what is still to come tonight leads, then its own events. */
+    private java.util.List<com.galaxyjewishcalendar.revived.events.Event> cardEvents() {
+        tonightEvents = 0;
+        if (host == null) return java.util.Collections.emptyList();
+        LocalDate clockDay = civilDate();
+        if (clockDay.equals(selected)) return host.eventsOn(selected);
+        java.util.List<com.galaxyjewishcalendar.revived.events.Event> out = new java.util.ArrayList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (com.galaxyjewishcalendar.revived.events.Event x : host.eventsOn(clockDay)) if (notOver(x, clockDay) && seen.add(x.id)) out.add(x);
+        tonightEvents = out.size();
+        for (com.galaxyjewishcalendar.revived.events.Event x : host.eventsOn(selected)) if (seen.add(x.id)) out.add(x);
+        return out;
+    }
+
+    /** Whether the event has not ended yet at this time of {@code day}. */
+    private static boolean notOver(com.galaxyjewishcalendar.revived.events.Event x, LocalDate day) {
+        java.time.LocalTime now = Today.time();
+        // a repeat carries the dates of its first time: it runs past midnight when those two differ
+        return x.end.isAfter(x.repeat == com.galaxyjewishcalendar.revived.events.Event.Repeat.ONCE ? day : x.start) || x.endMin >= now.getHour() * 60 + now.getMinute();
+    }
+
+    public int tier() { return Tier.forFont(lastTier < 0 ? Tier.A : lastTier, ctx.getResources().getConfiguration().fontScale); }
 
     public Mode mode() { return mode; }
 
@@ -444,7 +568,7 @@ public final class HomeScreen extends LinearLayout {
 
     public GeoLocation place() { return place; }
 
-    public void setPlace(GeoLocation g) { place = g; render(0); }
+    public void setPlace(GeoLocation g) { place = g; refreshToday(); }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) { render(0); }
 
@@ -464,73 +588,202 @@ public final class HomeScreen extends LinearLayout {
         float cell6 = areaDp > 0 ? Tier.cellHeightDp(areaDp) : 80f;
         int tier = Tier.of(cell6, lastTier);
         lastTier = tier;
-        style = new CellStyle(tier, prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(cell6));
+        style = new CellStyle(Tier.forFont(tier, ctx.getResources().getConfiguration().fontScale), prefs.showOtherDate(), prefs.holidayStyle(), Tier.nudgeDp(cell6));
         return withEventDots(MonthModel.build(mode, anchor, selected, today));
     }
 
-    /** Marks the days that have at least one event (the small corner dot). */
+    /** Marks the days that have at least one event (the small corner dot; a ring when every event of the day is silenced on Shabbat or a holiday). */
     private MonthModel withEventDots(MonthModel m) {
         java.util.List<com.galaxyjewishcalendar.revived.events.Event> all = host == null ? java.util.Collections.emptyList() : host.allEvents();
         if (all.isEmpty()) return m;
-        for (MonthModel.Cell c : m.cells) for (com.galaxyjewishcalendar.revived.events.Event e : all) if (e.occursOn(c.date)) { c.hasEvents = true; break; }
+        GeoLocation where = place;
+        java.time.ZoneId zone = Today.zone();
+        for (MonthModel.Cell c : m.cells) {
+            boolean rings = false;
+            for (com.galaxyjewishcalendar.revived.events.Event e : all) {
+                if (!e.occursOn(c.date)) continue;
+                c.hasEvents = true;
+                if (!e.silentOn(c.date, zone, RestTimes.in(where))) { rings = true; break; }
+            }
+            c.silent = c.hasEvents && !rings;
+        }
         return m;
+    }
+
+    /** The portion pill: a week with a portion lets it rise in and one without lets it sink into the card; between two portions the text slides the way the day moved and the pill grows or shrinks to it. */
+    private void setPill(String portion, int dir) {
+        if (portion == null) { showPill(false); return; }
+        pill.set("שבוע פרשת " + portion, pillWanted == 1 ? dir : 0); // already there: the text slides the way the day moved; just coming: no slide
+        showPill(true);
+    }
+
+    /** The pill rises out of the card edge into its place, and sinks back into it when the week has no portion. */
+    private void showPill(boolean show) {
+        int w = show ? 1 : 0;
+        if (w == pillWanted) return;
+        boolean first = pillWanted < 0;
+        pillWanted = w;
+        pill.tuck(show, !first);
+    }
+
+    /** One labelled time of the day's start or end, "כניסת שבת 16:42"; a fast day has two halves, "כניסת הצום 5:08" and "צאת הצום 19:01". */
+    private final class MomentLine {
+        final LinearLayout row;
+        private final TextView label, time, dot;
+
+        MomentLine(Context c) {
+            row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(Ui.dpi(c, 32)); // reserved even on days without a line, so nothing jumps
+            label = Widgets.text(ctx, Type.TITLE, Colors.PRIMARY_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+            time = Widgets.text(ctx, Type.TITLE, Colors.PRIMARY_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD));
+            dot = Widgets.text(ctx, Type.TITLE, Colors.PRIMARY_TEXT, Typeface.create("sans-serif-medium", Typeface.BOLD)); // the two halves of a fast day are told apart by a dot
+            dot.setText("·");
+            dot.setPadding(Ui.dpi(c, 3), 0, Ui.dpi(c, 3), 0);
+            dot.setVisibility(GONE);
+            row.addView(label);
+            row.addView(dot);
+            row.addView(time);
+            row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> levelBaselines());
+        }
+
+        /** The words (Hebrew, from another font) and the time sit centred in their own boxes, which puts their baselines a few dp apart: the time moves to the words' baseline. */
+        private void levelBaselines() {
+            if (label.getBaseline() < 0 || time.getBaseline() < 0) return;
+            for (TextView v : new TextView[] {time, dot}) {
+                float d = (label.getTop() + label.getBaseline()) - (v.getTop() + v.getBaseline());
+                if (v.getTranslationY() != d) v.setTranslationY(d);
+            }
+            centreDot();
+        }
+
+        /** The texts of the two halves are not equally long, so the dot would sit nearer one: it moves to the middle of the gap between them (both texts start at the right edge of their half). */
+        private void centreDot() {
+            if (dot.getVisibility() != VISIBLE || label.getLayout() == null) return;
+            float gapStart = time.getRight(), gapEnd = label.getRight() - label.getLayout().getLineWidth(0);
+            float d = (gapStart + gapEnd) / 2f - (dot.getLeft() + dot.getRight()) / 2f;
+            if (dot.getTranslationX() != d) dot.setTranslationX(d);
+        }
+
+        /** One moment: the words, then the bold time. */
+        void set(CharSequence l, CharSequence t) {
+            show(l, t, false);
+        }
+
+        /** Both moments of a fast day: two equal halves, each on one line that shrinks to fit, so the card keeps its height. */
+        void setHalves(CharSequence first, CharSequence second) {
+            show(first, second, true);
+        }
+
+        private void show(CharSequence l, CharSequence t, boolean halves) {
+            for (TextView v : new TextView[] {label, time}) {
+                v.setLayoutParams(new LinearLayout.LayoutParams(halves ? 0 : LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, halves ? 1 : 0));
+                if (halves) v.setAutoSizeTextTypeUniformWithConfiguration(row.getResources().getConfiguration().fontScale >= 1.5f ? 10 : 11, Type.TITLE, 1, TypedValue.COMPLEX_UNIT_SP);
+                else { v.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE); v.setTextSize(TypedValue.COMPLEX_UNIT_SP, Type.TITLE); }
+                v.setMaxLines(halves ? 1 : Integer.MAX_VALUE); // a half never takes a second line: the text shrinks instead
+            }
+            time.setTextDirection(halves ? View.TEXT_DIRECTION_INHERIT : View.TEXT_DIRECTION_LTR); // a bare time is read left to right; a half is words then time
+            time.setPadding(0, 0, halves ? 0 : Ui.dpi(row.getContext(), 6), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
+            dot.setVisibility(halves ? VISIBLE : GONE);
+            label.setText(l);
+            time.setText(t);
+            for (View v : new View[] {label, time, row}) v.forceLayout(); // measured again with the new text, even if an ancestor still thinks it is waiting for a layout
+            if (halves) row.post(this::level);
+        }
+
+        /** The two halves shrink on their own; the longer one decides, so both read at one size. */
+        private void level() {
+            float px = Math.min(label.getTextSize(), time.getTextSize());
+            dot.setTextSize(TypedValue.COMPLEX_UNIT_PX, px); // the dot reads at the size of the halves
+            if (time.getVisibility() != VISIBLE || label.getTextSize() == time.getTextSize()) return;
+            for (TextView v : new TextView[] {label, time}) { v.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE); v.setTextSize(TypedValue.COMPLEX_UNIT_PX, px); }
+        }
+    }
+
+    /** The evening by the clock's day: "יום ראשון בלילה", and the two that have names of their own. */
+    private static String nightName(LocalDate day) {
+        switch (day.getDayOfWeek()) {
+            case FRIDAY: return "ליל שבת";
+            case SATURDAY: return "מוצאי שבת";
+            default: return MonthModel.dayName(day) + " בלילה";
+        }
+    }
+
+    /** High contrast: the grid's gap colour runs on behind the bottom card, one sheet with no cut (owner). */
+    @Override protected void onDraw(android.graphics.Canvas canvas) {
+        if (Colors.GRID_GAP == 0) return;
+        android.graphics.Paint p = new android.graphics.Paint();
+        p.setColor(Colors.GRID_GAP);
+        canvas.drawRect(0, ((View) gridHost.getParent()).getTop() + gridHost.getTop(), getWidth(), getHeight(), p);
     }
 
     /** Everything except the grid: titles, mode switch, today pill, bottom card. */
     private void chrome(MonthModel m) {
-        monthBtn.setText(m.monthTitle);
-        yearBtn.setText(m.yearTitle);
+        titles(m);
         syncToday(!isTodayShown());
 
         // bottom card; a tapped day cross-slides from the old text (a picture taken now) to the new
         android.graphics.Bitmap before = userTap && shownDay != null && !shownDay.equals(selected) ? Motion.snapshot(dateBlock) : null;
-        HolidayInfo info = HolidayInfo.of(selected.getYear(), selected.getMonthValue(), selected.getDayOfMonth());
+        LocalDate hebrew = hebrewDate(), clockDay = civilDate();
+        HolidayInfo info = HolidayInfo.of(hebrew.getYear(), hebrew.getMonthValue(), hebrew.getDayOfMonth());
         names.setText(info.names.isEmpty() ? " " : String.join(" · ", info.names));
         names.setTextColor(Colors.kindTint(info.kind));
-        heb.setText(MonthModel.hebrewFull(selected));
-        greg.setText(MonthModel.dayName(selected) + " · " + MonthModel.gregorianFull(selected));
+        heb.setText(MonthModel.hebrewFull(hebrew));
+        String dayName = tonight() ? nightName(clockDay) : MonthModel.dayName(clockDay);
+        greg.setText(dayName + " · " + MonthModel.gregorianFull(clockDay));
+        omer.set(Omer.day(hebrew), shownDay != null && !shownDay.equals(selected)); // not on the first draw or a redraw of the same day
+        setPill(WeekPortion.of(hebrew), cardDir != 0 ? cardDir : shownDay == null ? 0 : Integer.signum(selected.compareTo(shownDay))); // a month step moves the selection too, so the text slides that way as well
         shownDay = selected;
-        ShabbatLine.Moment mo = ShabbatLine.of(selected.getYear(), selected.getMonthValue(), selected.getDayOfMonth());
-        String time = mo == null ? "" : MomentTimes.time(mo, selected, place, prefs.candleMinutes());
-        boolean hasLine = mo != null && !time.isEmpty();
-        momentRow.setVisibility(hasLine ? VISIBLE : INVISIBLE);
-        momentLabel.setText(hasLine ? mo.label : "");
-        momentTime.setText(time);
-        dateBlock.setContentDescription(MonthModel.dayName(selected) + ", " + MonthModel.hebrewFull(selected) + ". "
-                + (hasLine ? mo.label + " בשעה " + time + ". " : "") + "פתיחת זמני היום");
+        java.util.List<ShabbatLine.Moment> moments = new java.util.ArrayList<>();
+        java.util.List<String> times = new java.util.ArrayList<>();
+        for (ShabbatLine.Moment mo : ShabbatLine.day(clockDay.getYear(), clockDay.getMonthValue(), clockDay.getDayOfMonth())) {
+            String t = MomentTimes.time(mo, clockDay, place, prefs.candleMinutes());
+            if (!t.isEmpty()) { moments.add(mo); times.add(t); }
+        }
+        boolean hasLine = !moments.isEmpty();
+        moment.row.setVisibility(hasLine ? VISIBLE : INVISIBLE);
+        if (moments.size() > 1) { // a fast day: its end has the stars, small, so the two halves still fit
+            java.util.List<String> halves = MomentTimes.parts(moments, clockDay, place, prefs.candleMinutes());
+            int pic = ctx.getResources().getConfiguration().fontScale >= 1.5f ? 14 : 16; // smaller pictures beside bigger words, or the half would have no room for its time
+            moment.setHalves(MomentIcon.lead(ctx, moments.get(0), clockDay, MomentIcon.trail(ctx, moments.get(0), halves.get(0), Colors.PRIMARY_TEXT, pic, false), Colors.PRIMARY_TEXT, pic), MomentIcon.trail(ctx, moments.get(1), halves.get(1), Colors.PRIMARY_TEXT, pic, false));
+        } else if (hasLine) {
+            moment.set(MomentIcon.lead(ctx, moments.get(0), clockDay, moments.get(0).label, Colors.PRIMARY_TEXT, 24), MomentIcon.trail(ctx, moments.get(0), times.get(0), Colors.PRIMARY_TEXT, 24, true));
+        } else moment.set("", "");
+        dateBlock.requestLayout();
+        StringBuilder said = new StringBuilder();
+        for (int i = 0; i < moments.size(); i++) said.append(moments.get(i).label).append(" בשעה ").append(times.get(i)).append(". ");
+        dateBlock.setContentDescription(dayName + ", " + MonthModel.hebrewFull(hebrew) + ". " + said + "פתיחת זמני היום");
 
         if (before != null && cardDir != 0) Motion.crossSlide(dateBlock, before, cardDir);
 
         renderNextEvent();
     }
 
-    private LocalDate evDay;  // the day evIdx belongs to
+    private LocalDate evDay, evClockDay; // the days evIdx belongs to
+    private LocalDate rowDay; // the day of the event the row shows; null with no event
     private int evIdx;        // which event of the day the row shows
 
     /** The row shows one event of the day: today the first that has not ended yet (else the last), other days the first; swiping the row pages through them. */
     private void renderNextEvent() {
-        java.util.List<com.galaxyjewishcalendar.revived.events.Event> evs = host == null ? java.util.Collections.emptyList() : host.eventsOn(selected);
+        java.util.List<com.galaxyjewishcalendar.revived.events.Event> evs = cardEvents();
         boolean animate = userTap && Motion.enabled(ctx);
         // the row stays on screen but shows another event (other day, or paged): its content cross-slides, the row itself stays put
         android.graphics.Bitmap before = cardDir != 0 && !evs.isEmpty() && rowTarget && eventRow.getVisibility() == VISIBLE ? rowContent() : null;
-        if (evs.isEmpty()) { card.setPaging(false); setEventRow(false, animate); eventRow.setClickable(false); return; }
-        if (!selected.equals(evDay)) {
+        if (evs.isEmpty()) { rowDay = null; card.setPaging(false); setEventRow(false, animate); eventRow.setClickable(false); return; }
+        if (!selected.equals(evDay) || !civilDate().equals(evClockDay)) {
             evDay = selected;
+            evClockDay = civilDate();
             evIdx = 0;
-            if (selected.equals(today)) {
-                java.time.LocalTime now = Today.time();
-                int nowMin = now.getHour() * 60 + now.getMinute();
+            if (selected.equals(today) && civilDate().equals(selected)) { // (after nightfall the list already starts at what is next)
                 evIdx = evs.size() - 1;
-                for (int i = 0; i < evs.size(); i++) {
-                    com.galaxyjewishcalendar.revived.events.Event x = evs.get(i);
-                    if ((x.repeat == com.galaxyjewishcalendar.revived.events.Event.Repeat.ONCE && x.end.isAfter(selected)) || x.endMin >= nowMin) { evIdx = i; break; }
-                }
+                for (int i = 0; i < evs.size(); i++) if (notOver(evs.get(i), selected)) { evIdx = i; break; }
             }
         }
         evIdx = Math.min(evIdx, evs.size() - 1);
         com.galaxyjewishcalendar.revived.events.Event e = evs.get(evIdx);
+        rowDay = !civilDate().equals(selected) && evIdx >= tonightEvents ? selected : civilDate();
         String title = e.title.isEmpty() ? "ללא כותרת" : e.title;
-        String time = com.galaxyjewishcalendar.revived.events.Event.hhmm(e.startMin);
+        String time = (!civilDate().equals(selected) && evIdx >= tonightEvents ? "מחר " : "") + com.galaxyjewishcalendar.revived.events.Event.hhmm(e.startMin);
         eventRow.setClickable(true);
         eventTitle.setText(title);
         eventTime.setText(time);
@@ -547,7 +800,7 @@ public final class HomeScreen extends LinearLayout {
 
     /** Swipe on the event row: the previous or next event of the day (stops at the ends). */
     private void pageEvent(int dir) {
-        java.util.List<com.galaxyjewishcalendar.revived.events.Event> evs = host == null ? java.util.Collections.emptyList() : host.eventsOn(selected);
+        java.util.List<com.galaxyjewishcalendar.revived.events.Event> evs = cardEvents();
         int to = evIdx + dir;
         if (evs.size() < 2 || to < 0 || to >= evs.size()) return;
         evIdx = to;
@@ -578,9 +831,9 @@ public final class HomeScreen extends LinearLayout {
         if (show) {
             if (eventRow.getVisibility() != VISIBLE) { eventRow.setAlpha(0f); eventRow.setTranslationX(-cardDir * shift); }
             eventRow.setVisibility(VISIBLE);
-            eventRow.animate().alpha(1f).translationX(0f).setDuration(Motion.ROW_IN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+            eventRow.animate().alpha(1f).translationX(0f).setDuration(Motion.ROW_IN).setInterpolator(Motion.STANDARD).start();
         } else {
-            eventRow.animate().alpha(0f).translationX(cardDir * shift).setDuration(Motion.ROW_OUT).setInterpolator(Motion.FAST_OUT_SLOW_IN)
+            eventRow.animate().alpha(0f).translationX(cardDir * shift).setDuration(Motion.ROW_OUT).setInterpolator(Motion.STANDARD)
                     .withEndAction(() -> { if (!rowTarget) eventRow.setVisibility(INVISIBLE); }) // a stale end action must not hide a row that came back
                     .start();
         }
@@ -603,21 +856,7 @@ public final class HomeScreen extends LinearLayout {
         if (w == todayWanted) return;
         boolean first = todayWanted < 0;
         todayWanted = w;
-        todayBtn.animate().cancel(); // a reversal continues from the current alpha
-        if (first || !Motion.enabled(ctx)) {
-            todayBtn.setAlpha(w);
-            todayBtn.setScaleX(1f);
-            todayBtn.setScaleY(1f);
-            todayBtn.setVisibility(want ? VISIBLE : INVISIBLE);
-        } else if (want) {
-            if (todayBtn.getVisibility() != VISIBLE) { todayBtn.setAlpha(0f); todayBtn.setScaleX(Motion.TODAY_SCALE); todayBtn.setScaleY(Motion.TODAY_SCALE); }
-            todayBtn.setVisibility(VISIBLE);
-            todayBtn.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.TODAY_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
-        } else {
-            // INVISIBLE (not GONE) keeps the layout space and drops touch and TalkBack focus
-            todayBtn.animate().alpha(0f).scaleX(Motion.TODAY_SCALE).scaleY(Motion.TODAY_SCALE).setDuration(Motion.TODAY_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
-                    .withEndAction(() -> todayBtn.setVisibility(INVISIBLE)).start();
-        }
+        Motion.pop(todayBtn, want, !first);
     }
 
     /** Month change by button: new month bound first, then a short slide + fade; fast repeated taps skip the animation. */
@@ -629,6 +868,6 @@ public final class HomeScreen extends LinearLayout {
         if (!Motion.enabled(ctx) || quick) { grid.setTranslationX(0); grid.setAlpha(1); return; }
         grid.setTranslationX(-dir * grid.getWidth() * Motion.SHIFT_MONTH); // RTL: next month comes in from the left
         grid.setAlpha(0f);
-        grid.animate().translationX(0).alpha(1f).setDuration(Motion.MONTH).setInterpolator(Motion.SETTLE).start();
+        grid.animate().translationX(0).alpha(1f).setDuration(Motion.MONTH).setInterpolator(Motion.DECELERATE).start();
     }
 }

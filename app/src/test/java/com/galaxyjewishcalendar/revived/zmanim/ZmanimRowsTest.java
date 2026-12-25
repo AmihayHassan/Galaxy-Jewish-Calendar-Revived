@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.TimeZone;
 import org.junit.Test;
 
 public class ZmanimRowsTest {

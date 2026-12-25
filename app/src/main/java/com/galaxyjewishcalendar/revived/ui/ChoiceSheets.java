@@ -18,19 +18,29 @@ public final class ChoiceSheets {
 
     public ChoiceSheets(Context c, Sheet sheet) { ctx = c; this.sheet = sheet; }
 
-    /** One entry of an option list: a header (group title with badge) or a choice. */
+    /** One entry of an option list: a choice, or a group (a title with a badge that opens its own choices). */
     public static final class Item {
         final String title, help, badge;
         final int value;
-        final boolean header;
+        final List<Item> children;
+        private int[] dots;
 
-        private Item(String title, String help, String badge, int value, boolean header) {
-            this.title = title; this.help = help; this.badge = badge; this.value = value; this.header = header;
+        private Item(String title, String help, String badge, int value, List<Item> children) {
+            this.title = title; this.help = help; this.badge = badge; this.value = value; this.children = children;
         }
 
-        public static Item choice(int value, String title, String help) { return new Item(title, help, "", value, false); }
+        public static Item choice(int value, String title, String help) { return new Item(title, help, "", value, null); }
 
-        public static Item header(String title, String badge) { return new Item(title, "", badge, -1, true); }
+        /** With the palette's dots under the help line: see {@link Colors#sample}. */
+        public Item dots(int[] colors) { dots = colors; return this; }
+
+        public static Item group(String title, String badge, List<Item> children) { return new Item(title, "", badge, -1, children); }
+
+        boolean has(int v) {
+            if (children == null) return value == v;
+            for (Item c : children) if (c.has(v)) return true;
+            return false;
+        }
     }
 
     public interface OnChoice { void picked(int value); }
@@ -38,39 +48,53 @@ public final class ChoiceSheets {
     public void options(String title, List<Item> items, int selected, OnChoice onChoice) {
         LinearLayout b = sheet.body();
         b.removeAllViews();
-        TextView t = Widgets.text(ctx, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView t = Widgets.text(ctx, Type.HEADING, Colors.ON_SURFACE, Typeface.DEFAULT_BOLD);
         t.setText(title);
         Ui.heading(t);
         t.setPadding(0, Ui.dpi(ctx, 6), 0, Ui.dpi(ctx, 8));
         b.addView(t);
-        View chosen = null;
+        View[] chosen = {null};
+        addItems(b, items, selected, onChoice, chosen);
+        if (chosen[0] != null) sheet.bringIntoView(chosen[0]); // a long list opens with the current choice in sight
+        sheet.show();
+    }
+
+    private void addItems(LinearLayout into, List<Item> items, int selected, OnChoice onChoice, View[] chosen) {
         for (Item it : items) {
-            if (it.header) {
+            if (it.children != null) {
                 LinearLayout h = Widgets.row(ctx);
-                h.setPadding(Ui.dpi(ctx, 4), Ui.dpi(ctx, 14), Ui.dpi(ctx, 4), Ui.dpi(ctx, 6));
-                TextView badge = Widgets.text(ctx, 12, Colors.WHITE, Typeface.DEFAULT);
+                h.setMinimumHeight(Ui.dpi(ctx, 52));
+                h.setPadding(Ui.dpi(ctx, 4), Ui.dpi(ctx, 4), Ui.dpi(ctx, 4), Ui.dpi(ctx, 4));
+                TextView badge = Widgets.text(ctx, Type.SMALL, Colors.ON_SURFACE, Typeface.DEFAULT);
                 badge.setText(it.badge);
                 badge.setGravity(Gravity.CENTER);
                 badge.setMinWidth(Ui.dpi(ctx, 30));
                 badge.setMinHeight(Ui.dpi(ctx, 22));
                 badge.setPadding(Ui.dpi(ctx, 6), 0, Ui.dpi(ctx, 6), 0);
-                badge.setBackground(Widgets.ring(ctx, 0xFF1C2029, 0xFF6B7280, 11));
+                badge.setBackground(Widgets.ring(ctx, Colors.SURFACE_CONTAINER_HIGH, Colors.OUTLINE, 11));
+                badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 h.addView(badge);
-                TextView name = Widgets.text(ctx, 14, Colors.DISABLED_TEXT, Widgets.bold());
+                TextView name = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE_DIM, Widgets.bold());
                 name.setText(it.title);
                 name.setPadding(0, 0, Ui.dpi(ctx, 8), 0); // right = start (the screen is always right to left; setPaddingRelative came out mirrored)
-                Ui.heading(name);
-                h.addView(name);
-                b.addView(h);
+                name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                h.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                android.widget.ImageView chevron = Collapsible.chevron(ctx);
+                h.addView(chevron);
+                LinearLayout details = Widgets.column(ctx);
+                addItems(details, it.children, selected, onChoice, chosen);
+                Collapsible group = new Collapsible(ctx, h, chevron, details, open -> it.title + (open ? ", מורחב" : ", מכווץ"));
+                if (it.has(selected)) group.set(true, false); // the group that holds the current choice opens by itself
+                into.addView(h);
+                into.addView(details);
             } else {
                 final int v = it.value;
-                View row = Widgets.optionRow(ctx, it.title, it.help, v == selected, () -> { sheet.dismiss(); onChoice.picked(v); });
-                if (v == selected) chosen = row;
-                b.addView(row);
+                OptionRow row = Widgets.inset(new OptionRow(ctx, it.title, it.help, v == selected, () -> { sheet.dismiss(); onChoice.picked(v); }), 0);
+                if (it.dots != null) row.dots(it.dots);
+                if (v == selected) chosen[0] = row;
+                into.addView(row);
             }
         }
-        if (chosen != null) sheet.bringIntoView(chosen); // a long list opens with the current choice in sight
-        sheet.show();
     }
 
     /** Plain list of labels. */
@@ -112,26 +136,20 @@ public final class ChoiceSheets {
         b.removeAllViews();
         LinearLayout top = Widgets.column(ctx); // title, note and the years strip stay put while the rows scroll
         top.setPadding(Ui.dpi(ctx, 20), Ui.dpi(ctx, 4), Ui.dpi(ctx, 20), 0);
-        TextView t = Widgets.text(ctx, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView t = Widgets.text(ctx, Type.HEADING, Colors.ON_SURFACE, Typeface.DEFAULT_BOLD);
         t.setText(title);
         Ui.heading(t);
         t.setPadding(0, Ui.dpi(ctx, 6), 0, Ui.dpi(ctx, 2));
         top.addView(t);
-        TextView n = Widgets.text(ctx, 13, Colors.MUTED, Typeface.DEFAULT);
+        TextView n = Widgets.text(ctx, Type.SMALL, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
         n.setText(note);
         n.setPadding(0, 0, 0, Ui.dpi(ctx, 8));
         top.addView(n);
-        LinearLayout strip = Widgets.row(ctx); // the Hebrew year all the way at the start (right), the Gregorian one at the end (left)
-        strip.setPadding(Ui.dpi(ctx, 20), Ui.dpi(ctx, 4), Ui.dpi(ctx, 20), 0); // in line with the dividers; no gap, so a title rises into the strip without a jump
-        strip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); // every row already says its own years
-        hebSlot = new YearSlot(Gravity.START);
-        gregSlot = new YearSlot(Gravity.END);
-        strip.addView(hebSlot, new LinearLayout.LayoutParams(0, Ui.dpi(ctx, YearSlot.HEIGHT), 1));
-        strip.addView(gregSlot, new LinearLayout.LayoutParams(0, Ui.dpi(ctx, YearSlot.HEIGHT), 1));
+        strip = new YearStrip(ctx, Type.SMALL, 20, 20, 20); // in line with the dividers
         top.addView(strip);
         sheet.header().addView(top);
         LinearLayout table = Widgets.column(ctx);
-        sheet.onScroll(() -> showYears(table));
+        sheet.onScroll(() -> strip.show(table, sheet.scrollY()));
         b.addView(table);
         FrameLayout foot = new FrameLayout(ctx);
         b.addView(foot);
@@ -144,17 +162,17 @@ public final class ChoiceSheets {
     private void footer(FrameLayout foot, LinearLayout table, Pager pager, int page, int got, String moreLabel, String endLabel) {
         foot.removeAllViews();
         if (got < page) {
-            TextView end = Widgets.text(ctx, 14, Colors.MUTED, Typeface.DEFAULT);
+            TextView end = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
             end.setText(endLabel);
             end.setGravity(Gravity.CENTER);
             end.setMinHeight(Ui.dpi(ctx, 52));
             foot.addView(end, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
             return;
         }
-        TextView button = Widgets.outline(ctx, moreLabel, Colors.WHITE, 52);
+        TextView button = Widgets.outline(ctx, moreLabel, Colors.ON_SURFACE, 52);
         foot.addView(button, Widgets.fill(ctx, 52));
         android.widget.ProgressBar spinner = new android.widget.ProgressBar(ctx);
-        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Colors.WHITE));
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Colors.ON_SURFACE));
         spinner.setVisibility(View.GONE);
         spinner.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(Ui.dpi(ctx, 20), Ui.dpi(ctx, 20), Gravity.START | Gravity.CENTER_VERTICAL);
@@ -178,8 +196,12 @@ public final class ChoiceSheets {
                     button.postDelayed(() -> {
                         if (!table.isAttachedToWindow()) return; // the sheet was closed meanwhile
                         int h0 = sheet.heightNow();
-                        View first = add(table, lines, true);
-                        footer(foot, table, pager, page, lines.size(), moreLabel, endLabel);
+                        View[] added = new View[1];
+                        Motion.glide(table, () -> { // the table grows by the new rows and the button glides down with them
+                            added[0] = add(table, lines, true);
+                            footer(foot, table, pager, page, lines.size(), moreLabel, endLabel);
+                        });
+                        View first = added[0];
                         if (h0 > 0) sheet.resizeFrom(h0);
                         if (first != null) {
                             table.announceForAccessibility(lines.size() < page ? "נוספו " + lines.size() + " תזכורות. " + endLabel : "נוספו " + lines.size() + " תזכורות");
@@ -200,118 +222,33 @@ public final class ChoiceSheets {
         for (Line l : lines) {
             boolean nearest = table.getTag() == null;
             table.setTag(Boolean.TRUE);
-            if (!nearest) table.addView(l.hebStarts || l.gregStarts ? heading(l) : divider());
+            if (!nearest) table.addView(l.hebStarts || l.gregStarts ? strip.heading(l.hebStarts ? l.hebYear : null, l.gregStarts ? l.gregYear : null) : divider());
             View row = row(l, nearest);
-            View shown = nearest ? framed(row) : row;
-            shown.setTag(l);
+            View shown = nearest ? framed(ctx, row, "הבאה") : row;
+            shown.setTag(YearStrip.row(l.hebYear, l.gregYear));
             if (fade && Motion.enabled(ctx)) { shown.setAlpha(0f); shown.animate().alpha(1f).setDuration(Motion.CONTROL).start(); }
             table.addView(shown);
             if (first == null) first = row;
         }
-        showYears(table);
+        strip.show(table, sheet.scrollY());
         return first;
     }
 
-    private YearSlot hebSlot, gregSlot;
+    private YearStrip strip;
 
-    /** The small title where a new year starts: only the year that changes, at its own side, where the strip shows it. */
-    private View heading(Line l) {
-        LinearLayout h = Widgets.row(ctx);
-        h.setPadding(Ui.dpi(ctx, 20), Ui.dpi(ctx, 16), Ui.dpi(ctx, 20), Ui.dpi(ctx, 4)); // the same inset as the strip
-        h.setTag(new Head(l));
-        h.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        for (int side = 0; side < 2; side++) {
-            boolean heb = side == 0; // the first child sits at the start (right)
-            TextView y = Widgets.text(ctx, 12, Colors.ACCENT, Widgets.bold());
-            y.setGravity(heb ? Gravity.START : Gravity.END);
-            if (heb ? l.hebStarts : l.gregStarts) y.setText(heb ? l.hebYear : l.gregYear);
-            h.addView(y, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        }
-        return h;
-    }
-
-    private static final class Head {
-        final Line line;
-        Head(Line l) { line = l; }
-    }
-
-    /** One year in the strip. The next year, when one is coming, rides in from below as the old one leaves upwards: both follow the title as it rises. */
-    private final class YearSlot extends FrameLayout {
-        static final int HEIGHT = 20;
-        private final TextView now, next;
-
-        YearSlot(int gravity) {
-            super(ctx);
-            now = year(gravity);
-            next = year(gravity);
-            next.setVisibility(INVISIBLE);
-        }
-
-        private TextView year(int gravity) {
-            TextView t = Widgets.text(ctx, 12, Colors.ACCENT, Widgets.bold());
-            t.setGravity(gravity | Gravity.TOP); // the text starts where a title's text starts, so one carries on from the other
-            addView(t, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-            return t;
-        }
-
-        /** {@code rise} is how far the coming title's text has gone above the top edge of the list (0 or less), down to minus the strip's height. */
-        void show(String year, String coming, int rise) {
-            if (!year.contentEquals(now.getText())) now.setText(year);
-            float h = Ui.dpi(ctx, HEIGHT), shift = Math.max(-h, Math.min(0, rise));
-            now.setTranslationY(coming == null ? 0 : shift);
-            next.setVisibility(coming == null ? INVISIBLE : VISIBLE);
-            if (coming != null) {
-                if (!coming.contentEquals(next.getText())) next.setText(coming);
-                next.setTranslationY(h + shift);
-            }
-        }
-    }
-
-    /** Puts the years of the scrolled table into the strip: the first row's, until a new year's title rises into the strip. */
-    private void showYears(LinearLayout table) {
-        int top = sheet.scrollY() - table.getTop();
-        for (int i = 0; i < table.getChildCount(); i++) {
-            if (!(table.getChildAt(i).getTag() instanceof Line)) continue;
-            Line first = (Line) table.getChildAt(i).getTag();
-            slide(hebSlot, first.hebYear, table, top, true);
-            slide(gregSlot, first.gregYear, table, top, false);
-            return;
-        }
-    }
-
-    /** A title of this calendar's years takes over only once its text reaches the top edge; it is pushed in over the strip's height. */
-    private void slide(YearSlot slot, String year, LinearLayout table, int top, boolean hebrew) {
-        int h = Ui.dpi(ctx, YearSlot.HEIGHT);
-        String coming = null;
-        int rise = 0;
-        for (int i = 0; i < table.getChildCount(); i++) {
-            View c = table.getChildAt(i);
-            if (!(c.getTag() instanceof Head)) continue;
-            Line l = ((Head) c.getTag()).line;
-            if (!(hebrew ? l.hebStarts : l.gregStarts)) continue;
-            if (c.getHeight() == 0) break; // just added, not laid out yet: its top says nothing (it would read as scrolled past, and the next year would show for a moment)
-            String y = hebrew ? l.hebYear : l.gregYear;
-            int t = c.getTop() + c.getPaddingTop() - top; // where the title's own text starts, measured from the top edge
-            if (t <= -h) { year = y; continue; }
-            if (t <= 0) { coming = y; rise = t; }
-            break;
-        }
-        slot.show(year, coming, rise);
-    }
-
-    /** The nearest ring in a frame with its label cut into the top border, like a LabelFrame: the label sits at the start, over the line. */
-    private View framed(View row) {
+    /** The nearest row of a list in a frame with its label cut into the top border, like a LabelFrame: the label sits at the start, over the line. */
+    static View framed(Context ctx, View row, String said) {
         FrameLayout f = new FrameLayout(ctx);
         f.setPadding(0, Ui.dpi(ctx, 6), 0, 0);
         GradientDrawable stroke = Ui.round(ctx, 0x00000000, 16);
-        stroke.setStroke(Ui.dpi(ctx, 1.5f), Colors.ACCENT);
+        stroke.setStroke(Ui.dpi(ctx, 1.5f), Colors.PRIMARY);
         row.setBackground(stroke);
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         rp.topMargin = Ui.dpi(ctx, 8);
         f.addView(row, rp);
-        TextView label = Widgets.text(ctx, 12, Colors.ACCENT, Widgets.bold());
-        label.setText("הבאה");
-        label.setBackgroundColor(Colors.CARD); // the sheet's own colour, so the label cuts the line
+        TextView label = Widgets.text(ctx, Type.SMALL, Colors.PRIMARY, Widgets.bold());
+        label.setText(said);
+        label.setBackgroundColor(Colors.SURFACE_CONTAINER); // the sheet's own colour, so the label cuts the line
         label.setPadding(Ui.dpi(ctx, 6), 0, Ui.dpi(ctx, 6), 0);
         label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
@@ -322,7 +259,7 @@ public final class ChoiceSheets {
 
     private View divider() {
         View d = new View(ctx);
-        d.setBackgroundColor(0x1FFFFFFF);
+        d.setBackgroundColor(Colors.OUTLINE_VARIANT);
         d.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(ctx, 1));
         lp.setMargins(Ui.dpi(ctx, 20), 0, Ui.dpi(ctx, 20), 0);
@@ -340,13 +277,13 @@ public final class ChoiceSheets {
         LinearLayout date = Widgets.column(ctx); // the date as it is read first, and under it the other calendar in muted letters
         date.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         date.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        date.addView(cell(l.date, 17, Colors.WHITE, Typeface.create("sans-serif-medium", Typeface.NORMAL), -1));
-        TextView other = cell(l.otherDate, 13, Colors.MUTED, Typeface.DEFAULT, -1);
+        date.addView(cell(l.date, Type.TITLE, Colors.ON_SURFACE, Typeface.create("sans-serif-medium", Typeface.NORMAL), -1));
+        TextView other = cell(l.otherDate, Type.SMALL, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT, -1);
         other.setPadding(0, Ui.dpi(ctx, 2), 0, 0);
         date.addView(other);
-        TextView time = cell("\u2066" + l.time + "\u2069", 18, Colors.ACCENT, Widgets.bold(), 60); // the isolate keeps 16:52 from turning around
+        TextView time = cell("\u2066" + l.time + "\u2069", Type.HEADING, Colors.PRIMARY, Widgets.bold(), 60); // the isolate keeps 16:52 from turning around
         time.setFontFeatureSettings("tnum");
-        r.addView(cell(l.weekday, 14, Colors.MUTED, Typeface.DEFAULT, 56));
+        r.addView(cell(l.weekday, Type.SMALL, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT, 56));
         r.addView(date, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(time);
         return r;
@@ -371,11 +308,17 @@ public final class ChoiceSheets {
         confirm(title, null, message, main, onMain, second, danger, onSecond, null, null);
     }
 
+    /** The question before an alert is allowed to ring on Shabbat and holidays (the answer "stay silent" just closes it). */
+    public void confirmShabbat(Runnable allow) {
+        confirm("להתריע גם בשבת ובחג?", "הטלפון שלכם דולק בשבת או ביום טוב? התזכורת תצלצל גם אז.",
+                "להישאר בלי התראה בשבת", null, "להתריע גם בשבת", true, allow);
+    }
+
     /** The one confirm sheet: {@code header} (a view under the title) and the muted {@code third} button are left out when null. */
     private void confirm(String title, View header, String message, String main, Runnable onMain, String second, boolean danger, Runnable onSecond, String third, Runnable onThird) {
         LinearLayout b = sheet.body();
         b.removeAllViews();
-        TextView t = Widgets.text(ctx, 20, Colors.WHITE, Typeface.DEFAULT_BOLD);
+        TextView t = Widgets.text(ctx, Type.HEADING, Colors.ON_SURFACE, Typeface.DEFAULT_BOLD);
         t.setText(title);
         Ui.heading(t);
         b.addView(t);
@@ -393,12 +336,12 @@ public final class ChoiceSheets {
         a.setOnClickListener(v -> { sheet.dismiss(); if (onMain != null) onMain.run(); });
         b.addView(a, Widgets.fill(ctx, 52));
         Widgets.gap(ctx, b, 12);
-        TextView s = Widgets.outline(ctx, second, danger ? Widgets.DANGER : Colors.WHITE, 52);
+        TextView s = Widgets.outline(ctx, second, danger ? Colors.DANGER : Colors.ON_SURFACE, 52);
         s.setOnClickListener(v -> { sheet.dismiss(); if (onSecond != null) onSecond.run(); });
         b.addView(s, Widgets.fill(ctx, 52));
         if (third != null) {
             Widgets.gap(ctx, b, 12);
-            TextView c = Widgets.outline(ctx, third, Colors.MUTED, 52);
+            TextView c = Widgets.outline(ctx, third, Colors.ON_SURFACE_VARIANT, 52);
             c.setOnClickListener(v -> { sheet.dismiss(); if (onThird != null) onThird.run(); });
             b.addView(c, Widgets.fill(ctx, 52));
         }
@@ -406,7 +349,7 @@ public final class ChoiceSheets {
     }
 
     private TextView message(String text) {
-        TextView m = Widgets.text(ctx, 15, Colors.MUTED, Typeface.DEFAULT);
+        TextView m = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
         m.setText(text);
         m.setLineSpacing(0, 1.15f);
         return m;

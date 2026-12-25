@@ -22,11 +22,11 @@ final class RadioMark extends AmtView {
     @Override protected void onDraw(Canvas c) {
         float s = Ui.dp(getContext(), 1), cx = getWidth() / 2f, cy = getHeight() / 2f;
         p.setStyle(Paint.Style.FILL);
-        p.setColor(Colors.ACCENT);
+        p.setColor(Colors.PRIMARY);
         c.drawCircle(cx, cy, 11 * s * amt, p);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2 * s);
-        p.setColor(mix(0xFF8A93A3, Colors.ACCENT, amt));
+        p.setColor(mix(Colors.OUTLINE, Colors.PRIMARY, amt));
         c.drawCircle(cx, cy, 11 * s, p);
         if (amt > 0.1f) { // the check is drawn from its short end to its long end as amt grows
             float k = Math.min(1f, (amt - 0.1f) / 0.9f);

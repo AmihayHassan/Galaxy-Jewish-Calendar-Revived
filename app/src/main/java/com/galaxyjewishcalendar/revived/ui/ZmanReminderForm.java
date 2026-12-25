@@ -15,10 +15,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.galaxyjewishcalendar.revived.R;
 import com.galaxyjewishcalendar.revived.Today;
-import com.galaxyjewishcalendar.revived.calendar.MonthModel;
+import com.galaxyjewishcalendar.revived.events.Event;
 import com.galaxyjewishcalendar.revived.events.ZmanOffset;
 import com.galaxyjewishcalendar.revived.events.ZmanReminder;
 import com.galaxyjewishcalendar.revived.events.ZmanReminderText;
+import com.galaxyjewishcalendar.revived.zmanim.RestTimes;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanReminderTimes;
 import com.galaxyjewishcalendar.revived.zmanim.ZmanimRows;
 import com.kosherjava.zmanim.util.GeoLocation;
@@ -34,7 +35,10 @@ import java.util.function.Consumer;
  */
 public final class ZmanReminderForm extends FormPage {
     public interface Callbacks {
-        void pickZman(String currentKey, Consumer<String> done);
+        /** {@code id}: the reminder's, as an Omer reminder has its own few times to choose from. */
+        void pickZman(long id, String currentKey, Consumer<String> done);
+        /** The sheet of how it repeats (the host shows {@code items}, with {@code selected} marked, and calls {@code done} with the value picked). */
+        void pickRepeat(List<ChoiceSheets.Item> items, int selected, java.util.function.IntConsumer done);
         /** The day of a one-time reminder of this time (for candle lighting only the evenings that have it). */
         void pickDay(String key, LocalDate current, Consumer<LocalDate> done);
         /** The "next rings" list: the host shows it in a sheet and asks the pager for ten more lines at a time. */
@@ -49,16 +53,16 @@ public final class ZmanReminderForm extends FormPage {
         void leave(boolean dirty);
     }
 
-    private static final String[] DAY_LETTER = {"א", "ב", "ג", "ד", "ה", "ו", "ש"};
     private static final int SEARCH_DAYS = 16;
 
-    private final TextView summaryTitle, summaryDays, summaryNext, zmanValue, dayValue, noteCount;
+    private final TextView summaryTitle, zmanValue, dayValue, noteCount, noteHeading, noteHint;
     private final EditText noteField;
-    private final View zmanRow, dateRow, shabbatCard, nextRow, nextChev;
+    private final View zmanRow, offsetLine, dateRow, shabbatCard;
+    private int[] window; // the hours a fixed-hour Omer reminder may have, found when first needed
+    private int[] room; // the minutes before / after {@code roomKey} the make-up may have
+    private String roomKey;
     private final OffsetPicker picker;
-    private final OptionRow onceRow, everyRow, weekdaysRow, customRow;
-    private final LinearLayout dayBox;
-    private final FillChip[] dayChips = new FillChip[7];
+    private final RepeatBlock repeat;
     private final SwitchRow shabbatRow;
     private Callbacks cb;
     private GeoLocation place;
@@ -75,36 +79,21 @@ public final class ZmanReminderForm extends FormPage {
     public ZmanReminderForm(Context c) {
         super(c);
 
-        // summary
-        LinearLayout sum = Widgets.card(c, 16);
-        sum.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 16), Ui.dpi(c, 16), Ui.dpi(c, 16));
-        summaryTitle = Widgets.text(c, 22, Colors.WHITE, Widgets.bold());
+        // heading: the reminder in one sentence (the repeat card has its own days and the next ring)
+        summaryTitle = Widgets.text(c, Type.XLARGE, Colors.ON_SURFACE, Widgets.bold());
         summaryTitle.setLineSpacing(0, 1.1f);
-        sum.addView(summaryTitle);
-        summaryDays = Widgets.text(c, 15, Colors.MUTED, Typeface.DEFAULT);
-        summaryDays.setPadding(0, Ui.dpi(c, 4), 0, 0);
-        sum.addView(summaryDays);
-        summaryNext = Widgets.text(c, 15, Colors.ACCENT, Widgets.bold());
-        summaryNext.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack says when the line changes (the red one explains why)
-        LinearLayout nextBox = Widgets.row(c);
-        nextBox.setMinimumHeight(Ui.dpi(c, 48));
-        nextBox.setBackground(Ui.ripple(c, 0x00000000, 12));
-        nextBox.addView(summaryNext, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        nextChev = Widgets.icon(c, R.drawable.ic_chev_left, Colors.ACCENT, 24);
-        nextBox.addView(nextChev);
-        nextBox.setOnClickListener(v -> { if (cb != null && nextBox.isClickable()) cb.showRings(rings()); });
-        nextRow = nextBox;
-        sum.addView(nextBox);
-        body.addView(sum);
+        summaryTitle.setPadding(Ui.dpi(c, 4), Ui.dpi(c, 4), Ui.dpi(c, 4), 0);
+        body.addView(summaryTitle);
         Widgets.gap(c, body, 16);
 
         // when
-        body.addView(sectionHeading("מתי"));
-        LinearLayout when = Widgets.card(c, 16);
-        zmanValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
-        zmanRow = valueRow(R.drawable.ic_times, "הזמן", zmanValue, () -> { if (cb != null) cb.pickZman(key, this::setZman); });
+        LinearLayout when = Widgets.card(c, 20);
+        when.setPadding(0, Ui.dpi(c, 6), 0, 0); // the highlight of the first row keeps clear of the card's edge
+        zmanValue = Widgets.text(c, Type.TITLE, Colors.PRIMARY, Widgets.bold());
+        zmanRow = valueRow(R.drawable.ic_times, "הזמן", zmanValue, () -> { if (cb != null) cb.pickZman(original.id, key, this::setZman); });
         when.addView(zmanRow);
-        when.addView(Widgets.divider(c));
+        offsetLine = Widgets.divider(c);
+        when.addView(offsetLine);
         picker = new OffsetPicker(c);
         picker.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 12), Ui.dpi(c, 16), Ui.dpi(c, 14));
         picker.setOnChange(o -> { offset = o; sync(true); });
@@ -113,22 +102,22 @@ public final class ZmanReminderForm extends FormPage {
         Widgets.gap(c, body, 8);
 
         // note: what the notification says instead of the time
-        TextView noteHeading = sectionHeading("כותרת (לא חובה)");
+        noteHeading = sectionHeading("");
         body.addView(noteHeading);
         noteField = new EditText(c);
         noteField.setId(View.generateViewId());
         noteHeading.setLabelFor(noteField.getId()); // TalkBack reads the label and then what is typed
-        noteField.setTextColor(Colors.WHITE);
-        noteField.setHintTextColor(0xFF8A93A3);
-        noteField.setTextSize(17);
+        noteField.setTextColor(Colors.ON_SURFACE);
+        noteField.setHintTextColor(Colors.OUTLINE);
+        noteField.setTextSize(Type.TITLE);
         noteField.setSingleLine(true);
         noteField.setImeOptions(EditorInfo.IME_ACTION_DONE);
         noteField.setTextDirection(View.TEXT_DIRECTION_RTL);
         noteField.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         noteField.setFilters(new InputFilter[] {new InputFilter.LengthFilter(ZmanReminder.MAX_NOTE)});
         noteField.setPadding(Ui.dpi(c, 16), 0, Ui.dpi(c, 16), 0);
-        GradientDrawable box = Ui.round(c, Colors.CARD, 16);
-        box.setStroke(Ui.dpi(c, 2), 0xFF6B7280);
+        GradientDrawable box = Ui.round(c, Colors.SURFACE_CONTAINER, 16);
+        box.setStroke(Ui.dpi(c, 2), Colors.OUTLINE);
         noteField.setBackground(box);
         noteField.setOnEditorActionListener((v, action, e) -> {
             if (action != EditorInfo.IME_ACTION_DONE) return false;
@@ -149,48 +138,29 @@ public final class ZmanReminderForm extends FormPage {
         body.addView(noteField, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(c, 56)));
         LinearLayout noteHelp = Widgets.row(c);
         noteHelp.setPadding(Ui.dpi(c, 4), Ui.dpi(c, 6), Ui.dpi(c, 4), 0);
-        TextView noteHint = Widgets.text(c, 13, Colors.MUTED, Typeface.DEFAULT);
-        noteHint.setText("מה יופיע בהתראה. אם נשאר ריק, יופיע זמן התזכורת.");
+        noteHint = Widgets.text(c, Type.SMALL, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
         noteHelp.addView(noteHint, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        noteCount = Widgets.text(c, 13, Colors.MUTED, Typeface.DEFAULT);
+        noteCount = Widgets.text(c, Type.SMALL, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
         noteCount.setText("0/" + ZmanReminder.MAX_NOTE);
         noteHelp.addView(noteCount);
         body.addView(noteHelp);
-        Widgets.gap(c, body, 8);
+        Widgets.gap(c, body, 16);
 
-        // repeat: the options, and under the one that needs it, its own detail (the chips, the day)
-        body.addView(sectionHeading("חזרה"));
-        LinearLayout repeat = Widgets.card(c, 16);
-        repeat.setPadding(0, Ui.dpi(c, 8), 0, Ui.dpi(c, 8));
-        everyRow = Widgets.inset(new OptionRow(c, "כל יום", "", false, () -> pickDays(ZmanReminder.EVERY_DAY)));
-        weekdaysRow = Widgets.inset(new OptionRow(c, "ימים א׳–ה׳", "", false, () -> pickDays(ZmanReminder.WEEKDAYS)));
-        customRow = Widgets.inset(new OptionRow(c, "בחירת ימים", "", false, () -> { once = false; customDays = true; sync(true); }));
-        onceRow = Widgets.inset(new OptionRow(c, "פעם אחת", "ואז התזכורת נמחקת", false, () -> { once = true; customDays = false; sync(true); }));
-        repeat.addView(everyRow);
-        repeat.addView(weekdaysRow);
-        repeat.addView(customRow);
-        dayBox = Widgets.row(c);
-        dayBox.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 8), Ui.dpi(c, 12), Ui.dpi(c, 12));
-        for (int i = 0; i < 7; i++) {
-            final int bit = 1 << i;
-            dayChips[i] = new FillChip(c, DAY_LETTER[i], 17, 48, "יום " + DAY_LETTER[i]);
-            dayChips[i].setOnClickListener(v -> { days ^= bit; sync(true); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dpi(c, 48), 1);
-            lp.setMargins(Ui.dpi(c, 3), 0, Ui.dpi(c, 3), 0);
-            dayBox.addView(dayChips[i], lp);
-        }
-        repeat.addView(dayBox, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        repeat.addView(onceRow);
-        dayValue = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
-        dateRow = valueRow(R.drawable.ic_events, "יום", dayValue, () -> { if (cb != null) cb.pickDay(key, day, this::setDay); });
-        repeat.addView(dateRow);
-        body.addView(repeat);
+        // repeat: the same block as the event's; for "once" the day goes under its row
+        LinearLayout repeatCard = RepeatBlock.card(c);
+        repeat = new RepeatBlock(c, () -> { if (cb != null) cb.pickRepeat(repeatItems(), repeatId(), this::pickRepeatId); }, bit -> { days ^= bit; sync(true); },
+                () -> { if (cb != null) cb.showRings(rings()); });
+        dayValue = Widgets.text(c, Type.TITLE, Colors.PRIMARY, Widgets.bold());
+        dateRow = Widgets.bleed(Widgets.linkRow(c, R.drawable.ic_date, "תאריך", null, () -> { if (cb != null) cb.pickDay(key, day, this::setDay); }, dayValue, Widgets.chevron(c)), 10);
+        repeat.addBeforeMore(dateRow);
+        repeatCard.addView(repeat);
+        body.addView(repeatCard);
         Widgets.gap(c, body, 16);
 
         // Shabbat
-        LinearLayout sh = Widgets.card(c, 16);
+        LinearLayout sh = Widgets.card(c, 20);
         shabbatCard = sh;
-        shabbatRow = new SwitchRow(c, "לא להתריע בשבת ובחג", "", true, this::toggleShabbat);
+        shabbatRow = new SwitchRow(c, ZmanReminderText.SHABBAT_TITLE, "", true, this::toggleShabbat);
         sh.addView(shabbatRow);
         body.addView(sh);
     }
@@ -206,6 +176,8 @@ public final class ZmanReminderForm extends FormPage {
         original = r;
         this.place = place;
         this.candleMinutes = candleMinutes;
+        window = null;
+        roomKey = null;
         ringsFound = null; // a different reminder, or the same one opened again: search afresh
         key = r.key; shabbat = r.shabbat; once = r.once; days = r.days;
         day = r.dated() ? LocalDate.ofEpochDay(r.date) : null;
@@ -213,8 +185,13 @@ public final class ZmanReminderForm extends FormPage {
         note = r.note;
         noteField.setText(note);
         customDays = !once && days != ZmanReminder.EVERY_DAY && days != ZmanReminder.WEEKDAYS;
-        heading.setText(r.id > 0 ? "עריכת תזכורת לפי זמני היום" : "תזכורת לפי זמני היום");
-        deleteBtn.setVisibility(r.id > 0 ? VISIBLE : GONE);
+        boolean omer = r.omer(); // the built-in pair: no delete, a set repeat, the name stays and the note only adds to it
+        heading.setText(omer ? "תזכורת לספירת העומר" : r.id > 0 ? "עריכת תזכורת לפי זמני היום" : "תזכורת לפי זמני היום");
+        deleteBtn.setVisibility(r.id > 0 && !omer ? VISIBLE : GONE);
+        saveBtn.setText(omer && !r.on ? "שמירה והפעלה" : "שמירה");
+        noteHeading.setText(omer ? "תוספת לכותרת (לא חובה)" : "כותרת (לא חובה)");
+        noteHint.setText(omer ? "הכותרת תמיד מתחילה ב״ספירת העומר״." : "אם נשאר ריק, יופיע זמן התזכורת.");
+        repeat.fixed(omer);
         sync(false);
     }
 
@@ -236,7 +213,28 @@ public final class ZmanReminderForm extends FormPage {
         else if (cb != null) cb.confirmShabbat(() -> { shabbat = true; sync(true); });
     }
 
-    private void pickDays(int mask) { once = false; days = mask; customDays = false; sync(true); }
+    private static final int EVERY = 0, WEEKDAYS = 1, CUSTOM = 2, ONCE = 3; // the values of the repeat sheet
+
+    private int repeatId() { return once ? ONCE : customDays ? CUSTOM : days == ZmanReminder.EVERY_DAY ? EVERY : WEEKDAYS; }
+
+    private List<ChoiceSheets.Item> repeatItems() {
+        List<ChoiceSheets.Item> items = new ArrayList<>();
+        items.add(ChoiceSheets.Item.choice(EVERY, candles() ? "כל ערב שבת וחג" : "כל יום", ""));
+        if (!candles()) { // candle lighting is fixed by the calendar: no weekdays to choose
+            items.add(ChoiceSheets.Item.choice(WEEKDAYS, Event.WEEKDAYS_LABEL, Event.WEEKDAYS_HELP));
+            items.add(ChoiceSheets.Item.choice(CUSTOM, Event.REPEAT_LABEL[Event.Repeat.DAYS.ordinal()], Event.DAYS_HELP));
+        }
+        items.add(ChoiceSheets.Item.choice(ONCE, "פעם אחת", "ואז התזכורת נמחקת"));
+        return items;
+    }
+
+    private void pickRepeatId(int id) {
+        once = id == ONCE;
+        customDays = id == CUSTOM;
+        if (id == EVERY) days = ZmanReminder.EVERY_DAY;
+        else if (id == WEEKDAYS) days = ZmanReminder.WEEKDAYS;
+        sync(true);
+    }
 
     private Rings ringsFound;
 
@@ -255,16 +253,15 @@ public final class ZmanReminderForm extends FormPage {
     private final class Rings {
         final String key;
         private final ZmanReminder w;
-        private final boolean hebrewFirst;
         private final GeoLocation place = ZmanReminderForm.this.place; // its own copy: the search runs on a worker thread, the form may be opened for another place meanwhile
         private final int candleMinutes = ZmanReminderForm.this.candleMinutes;
         private final java.time.ZoneId zone = place.getZoneId();
         private final List<ChoiceSheets.Line> found = new ArrayList<>();
         private long last = Today.millis();
         private final long until = java.time.Instant.ofEpochMilli(last).atZone(zone).plusYears(10).toInstant().toEpochMilli();
-        private String hebBefore, gregBefore; // the years of the row before, to know where a new one starts
+        private final NextLines rows;
 
-        Rings(String key, ZmanReminder w, boolean hebrewFirst) { this.key = key; this.w = w; this.hebrewFirst = hebrewFirst; }
+        Rings(String key, ZmanReminder w, boolean hebrewFirst) { this.key = key; this.w = w; rows = new NextLines(hebrewFirst); }
 
         /** Up to {@code n} rows from row {@code from} on (fewer when there are no more), searching only for what is not found yet. Locked: the list may be reopened while a search is still running. */
         synchronized List<ChoiceSheets.Line> slice(int from, int n) {
@@ -279,27 +276,19 @@ public final class ZmanReminderForm extends FormPage {
         private List<ChoiceSheets.Line> search(int n) {
             List<ChoiceSheets.Line> lines = new ArrayList<>();
             for (long at : ZmanReminderTimes.upcoming(w, last, n, until, place, candleMinutes)) {
-                String[] p = ZmanReminderText.whenParts(at, zone);
                 LocalDate civil = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate();
-                LocalDate jewish = ZmanReminderTimes.afterSunset(at, civil, place) ? civil.plusDays(1) : civil; // the Hebrew day begins at sunset
-                String greg = p[1] + " ב" + p[2], hebrew = MonthModel.hebrewDayMonth(jewish), hy = MonthModel.hebrewYear(jewish);
-                String gy = String.valueOf(civil.getYear());
-                lines.add(new ChoiceSheets.Line(p[0].replace("יום ", ""), hebrewFirst ? hebrew : greg, hebrewFirst ? greg : hebrew, p[3],
-                        p[0] + ", " + greg + " " + gy + ", " + hebrew + " " + hy + ", בשעה " + p[3], hy, gy,
-                        hebBefore != null && !hy.equals(hebBefore), gregBefore != null && !gy.equals(gregBefore)));
-                hebBefore = hy;
-                gregBefore = gy;
+                lines.add(rows.next(at, zone, RestTimes.afterSunset(at, civil, place) ? civil.plusDays(1) : civil)); // the Hebrew day begins at sunset
                 last = at;
             }
             return lines;
         }
     }
 
-    private ZmanReminder draft(boolean oneTime, long date, boolean onShabbat) { return original.with(key, offset.ringAfter(), offset.ringMinutes(), days, onShabbat, oneTime, date).withNote(note); }
+    private ZmanReminder draft(boolean oneTime, long date, boolean onShabbat) { return original.with(key, offset.ringAfter(), ZmanReminder.clock(key) >= 0 ? 0 : offset.ringMinutes(), days, onShabbat, oneTime, date).withNote(note); }
 
     private ZmanReminder draft(boolean oneTime, long date) { return draft(oneTime, date, shabbat); }
 
-    private ZmanReminder working() { return draft(once, once && day != null ? day.toEpochDay() : 0); }
+    private ZmanReminder working() { return draft(once, once ? (day != null ? day.toEpochDay() : 0) : original.omer() ? original.date : 0); } // (the Omer one keeps its "already counted" day)
 
     /** Whether this time (with the chosen offset) still lies ahead on {@code d}. */
     private boolean ahead(LocalDate d) { return place != null && ZmanReminderTimes.at(draft(false, 0), d, place, candleMinutes) > Today.millis(); }
@@ -324,36 +313,54 @@ public final class ZmanReminderForm extends FormPage {
     private void sync(boolean animate) {
         boolean candles = candles();
         if (once && (day == null || !ahead(day))) day = firstDay(); // a one-time reminder is always on a day it can still ring
+        // the make-up by a time of day only has the minutes that stay in daylight
+        boolean makeUp = original.id == ZmanReminder.OMER_MORNING && ZmanReminder.clock(key) < 0 && place != null;
+        if (makeUp && !key.equals(roomKey)) {
+            room = ZmanReminderTimes.offsetRoom(draft(false, 0), Today.date(), place, candleMinutes);
+            roomKey = key;
+        }
+        boolean noBefore = original.id == ZmanReminder.OMER_EVENING || (makeUp && room[0] == 0);
+        if (noBefore && !offset.exact && !offset.after) offset = offset.withAfter(true);
+        int most = makeUp && !offset.exact ? room[offset.after ? 1 : 0] : ZmanReminder.MAX_MINUTES;
         ZmanReminder w = working();
         long next = place == null ? -1 : ZmanReminderTimes.next(w, Today.millis(), place, candleMinutes);
-        String none = once ? "הרגע הזה כבר עבר או לא קיים ביום שנבחר" : "אין תזכורת קרובה: בימים שנבחרו הזמן הזה לא מגיע";
+        String none = once ? "הרגע הזה כבר עבר או לא קיים ביום שנבחר" : days == 0 ? "בחרו לפחות יום אחד" : "התזכורת לא תופעל בימים שנבחרו";
         if (next < 0 && !once && !candles && !shabbat && place != null
                 && ZmanReminderTimes.next(draft(false, 0, true), Today.millis(), place, candleMinutes) >= 0) { // the switch alone keeps it silent
             none = "הזמן שבחרת חל רק בשבת או בחג, וההתראה מושתקת בהם. כבו את \"לא להתריע בשבת ובחג\" או הוסיפו יום.";
         }
         sayNote(w, animate);
-        summaryNext.setTextColor(next < 0 ? Widgets.ERROR : Colors.ACCENT);
-        String line = next < 0 ? none : "הבאה: " + ZmanReminderText.when(next, place.getZoneId());
-        set(summaryNext, line, animate);
+        if (next >= 0 && offset.ringMinutes() > most && ZmanReminder.clock(key) < 0) { // the line under the minutes says the most
+            next = -1;
+            none = "בחרו פחות דקות";
+        }
+        if (next >= 0 && w.id == ZmanReminder.OMER_MORNING && !ZmanReminderTimes.byDaylight(next, place)) { // at night there is nothing to make up
+            next = -1;
+            none = "בחרו זמן בין הנץ החמה לשקיעה";
+        }
+        int clock = ZmanReminder.clock(key);
+        if (next >= 0 && clock >= 0) {
+            if (window == null) window = ZmanReminderTimes.clockWindow(w.id, Today.date(), place);
+            if (window != null && (clock < window[0] || clock > window[1])) {
+                next = -1;
+                none = ZmanReminderText.clockLine(w.id, window);
+            }
+        }
+        String line = next < 0 ? none : "הבאה: " + nextWhen(next);
         boolean list = next >= 0 && !once; // a one-time reminder has nothing after its one ring
-        nextChev.setVisibility(list ? VISIBLE : GONE);
-        nextRow.setClickable(list);
-        nextRow.setContentDescription(list ? line + ", לחצו לרשימת התזכורות הבאות" : null);
+        repeat.next(line, next < 0 ? Colors.ERROR : Colors.PRIMARY, list, list ? line + ", לחצו לרשימת התזכורות הבאות" : null, animate);
         saveBtn.setEnabled(next >= 0); // a reminder that can never ring is not worth saving
         saveBtn.setAlpha(next >= 0 ? 1f : 0.4f);
         set(zmanValue, ZmanReminderText.zmanName(key), animate);
         zmanRow.setContentDescription("הזמן, " + zmanValue.getText() + ", לחצו כדי לבחור זמן אחר");
+        picker.setNoBefore(noBefore);
         picker.set(offset, animate);
+        picker.limit(most, most < ZmanReminder.MAX_MINUTES ? ZmanReminderText.roomLine(offset.after, most) : null);
+        show(offsetLine, clock < 0, animate);
+        show(picker, clock < 0, animate);
 
-        everyRow.setText(candles ? "כל ערב שבת וחג" : "כל יום", "");
-        everyRow.select(!once && !customDays && days == ZmanReminder.EVERY_DAY, animate);
-        weekdaysRow.select(!once && !customDays && days == ZmanReminder.WEEKDAYS, animate);
-        customRow.select(!once && customDays, animate);
-        onceRow.select(once, animate);
-        show(weekdaysRow, !candles, animate);
-        show(customRow, !candles, animate);
-        show(dayBox, !once && customDays && !candles, animate);
-        for (int i = 0; i < 7; i++) dayChips[i].set((days >> i & 1) != 0, animate);
+        String repeatName = original.omer() ? ZmanReminderText.omerAll(w) : once ? "פעם אחת" : customDays ? Event.REPEAT_LABEL[Event.Repeat.DAYS.ordinal()] : days == ZmanReminder.EVERY_DAY ? (candles ? "כל ערב שבת וחג" : "כל יום") : Event.WEEKDAYS_LABEL;
+        repeat.set(repeatName, customDays, days, once ? "" : w.omer() ? ZmanReminderText.omerShabbat(w) : ZmanReminderText.days(w), !w.omer() && !shabbat && days == ZmanReminder.EVERY_DAY ? ", מלבד שבת וחג" : "", animate);
         show(dateRow, once, animate);
         if (day != null) {
             set(dayValue, ZmanReminderText.dayWord(day), animate);
@@ -361,26 +368,25 @@ public final class ZmanReminderForm extends FormPage {
         }
 
         show(shabbatCard, !once && !candles, animate);
-        shabbatRow.set(!shabbat, shabbat ? "כבוי: התזכורת תופעל גם בשבת ובחגים"
-                : "אין התראה משקיעת ערב שבת או חג ועד צאת השבת או החג. התראה שלפני השקיעה או אחרי צאת הכוכבים תופעל כרגיל", animate);
+        shabbatRow.set(!shabbat, ZmanReminderText.shabbatHelp(!shabbat), animate);
     }
 
-    /** The summary lines and the hint of the note field: the note when there is one, else the timing text. */
+    /** "יום שני, 7 בדצמבר, 17:03"; after sunset on a Saturday it is already the evening after Shabbat. */
+    private String nextWhen(long at) {
+        java.time.ZoneId zone = place.getZoneId();
+        LocalDate civil = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate();
+        return ZmanReminderText.when(at, zone, civil.getDayOfWeek() == java.time.DayOfWeek.SATURDAY && RestTimes.afterSunset(at, civil, place));
+    }
+
+    /** The summary sentence and the hint of the note field: the note when there is one, else the timing text. */
     private void sayNote(ZmanReminder w, boolean animate) {
         set(summaryTitle, ZmanReminderText.title(w), animate);
-        set(summaryDays, ZmanReminderText.detail(w), animate);
-        noteField.setHint(ZmanReminderText.summary(w)); // what shows when the note is left empty
-    }
-
-    private static void set(TextView t, String s, boolean animate) { if (animate) Motion.swap(t, s); else t.setText(s); }
-
-    private static void show(View v, boolean on, boolean animate) {
-        if (animate) Motion.reveal(v, on); else v.setVisibility(on ? VISIBLE : GONE);
+        noteField.setHint(w.omer() ? "" : ZmanReminderText.summary(w)); // what shows when the note is left empty
     }
 
     // ---------- building ----------
     private TextView sectionHeading(String t) {
-        TextView h = Widgets.text(ctx, 14, Colors.ACCENT, Widgets.bold());
+        TextView h = Widgets.text(ctx, Type.BODY, Colors.ON_SURFACE_VARIANT, Widgets.bold());
         h.setText(t);
         Ui.heading(h);
         h.setPadding(Ui.dpi(ctx, 4), Ui.dpi(ctx, 8), Ui.dpi(ctx, 4), Ui.dpi(ctx, 8));
@@ -389,8 +395,6 @@ public final class ZmanReminderForm extends FormPage {
 
     /** A row of a card: icon, label, the chosen value and a chevron; tapping it picks another. */
     private View valueRow(int icon, String label, TextView value, Runnable pick) {
-        View r = Widgets.linkRow(ctx, icon, label, null, pick, value, Widgets.chevron(ctx));
-        r.setPadding(Ui.dpi(ctx, 16), 0, Ui.dpi(ctx, 16), 0);
-        return r;
+        return Widgets.linkRow(ctx, icon, label, null, pick, value, Widgets.chevron(ctx));
     }
 }

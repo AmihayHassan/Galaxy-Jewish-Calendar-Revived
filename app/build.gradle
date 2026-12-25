@@ -67,6 +67,14 @@ android {
     }
 }
 
+// The licences ask for their text to come with the app. One copy of each (NOTICE, LICENSE and docs/licenses), packed into assets/licenses.
+tasks.register('licenceAssets', Copy) {
+    from rootProject.file('NOTICE'), rootProject.file('LICENSE'), rootProject.file('docs/licenses')
+    into layout.buildDirectory.dir('licenceAssets/licenses')
+}
+preBuild.dependsOn 'licenceAssets'
+android.sourceSets.main.assets.srcDirs += layout.buildDirectory.dir('licenceAssets').get().asFile
+
 dependencies {
     implementation 'com.kosherjava:zmanim:3.1.0' // LGPL-2.1
     testImplementation 'junit:junit:4.13.2'

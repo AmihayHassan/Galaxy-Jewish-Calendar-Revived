@@ -30,11 +30,6 @@ public class AnimationTest extends AppDriver {
         return null;
     }
 
-    private static void walk(View v, List<View> out) {
-        out.add(v);
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) walk(((ViewGroup) v).getChildAt(i), out);
-    }
-
     private void pick(LocalDate d) { need(AppFlowTest.cellLabel(d), false, 0).performClick(); } // no idle: the effect has only just started
 
     @Before public void start() throws Exception {
@@ -132,6 +127,15 @@ public class AnimationTest extends AppDriver {
         advance(300);
         assertEquals(1f, plus.getScaleX(), 0.001f);
         assertEquals(1f, plus.getScaleY(), 0.001f);
+    }
+
+    @Test public void aTapFasterThanOneFrameDoesNotLeaveTheButtonShrunk() {
+        View plus = need("אירוע חדש", true, 0);
+        long t = android.os.SystemClock.uptimeMillis();
+        dispatch(plus, android.view.MotionEvent.ACTION_DOWN, t, t, 5, 5);
+        dispatch(plus, android.view.MotionEvent.ACTION_UP, t, t, 5, 5); // a screen reader's double tap, or adb: no frame in between
+        advance(500);
+        assertEquals(1f, plus.getScaleX(), 0.001f);
     }
 
     private float density() { return activity.getResources().getDisplayMetrics().density; }

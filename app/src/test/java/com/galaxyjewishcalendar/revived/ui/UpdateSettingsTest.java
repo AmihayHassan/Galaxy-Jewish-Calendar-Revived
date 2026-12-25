@@ -18,6 +18,7 @@ public class UpdateSettingsTest extends AppDriver {
         launch();
         tapExact("עוד");
         tapExact("הגדרות");
+        tapExact("עדכונים");
     }
 
     @Test public void checkingIsManualUntilTheUserChoosesOtherwise() {
@@ -27,9 +28,17 @@ public class UpdateSettingsTest extends AppDriver {
         assertTrue(dump(), has("לחצו כדי לבדוק אם יש עדכון"));
     }
 
-    @Test public void theGithubRowOpensTheProject() {
+    @Test public void theUpdatesScreenHasOnlyTheUpdateCheck() {
         openSettings();
-        tapExact("הקוד זמין באתר GitHub");
+        assertTrue(dump(), has("בדיקת עדכונים") && has("מתי לבדוק עדכונים?"));
+        assertFalse("the project link lives in the credit card of the list\n" + dump(), has("קוד המקור זמין באתר GitHub") || has("גרסה"));
+    }
+
+    @Test public void theGithubRowOpensTheProject() {
+        launch();
+        tapExact("עוד");
+        tapExact("הגדרות");
+        tapExact("קוד המקור זמין באתר GitHub");
         android.content.Intent opened = org.robolectric.Shadows.shadowOf(activity).getNextStartedActivity();
         assertTrue("nothing was opened", opened != null);
         assertTrue(opened.getDataString(), "https://github.com/AmihayHassan/Galaxy-Jewish-Calendar-Revived".equals(opened.getDataString()));

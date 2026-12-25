@@ -61,6 +61,7 @@ public class ReminderReliabilityTest extends AppDriver {
         long before = zmanAlarm();
         tapExact("עוד");
         tapExact("הגדרות");
+        tapExact("שבת וחג");
         tap("40 דקות");
         long expected = ZmanReminderTimes.next(r, Today.millis(), new PlaceProvider(app, new Prefs(app)).current(), 40);
         assertNotEquals(before, expected);

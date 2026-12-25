@@ -1,9 +1,11 @@
 package com.galaxyjewishcalendar.revived.calendar;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -13,14 +15,24 @@ import java.util.Set;
 public final class ShabbatLine {
     private ShabbatLine() {}
 
+    public enum Time { CANDLES, STARS, DAWN, SUNSET }
+
     public static final class Moment {
         public final String label;
-        /** True when the moment is the start (candle lighting), false when it is the end (stars out). */
+        /** True when the moment is a start (candle lighting, dawn, sunset), false when it is an end (stars out). */
         public final boolean entering;
+        /** Which time of the day it is. */
+        public final Time at;
+        /** The start or end of a fast. */
+        public final boolean fast;
 
-        Moment(String label, boolean entering) {
+        Moment(String label, boolean entering) { this(label, entering ? Time.CANDLES : Time.STARS); }
+
+        Moment(String label, Time at) {
             this.label = label;
-            this.entering = entering;
+            this.fast = label.endsWith("הצום");
+            this.at = at;
+            this.entering = at != Time.STARS;
         }
     }
 
@@ -58,5 +70,31 @@ public final class ShabbatLine {
         if (!restToday && restTomorrow) return new Moment("כניסת " + kindOf(tomorrow), true);
         if (restToday && !restTomorrow) return new Moment("צאת " + kindOf(today), false);
         return null;
+    }
+
+    private static final List<String> FASTS = Arrays.asList("צום גדליה", "עשרה בטבת", "תענית אסתר", "שבעה עשר בתמוז", "תשעה באב");
+
+    private static boolean isFast(Calendar c) {
+        for (String n : info(c).names) if (FASTS.contains(n)) return true;
+        return false;
+    }
+
+    /**
+     * Everything to show for a day, in time order: the start of a fast (dawn; the evening before for Tisha B'Av), the Shabbat or holiday
+     * moment of {@link #of}, and the end of a fast (stars out). Yom Kippur is a rest day and comes through {@link #of}. A fast on Friday ends
+     * before Shabbat, so it has no end line; Tisha B'Av on Sunday starts when Shabbat ends, which that Saturday's own line already says.
+     */
+    public static List<Moment> day(int year, int month, int day) {
+        Calendar today = new GregorianCalendar(year, month - 1, day);
+        Calendar tomorrow = (Calendar) today.clone();
+        tomorrow.add(Calendar.DAY_OF_MONTH, 1);
+        List<Moment> out = new ArrayList<>();
+        boolean fast = isFast(today), tishaToday = info(today).names.contains("תשעה באב");
+        if (fast && !tishaToday) out.add(new Moment("כניסת הצום", Time.DAWN));
+        if (info(tomorrow).names.contains("תשעה באב") && !isSaturday(today)) out.add(new Moment("כניסת הצום", Time.SUNSET));
+        Moment rest = of(year, month, day);
+        if (rest != null) out.add(rest);
+        if (fast && today.get(Calendar.DAY_OF_WEEK) != Calendar.FRIDAY) out.add(new Moment("צאת הצום", Time.STARS));
+        return out;
     }
 }

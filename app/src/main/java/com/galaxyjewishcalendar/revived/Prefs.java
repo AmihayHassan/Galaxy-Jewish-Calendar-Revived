@@ -86,6 +86,35 @@ public final class Prefs {
     public String skippedVersion() { return local.getString("updSkip", ""); }
     public void setSkippedVersion(String v) { local.edit().putString("updSkip", v).apply(); }
 
+    /**
+     * Daily learning: the cycles the user turned on (their ids, comma separated). Nothing is on to start with, and a cycle added in
+     * a later version stays off until it is chosen.
+     */
+    public java.util.Set<String> learningShown() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String s : p.getString("learnShow", "").split(",")) if (!s.isEmpty()) out.add(s);
+        return out;
+    }
+    public void setLearningShown(java.util.Set<String> shown) {
+        p.edit().putString("learnShow", String.join(",", new java.util.TreeSet<>(shown))).apply();
+    }
+
+    /** The look: {@code Colors.DARK} (the default), LIGHT, or SYSTEM (follow the system). */
+    public int theme() {
+        int t = p.getInt("theme", com.galaxyjewishcalendar.revived.ui.Colors.DARK);
+        return t == com.galaxyjewishcalendar.revived.ui.Colors.LIGHT || t == com.galaxyjewishcalendar.revived.ui.Colors.SYSTEM ? t : com.galaxyjewishcalendar.revived.ui.Colors.DARK; // a stray saved number means dark
+    }
+    public void setTheme(int theme) { p.edit().putInt("theme", theme).apply(); }
+    /** The palette: {@code Colors.CLASSIC} (the default, also for everyone who never chose), MODERN or MAGEN. */
+    public int palette() {
+        int v = p.getInt("palette", com.galaxyjewishcalendar.revived.ui.Colors.CLASSIC);
+        return v == com.galaxyjewishcalendar.revived.ui.Colors.MODERN || v == com.galaxyjewishcalendar.revived.ui.Colors.MAGEN ? v : com.galaxyjewishcalendar.revived.ui.Colors.CLASSIC;
+    }
+    public void setPalette(int palette) { p.edit().putInt("palette", palette).apply(); }
+    /** Stronger text, lines and colours, on top of the dark or the light look. */
+    public boolean highContrast() { return p.getBoolean("contrast", false); }
+    public void setHighContrast(boolean on) { p.edit().putBoolean("contrast", on).apply(); }
+
     /** The location permission is asked once; after that the user decides in the system settings. */
     public boolean askedLocation() { return local.getBoolean("askedLocation", false); }
     public void setAskedLocation() { local.edit().putBoolean("askedLocation", true).apply(); }

@@ -44,21 +44,24 @@ public final class SwipeCard extends LinearLayout {
                 return false;
             case MotionEvent.ACTION_MOVE:
                 if (velocity != null) velocity.addMovement(e);
-                if (Math.abs(e.getX() - downX) > ViewConfiguration.get(getContext()).getScaledTouchSlop() && Math.abs(e.getX() - downX) > Math.abs(e.getY() - downY)) {
-                    tracking = true;
-                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-                    return true;
-                }
-                return false;
+                return startsSwipe(e);
             default: return false;
         }
+    }
+
+    /** Whether this move is a sideways drag past the slop; then the card takes the gesture. */
+    private boolean startsSwipe(MotionEvent e) {
+        if (Math.abs(e.getX() - downX) <= ViewConfiguration.get(getContext()).getScaledTouchSlop() || Math.abs(e.getX() - downX) <= Math.abs(e.getY() - downY)) return false;
+        tracking = true;
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        return true;
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) return true; // take the gesture even where nothing is clickable
         if (velocity != null) velocity.addMovement(e);
-        if (!tracking) return false;
+        if (!tracking && !(a == MotionEvent.ACTION_MOVE && startsSwipe(e))) return false; // a touch that began on nothing clickable (the portion pill's row) is only seen here
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
             tracking = false;
             float dx = e.getX() - downX;

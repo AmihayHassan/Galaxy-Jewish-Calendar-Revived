@@ -15,11 +15,12 @@ public final class DatePickerModel {
 
     public static final String[] GREG_MONTH = {"ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"};
     private static final int HEB_MIN = 5660, HEB_MAX = 6100, GREG_MIN = 1900, GREG_MAX = 2200;
-    /** Nothing before 1 January 1900; a change that would land earlier is refused and the date stays. */
+    /** Nothing before 1 January 1900 (or before {@link #setMin}); a change that would land earlier is refused and the date stays. */
     public static final LocalDate MIN_DATE = LocalDate.of(1900, 1, 1);
 
     private Mode mode;
     private LocalDate date;
+    private LocalDate min = MIN_DATE;
 
     public DatePickerModel(Mode mode, LocalDate date) { this.mode = mode; this.date = date; }
 
@@ -28,6 +29,12 @@ public final class DatePickerModel {
     public LocalDate date() { return date; }
 
     public void setMode(Mode m) { mode = m; }
+
+    /** The earliest day that can be reached (an end date cannot go before its start); null for the general limit. */
+    public void setMin(LocalDate m) { min = m == null || m.isBefore(MIN_DATE) ? MIN_DATE : m; }
+
+    /** Whether {@code d} is not before the earliest day. */
+    public boolean reaches(LocalDate d) { return !d.isBefore(min); }
 
     public void setDate(LocalDate d) { date = d; }
 
@@ -42,7 +49,7 @@ public final class DatePickerModel {
 
     public String yearText(int y) { return heb() ? Letters.number(y % 1000) : String.valueOf(y); }
 
-    public String dayText(int d) { return heb() ? Letters.number(d) : String.valueOf(d); }
+    public String dayText(int d) { return heb() ? Letters.glyph(d) : String.valueOf(d); } // a lone numeral in a wheel and a field: no marks (the year keeps its own)
 
     public List<String> monthNames() {
         List<String> out = new ArrayList<>();
@@ -73,7 +80,26 @@ public final class DatePickerModel {
     }
 
     // ---------- changes ----------
-    private void keepInRange(LocalDate before) { if (date.isBefore(MIN_DATE)) date = before; }
+    /** A change that lands before the earliest day goes to that day instead (an end date moved back stops at its start); before 1900 it is refused. */
+    private void keepInRange(LocalDate before) { if (date.isBefore(min)) date = min.equals(MIN_DATE) ? before : min; }
+
+    // ---------- what the wheels show: nothing before the earliest day ----------
+    /** Whether day {@code d} of the shown month is on or after the earliest day. */
+    public boolean dayVisible(int d) { return !date.plusDays(d - day()).isBefore(min); }
+
+    /** Whether month {@code i} (as in {@link #monthIndex}) of the shown year has a day on or after the earliest day. */
+    public boolean monthVisible(int i) {
+        LocalDate first = heb() ? hebrewMonthStarts(year()).get(i) : LocalDate.of(date.getYear(), i + 1, 1);
+        return !first.plusDays(MonthModel.monthLength(mode, first) - 1).isBefore(min);
+    }
+
+    /** Whether year {@code y} has a day on or after the earliest day. */
+    public boolean yearVisible(int y) {
+        if (!heb()) return !LocalDate.of(y, 12, 31).isBefore(min);
+        List<LocalDate> starts = hebrewMonthStarts(y);
+        LocalDate last = starts.get(starts.size() - 1);
+        return !last.plusDays(MonthModel.monthLength(Mode.HEBREW, last) - 1).isBefore(min);
+    }
 
     public void setDay(int d) {
         if (d < 1 || d > dayCount()) return;

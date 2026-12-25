@@ -1,0 +1,53 @@
+Galaxy Jewish Calendar Revived
+Copyright (C) 2026 Amihay Hassan (https://github.com/AmihayHassan)
+
+This program is free software, licensed under the GNU General Public License,
+version 3 (see LICENSE), with the additional terms below. They are added under
+section 7 of that license and apply to the material written by the copyright
+holder, in every version of the program released from 1.1.0 on. Earlier
+releases stay under the plain GNU GPL version 3.
+
+ADDITIONAL TERMS (GPL-3.0 section 7)
+
+1. Preserving the author's and contributors' credit (section 7(b)).
+   Every version of the program, modified or not, that you convey in source or
+   in object form (including an app package you distribute) must keep:
+     a. the copyright notices and this NOTICE file in the source; and
+     b. in the app's Appropriate Legal Notices (the credit card at the end of
+        its Settings screen), a visible line saying that the program was
+        originally developed by Amihay Hassan, linking to
+        https://github.com/AmihayHassan, and the link to the program's source
+        and license;
+     c. in that same credit card, the names of the contributors to the original
+        repository as the version you started from lists them, each linking to
+        their GitHub profile. Those that do not fit on the card may be on a list
+        opened from it.
+   You may show your own credits next to these. You may not hide them, shrink
+   them until they cannot be read, or move them to a place that needs more than
+   one extra step to reach. The credit card is always the last section of the
+   Settings screen; a modified version's own section goes before it (see
+   term 3).
+
+2. No misrepresentation of origin (section 7(c)).
+   A modified version must be marked in a reasonable way as different from the
+   original (for example in its name and in its description), and must not
+   present itself as the original program or as made or endorsed by the
+   copyright holder.
+
+3. Credits of a modified version.
+   If you publish a modified version, your own credits (your name, logo or
+   contact details) go only in a separate section of their own in the same
+   Settings screen, marked as a modified version (a fixed heading and tag,
+   which you must keep). The section may use your own design and always
+   comes before the original author's credit. If it is taller than 1500 dp
+   (about two screens), everything past that height must be folded behind a
+   visible "show more" control, so the credit is never far away. Your people
+   must not be listed among the contributors to the original project. Only the
+   copyright holder adds names to that list, and only of people who contributed
+   to the original repository.
+
+Everything else in the GNU GPL version 3 applies unchanged. Third-party
+components keep their own licenses (see docs/licenses and the "Libraries and
+licenses" list in the app): KosherJava (LGPL-2.1), hebcal learning cycles
+(BSD-2-Clause), Lucide icons (ISC), the GitHub mark from Feather
+(MIT).

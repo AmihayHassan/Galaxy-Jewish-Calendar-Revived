@@ -34,7 +34,7 @@ public class ZmanReminderFlowTest extends AppDriver {
 
     @Test public void settingsRowOpensAnEmptyListWithTheNewButton() {
         openList();
-        assertTrue(dump(), has("אין תזכורות"));
+        assertTrue(dump(), has("עדיין אין תזכורות משלכם"));
         assertTrue(hasExact("תזכורת חדשה"));
     }
 
@@ -75,12 +75,20 @@ public class ZmanReminderFlowTest extends AppDriver {
         throw new AssertionError(label);
     }
 
+    /** The repeat row opens its sheet; one of the choices is tapped. */
+    private void repeatTo(String choice) {
+        tapExact("חזרה");
+        tapExact(choice);
+    }
+
     @Test public void onlyOneRepeatChoiceIsSelectedAtATime() {
         openList();
         tapExact("תזכורת חדשה");
+        tapExact("חזרה");
         assertTrue(checked("כל יום"));
-        tapExact("ימים א׳–ה׳");
-        assertTrue(checked("ימים א׳–ה׳"));
+        tapExact("ימים א–ה");
+        tapExact("חזרה");
+        assertTrue(checked("ימים א–ה"));
         assertFalse("weekdays is not also every day", checked("כל יום"));
     }
 
@@ -88,7 +96,7 @@ public class ZmanReminderFlowTest extends AppDriver {
         openList();
         tapExact("תזכורת חדשה");
         assertFalse("the day chips are folded away until asked for", hasExact("ש"));
-        tapExact("בחירת ימים");
+        repeatTo("בחירת ימים");
         assertTrue("Saturday is a day like the others", hasExact("ש"));
         tap("לא להתריע בשבת ובחג");
         assertTrue("allowing it asks first", has("להתריע גם בשבת ובחג?"));
@@ -105,7 +113,7 @@ public class ZmanReminderFlowTest extends AppDriver {
     @Test public void aSimpleOneTimeNotificationIsOneTapAway() {
         listPinned(); // a fixed clock: once cannot be saved when its moment has already gone
         tapExact("תזכורת חדשה");
-        tapExact("פעם אחת");
+        repeatTo("פעם אחת");
         assertTrue(dump(), has("פעם אחת"));
         assertFalse("no day chips for a single notification", hasExact("א"));
         tapExact("שמירה");
@@ -182,9 +190,9 @@ public class ZmanReminderFlowTest extends AppDriver {
     @Test public void theDayAppearsOnlyForOnceAndDefaultsToToday() {
         listPinned();
         tapExact("תזכורת חדשה");
-        assertFalse("no day to choose while it repeats", hasExact("יום"));
-        tapExact("פעם אחת");
-        assertTrue(dump(), hasExact("יום") && hasExact("היום"));
+        assertFalse("no day to choose while it repeats", hasExact("תאריך"));
+        repeatTo("פעם אחת");
+        assertTrue(dump(), hasExact("תאריך") && hasExact("היום"));
         tapExact("שמירה");
         ZmanReminder r = saved().get(0);
         assertTrue(r.once && r.dated());
@@ -201,13 +209,16 @@ public class ZmanReminderFlowTest extends AppDriver {
         tap("תזכורות לזמני היום");
         tap("הדלקת נרות");
         assertTrue("it has a real moment on that Friday", has("הבאה:"));
-        assertFalse(dump(), hasExact("בחירת ימים") || hasExact("ימים א׳–ה׳") || has("לא להתריע בשבת ובחג"));
+        assertFalse(dump(), has("לא להתריע בשבת ובחג"));
         tap("הזמן, ");
         assertTrue(dump(), has("הדלקת נרות") && has("כניסת שבת") && has(ZmanReminderText.shortDay(friday)));
+        tapExact("הדלקת נרות");
+        tapExact("חזרה");
+        assertFalse("no weekdays to choose for it", hasExact("בחירת ימים") || hasExact("ימים א–ה"));
     }
 
     private void onlyDays(String... letters) {
-        tapExact("בחירת ימים");
+        repeatTo("בחירת ימים");
         for (String d : new String[] {"א", "ב", "ג", "ד", "ה", "ו", "ש"}) if (!java.util.Arrays.asList(letters).contains(d)) tapExact(d);
     }
 
@@ -235,7 +246,7 @@ public class ZmanReminderFlowTest extends AppDriver {
         openList();
         tapExact("תזכורת חדשה");
         onlyDays();
-        assertTrue(dump(), has("אין תזכורת קרובה") && !has("חל רק בשבת"));
+        assertTrue(dump(), has("בחרו לפחות יום אחד") && !has("חל רק בשבת"));
     }
 
     private android.widget.EditText noteField() {
@@ -246,12 +257,12 @@ public class ZmanReminderFlowTest extends AppDriver {
     @Test public void withoutANoteTheTimingTextIsEverywhereAndTheFieldShowsItAsTheHint() {
         openList();
         tapExact("תזכורת חדשה");
-        assertTrue(has("מה יופיע בהתראה"));
+        assertTrue(has("אם נשאר ריק, יופיע זמן התזכורת"));
         assertTrue(dump(), has("כותרת (לא חובה)") && has("0/60"));
         assertEquals("the empty field offers the default text", ZmanReminderText.summary(new ZmanReminder(0, "tzeit", true, 5, ZmanReminder.EVERY_DAY, false, true)), noteField().getHint().toString());
         tapExact("שמירה");
         assertEquals("", saved().get(0).note);
-        assertTrue(dump(), has("דקות אחרי צאת הכוכבים") && !has(" · "));
+        assertTrue(dump(), has("דקות אחרי צאת הכוכבים") && !has("אחרי צאת הכוכבים · "));
     }
 
     @Test public void aNoteReplacesTheTimingTextInTheSummaryAndTheListAndIsKept() {
@@ -357,7 +368,7 @@ public class ZmanReminderFlowTest extends AppDriver {
         tapExact("תזכורת חדשה");
         onlyDays("ו");
         assertFalse("red line: nothing to list", has("לחצו לרשימת התזכורות הבאות"));
-        tapExact("פעם אחת");
+        repeatTo("פעם אחת");
         assertFalse("a one-time reminder has only one ring", has("לחצו לרשימת התזכורות הבאות"));
     }
 
@@ -387,7 +398,7 @@ public class ZmanReminderFlowTest extends AppDriver {
         launch();
         tapExact("זמני היום");
         tap("תזכורות לזמני היום");
-        assertTrue(dump(), has("אין תזכורות"));
+        assertTrue(dump(), has("עדיין אין תזכורות משלכם"));
         back();
         assertTrue("the times were never closed", has("חישוב לפי שיטת אור החיים"));
     }

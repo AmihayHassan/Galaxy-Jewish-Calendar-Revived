@@ -1,6 +1,7 @@
 package com.galaxyjewishcalendar.revived.events;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.galaxyjewishcalendar.revived.events.Event.Repeat;
@@ -21,11 +22,14 @@ public class IcsTest {
         in.add(ev("פגישה, חשובה; מאוד", LocalDate.of(2026, 5, 10), Repeat.WEEKLY, 3));
         in.add(ev("יומי", LocalDate.of(2026, 5, 11), Repeat.DAILY, 0));
         in.add(ev("יום הולדת", LocalDate.of(2026, 6, 1), Repeat.GREG_YEARLY, 5));
+        in.add(ev("ישיבת צוות", LocalDate.of(2026, 5, 11), Repeat.DAYS, 2)); // a Monday
+        in.get(3).days = 1 << 1 | 1 << 3; // Monday and Wednesday
         String text = Ics.write(in, 120, Instant.parse("2026-05-01T00:00:00Z"));
         Ics.Imported out = Ics.read(text, ZoneId.of("UTC"));
-        assertEquals(3, out.events.size());
+        assertEquals(4, out.events.size());
         assertEquals(0, out.unreadable);
-        for (int i = 0; i < 3; i++) {
+        assertEquals("a standard weekly rule, so other calendars read it too", 0, out.simplifiedRepeats);
+        for (int i = 0; i < 4; i++) {
             Event a = in.get(i), b = out.events.get(i);
             assertEquals(a.title, b.title);
             assertEquals(a.start, b.start);
@@ -33,7 +37,32 @@ public class IcsTest {
             assertEquals(a.endMin, b.endMin);
             assertEquals(a.repeat, b.repeat);
             assertEquals(a.reminder, b.reminder);
+            assertEquals(a.days, b.days);
         }
+    }
+
+    @Test public void aReminderThatRingsOnShabbatKeepsRingingThroughExportAndImport() {
+        Event on = ev("מצלצל", LocalDate.of(2026, 5, 10), Repeat.DAILY, 3), off = ev("שקט", LocalDate.of(2026, 5, 10), Repeat.DAILY, 3);
+        on.shabbat = true;
+        Ics.Imported out = Ics.read(Ics.write(java.util.Arrays.asList(on, off), 120, Instant.parse("2026-05-01T00:00:00Z")), ZoneId.of("UTC"));
+        assertTrue(out.events.get(0).shabbat);
+        assertFalse(out.events.get(1).shabbat);
+    }
+
+    private static String file(String prodId, String extra) {
+        return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + prodId + "BEGIN:VEVENT\r\nUID:a@b\r\nDTSTAMP:20260501T000000Z\r\n"
+                + "DTSTART:20260510T090000\r\nDTEND:20260510T100000\r\nSUMMARY:x\r\nRRULE:FREQ=DAILY\r\n" + extra + "END:VEVENT\r\nEND:VCALENDAR\r\n";
+    }
+
+    @Test public void aFileOfOursFromBeforeTheShabbatSwitchKeepsItsEventsRingingAsTheyDid() {
+        String old = file("PRODID:-//Galaxy Jewish Calendar Revived//HE\r\n", ""); // no X-GJC-SHABBAT line at all
+        assertTrue("same as an upgraded phone", Ics.read(old, ZoneId.of("UTC")).events.get(0).shabbat);
+        assertFalse("a line that says 0 wins", Ics.read(file("PRODID:-//Galaxy Jewish Calendar Revived//HE\r\n", "X-GJC-SHABBAT:0\r\n"), ZoneId.of("UTC")).events.get(0).shabbat);
+    }
+
+    @Test public void anotherCalendarsEventsStaySilentOnShabbat() {
+        assertFalse(Ics.read(file("PRODID:-//Google Inc//Google Calendar 70.9054//EN\r\n", ""), ZoneId.of("UTC")).events.get(0).shabbat);
+        assertFalse("no PRODID at all", Ics.read(file("", ""), ZoneId.of("UTC")).events.get(0).shabbat);
     }
 
     @Test public void hebrewRepeatBecomesSeparateEvents() {
@@ -125,6 +154,23 @@ public class IcsTest {
         assertEquals(1, r.skipped);
     }
 
+    @Test public void aWeeklyRuleKeepsItsDays() {
+        Event e = read("SUMMARY:x", "DTSTART:20260614T090000", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE").events.get(0); // 14 June 2026 is a Sunday
+        assertEquals(Repeat.DAYS, e.repeat);
+        assertEquals(1 << 1 | 1 << 3, e.days);
+        assertEquals("the start is a day the rule names", LocalDate.of(2026, 6, 15), e.start);
+        assertEquals(Repeat.WEEKLY, read("SUMMARY:x", "DTSTART:20260614T090000", "RRULE:FREQ=WEEKLY;BYDAY=SU").events.get(0).repeat);
+        assertEquals(Event.WEEKDAYS, read("SUMMARY:x", "DTSTART:20260614T090000", "RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH").events.get(0).days);
+    }
+
+    @Test public void aRuleOfDaysThatIsNotPlainWeekdaysIsSimplified() {
+        for (String rule : new String[] {"FREQ=WEEKLY;BYDAY=1MO", "FREQ=MONTHLY;BYDAY=MO,WE", "FREQ=DAILY;BYDAY=SU,MO,TU,WE,TH"}) {
+            Ics.Imported r = read("SUMMARY:x", "DTSTART:20260614T090000", "RRULE:" + rule);
+            assertEquals(rule, Repeat.ONCE, r.events.get(0).repeat);
+            assertEquals(rule, 1, r.simplifiedRepeats);
+        }
+    }
+
     @Test public void skippedDatesCountAsASimplifiedRepeat() {
         Ics.Imported r = read("SUMMARY:x", "DTSTART:20260610T090000", "RRULE:FREQ=WEEKLY", "EXDATE:20260617T090000");
         assertEquals(Repeat.WEEKLY, r.events.get(0).repeat);
@@ -157,5 +203,15 @@ public class IcsTest {
         StringBuilder t = new StringBuilder();
         for (int i = 0; i < 300; i++) t.append('א');
         assertEquals(Event.MAX_TITLE, read("SUMMARY:" + t, "DTSTART:20260610T090000").events.get(0).title.length());
+    }
+
+    /** Monday 8 pm in New York is Tuesday in Israel: the weekly repeat moves with it. */
+    @Test public void theDaysOfAWeeklyRuleMoveWithTheDateWhenTheTimeZoneMovesIt() {
+        Event one = read("SUMMARY:x", "DTSTART;TZID=America/New_York:20270104T200000", "RRULE:FREQ=WEEKLY;BYDAY=MO").events.get(0);
+        assertEquals(java.time.LocalDate.of(2027, 1, 5), one.start);
+        assertEquals(Repeat.WEEKLY, one.repeat);
+        Event two = read("SUMMARY:x", "DTSTART;TZID=America/New_York:20270104T200000", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE").events.get(0);
+        assertEquals(Repeat.DAYS, two.repeat);
+        assertEquals("Tuesday and Thursday", 1 << 2 | 1 << 4, two.days);
     }
 }

@@ -37,4 +37,28 @@ public class ShabbatLineTest {
         assertEquals("כניסת שבת", ShabbatLine.of(2026, 12, 4).label);
         assertEquals("צאת שבת", ShabbatLine.of(2026, 12, 5).label);
     }
+
+    private static List<String> labels(LocalDate d) {
+        List<String> out = new ArrayList<>();
+        for (ShabbatLine.Moment m : ShabbatLine.day(d.getYear(), d.getMonthValue(), d.getDayOfMonth())) out.add(m.label);
+        return out;
+    }
+
+    @Test public void aMinorFastHasItsStartAndItsEnd() {
+        assertEquals(java.util.Arrays.asList("כניסת הצום", "צאת הצום"), labels(LocalDate.of(2026, 9, 14))); // צום גדליה
+        assertEquals(java.util.Arrays.asList("כניסת שבת"), labels(LocalDate.of(2026, 12, 4))); // other days are as before
+    }
+
+    @Test public void tishaBavStartsOnItsEveAndEndsOnTheDay() {
+        assertEquals(java.util.Arrays.asList("כניסת הצום"), labels(LocalDate.of(2026, 7, 22)));
+        assertEquals(java.util.Arrays.asList("צאת הצום"), labels(LocalDate.of(2026, 7, 23)));
+    }
+
+    @Test public void noDayHasMoreThanTwoLinesAndAFridayFastHasNoEnd() {
+        for (LocalDate d = LocalDate.of(2026, 1, 1); !d.isAfter(LocalDate.of(2036, 12, 31)); d = d.plusDays(1)) {
+            List<String> l = labels(d);
+            assertEquals(d.toString() + " " + l, true, l.size() <= 2);
+            if (d.getDayOfWeek() == java.time.DayOfWeek.FRIDAY) assertEquals(d.toString() + " " + l, false, l.contains("צאת הצום"));
+        }
+    }
 }

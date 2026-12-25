@@ -13,15 +13,18 @@ import android.widget.TextView;
  * Opens and closes with a short slide + fade (see {@link Motion}); with animations off it just appears.
  */
 public final class Sheet extends FrameLayout {
+    private static final int HANDLE_GAP = 8; // dp below the handle
     private final Context ctx;
     private final View scrim;
     private final LinearLayout panel;
     private final LinearLayout body;
     private final ScrollView scroll;
     private final TextView closeBtn; // optional wide button at the bottom (within thumb reach); body() turns it off, showCloseButton() on
+    private LinearLayout.LayoutParams handleP; // the handle's margins: a title bar tucks up beside it (see headerBar)
     private final LinearLayout fixedTop; // content above the scrolling part that never scrolls away (a title); pulling down from it always closes
     private java.util.function.IntConsumer onSwipe; // sideways swipe on the content (+1 = finger moved right), set by whoever built it
     private boolean closing;
+    private Runnable back; // content that stands on other content sets it, so Back returns there instead of closing
     private Object replaced; // the owner body() just cleared: claim() tells a redraw in place from new content
     private Object owner; // who put the current content in (see claim); body() starts fresh content, so it clears this
 
@@ -32,7 +35,7 @@ public final class Sheet extends FrameLayout {
         setClickable(true);
 
         scrim = new View(c);
-        scrim.setBackgroundColor(0x8C000000);
+        scrim.setBackgroundColor(Colors.SCRIM);
         scrim.setContentDescription("סגירה");
         scrim.setClickable(true);
         scrim.setOnClickListener(v -> dismiss());
@@ -40,14 +43,15 @@ public final class Sheet extends FrameLayout {
 
         panel = new Panel(c);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.topRound(c, Colors.CARD, 28));
+        panel.setBackground(Ui.topRound(c, Colors.SURFACE_CONTAINER, 28));
         panel.setClickable(true); // swallow taps so they do not reach the scrim
         View handle = new View(c);
-        handle.setBackground(Ui.round(c, 0xFF3D424D, 2));
+        handle.setBackground(Ui.round(c, Colors.EDGE, 2));
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(Ui.dpi(c, 36), Ui.dpi(c, 4));
         hp.gravity = Gravity.CENTER_HORIZONTAL;
         hp.topMargin = Ui.dpi(c, 12);
-        hp.bottomMargin = Ui.dpi(c, 8);
+        hp.bottomMargin = Ui.dpi(c, HANDLE_GAP);
+        handleP = hp;
         panel.addView(handle, hp);
         fixedTop = new LinearLayout(c);
         fixedTop.setOrientation(LinearLayout.VERTICAL);
@@ -63,15 +67,16 @@ public final class Sheet extends FrameLayout {
         body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(Ui.dpi(c, 20), Ui.dpi(c, 4), Ui.dpi(c, 20), Ui.dpi(c, 24));
+        body.setClipChildren(false); body.setClipToPadding(false); // a row may reach into the side padding (a press highlight wider than its content)
         scroll.addView(body, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         panel.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         closeBtn = new TextView(c);
         closeBtn.setText("סגירה");
-        closeBtn.setTextSize(16);
-        closeBtn.setTextColor(Colors.WHITE);
+        closeBtn.setTextSize(Type.TITLE);
+        closeBtn.setTextColor(Colors.ON_SURFACE);
         closeBtn.setTypeface(Widgets.bold());
         closeBtn.setGravity(Gravity.CENTER);
-        closeBtn.setBackground(Ui.ripple(c, 0xFF2A3442, 24));
+        closeBtn.setBackground(Ui.ripple(c, Colors.SURFACE_CONTAINER_HIGHEST, 24));
         closeBtn.setClickable(true);
         closeBtn.setVisibility(GONE);
         closeBtn.setOnClickListener(v -> dismiss());
@@ -88,7 +93,7 @@ public final class Sheet extends FrameLayout {
      */
     public LinearLayout body() {
         replaced = owner;
-        owner = null; onSwipe = null; fixedTop.removeAllViews(); closeBtn.setVisibility(GONE); scroll.setOnScrollChangeListener(null);
+        owner = null; onSwipe = null; back = null; fixedTop.removeAllViews(); handleP.bottomMargin = Ui.dpi(ctx, HANDLE_GAP); closeBtn.setVisibility(GONE); scroll.setOnScrollChangeListener(null);
         if (!isShowing()) scroll.scrollTo(0, 0);
         return body;
     }
@@ -111,8 +116,25 @@ public final class Sheet extends FrameLayout {
     /** Calls {@code r} whenever the content scrolls (dropped when new content starts with body()). */
     public void onScroll(Runnable r) { scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> r.run()); }
 
+    /** For this content only, {@link #onBack} runs {@code up} instead of closing. */
+    public void setBack(Runnable up) { back = up; }
+
+    /** The phone's Back button. */
+    public void onBack() {
+        if (back != null) back.run(); else dismiss();
+    }
+
     /** Adds a wide "close" button at the bottom of this content (call after body()). */
     public void showCloseButton() { closeBtn.setVisibility(VISIBLE); }
+
+    /**
+     * Puts a card's title bar ({@link TopBar#cardSize}) at the very top of the card, so its X sits in the corner circle (see DESIGN.md, Layout) and the
+     * handle stays between the buttons. The bar takes the handle's gap back, so nothing but the handle is above it.
+     */
+    public void headerBar(View bar) {
+        handleP.bottomMargin = -Ui.dpi(ctx, 16); // the handle ends 16 dp down
+        fixedTop.addView(bar);
+    }
 
     /** The part above the scrolling content (emptied by body()). */
     public LinearLayout header() { return fixedTop; }
@@ -142,16 +164,33 @@ public final class Sheet extends FrameLayout {
         scrim.animate().cancel();
         setVisibility(VISIBLE);
         if (!Motion.enabled(ctx)) { scrim.setAlpha(1); panel.setTranslationY(0); return; }
-        // The panel travels only its own height, measured before the first frame, with a soft stop: starting from a full screen away looked like a jolt.
         scrim.setAlpha(0f);
+        rise();
+    }
+
+    /**
+     * One card leaves and the next one arrives: the panel slides down, {@code change} puts the new content in it, and it slides up from the
+     * bottom, the scrim staying as it is. Asked again on the way down, the latest change wins; closing or pulling the panel drops it.
+     */
+    public void replace(Runnable change) {
+        if (!isShowing() || !Motion.enabled(ctx)) { change.run(); return; }
+        if (resize != null) resize.cancel();
+        panel.animate().translationY(panel.getHeight()).setDuration(Motion.SHEET_CLOSE).setInterpolator(Motion.EMPHASIZED_ACCELERATE).withEndAction(() -> {
+            change.run();
+            rise();
+        }).start();
+    }
+
+    /** The panel travels only its own height, measured before the first frame, with a soft stop: starting from a full screen away looked like a jolt. */
+    private void rise() {
         panel.setTranslationY(ctx.getResources().getDisplayMetrics().heightPixels); // out of sight until measured
         getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 getViewTreeObserver().removeOnPreDrawListener(this);
                 if (closing || getVisibility() != VISIBLE) return true;
                 panel.setTranslationY(panel.getHeight());
-                scrim.animate().alpha(1f).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
-                panel.animate().translationY(0).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+                scrim.animate().alpha(1f).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.STANDARD).start();
+                panel.animate().translationY(0).setDuration(Motion.SHEET_OPEN).setInterpolator(Motion.STANDARD).start();
                 return true;
             }
         });
@@ -247,7 +286,7 @@ public final class Sheet extends FrameLayout {
             animate().cancel();
             scrim.animate().cancel();
             if (!Motion.enabled(ctx)) { setTranslationY(0); scrim.setAlpha(1f); return; }
-            animate().translationY(0).setDuration(Motion.CONTROL).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+            animate().translationY(0).setDuration(Motion.CONTROL).setInterpolator(Motion.STANDARD).start();
             scrim.animate().alpha(1f).setDuration(Motion.CONTROL).start();
         }
     }
@@ -268,7 +307,7 @@ public final class Sheet extends FrameLayout {
         lp.height = h0;
         android.animation.ValueAnimator a = android.animation.ValueAnimator.ofInt(h0, h1);
         a.setDuration(Motion.RESIZE);
-        a.setInterpolator(Motion.FAST_OUT_SLOW_IN);
+        a.setInterpolator(Motion.STANDARD);
         a.addUpdateListener(u -> { lp.height = (int) u.getAnimatedValue(); panel.requestLayout(); });
         a.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator x) { lp.height = LayoutParams.WRAP_CONTENT; panel.requestLayout(); }
@@ -292,7 +331,7 @@ public final class Sheet extends FrameLayout {
         };
         if (!Motion.enabled(ctx)) { done.run(); return; }
         scrim.animate().alpha(0f).setDuration(Motion.SHEET_CLOSE).start();
-        panel.animate().translationY(panel.getHeight()).setDuration(Motion.SHEET_CLOSE).setInterpolator(Motion.FAST_OUT_SLOW_IN)
+        panel.animate().translationY(panel.getHeight()).setDuration(Motion.SHEET_CLOSE).setInterpolator(Motion.STANDARD)
                 .withEndAction(done).start();
     }
 }

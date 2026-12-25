@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- only for the update check: one request to GitHub, when you press the button or (if you chose so) when the app opens -->
+    <!-- only for GitHub: the update check (when you press the button or, if you chose so, when the app opens) and the profile pictures in Settings -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

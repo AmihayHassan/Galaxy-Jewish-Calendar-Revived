@@ -35,13 +35,24 @@ public abstract class AppDriver {
     protected ActivityController<MainActivity> controller;
     protected Activity activity;
 
+    private java.util.TimeZone phoneZone;
+
     @Before public void animationsOff() throws Exception {
+        phoneZone = java.util.TimeZone.getDefault();
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Jerusalem")); // the tests live in Israel, wherever they run
         ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, 0f); // Motion then changes state at once
         UpdateCheck.offline = true; // no real request to GitHub from a test
         Today.use(Clock.fixed(Instant.parse("2026-12-15T09:00:00Z"), ZoneId.of("Asia/Jerusalem"))); // mid-month, so no test depends on the real date
     }
 
-    @After public void realClock() { Today.use(null); UpdateCheck.offline = false; }
+    @After public void realClock() { Today.use(null); UpdateCheck.offline = false; java.util.TimeZone.setDefault(phoneZone); Colors.apply(Colors.DARK, false, true); }
+
+    /** Nothing is on in a fresh install; most learning tests start from all 15 cycles on. */
+    protected void allCyclesOn() {
+        java.util.Set<String> all = new java.util.HashSet<>();
+        for (com.galaxyjewishcalendar.revived.calendar.DailyLearning.Cycle c : com.galaxyjewishcalendar.revived.calendar.DailyLearning.Cycle.values()) all.add(c.id);
+        new com.galaxyjewishcalendar.revived.Prefs(org.robolectric.RuntimeEnvironment.getApplication()).setLearningShown(all);
+    }
 
     protected void launch() { launch(new Intent()); }
 
@@ -77,6 +88,12 @@ public abstract class AppDriver {
             ((ViewGroup) v).addChildrenForAccessibility(kids);
             for (View k : kids) collect(k, out);
         }
+    }
+
+    /** {@code v} and everything inside it, in drawing order (all() lists only what is shown). */
+    protected static void walk(View v, List<View> out) {
+        out.add(v);
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) walk(((ViewGroup) v).getChildAt(i), out);
     }
 
     protected static String text(View v) { return v instanceof TextView && ((TextView) v).getText() != null ? ((TextView) v).getText().toString() : ""; }
@@ -122,6 +139,25 @@ public abstract class AppDriver {
     protected void tap(String label) { tap(label, false, 0); }
 
     protected void tapExact(String label) { tap(label, true, 0); }
+
+    /** A row of the settings list, reached the way a person does: the menu, then Settings. */
+    protected void tapInSettings(String label) {
+        tapExact("עוד");
+        tapExact("הגדרות");
+        tap(label);
+    }
+
+    /** A row of the events screen in Settings (export, import): the menu, Settings, "ייבוא וייצוא אירועים", then the row. */
+    protected void tapInEvents(String label) {
+        tapInSettings("גיבוי ושחזור אירועים");
+        tap(label);
+    }
+
+    /** One of the Settings screens (display, Shabbat, updates): the menu, Settings, then its row in the list. */
+    protected void openSettingsPage(String title) {
+        tapInSettings(title);
+        idle();
+    }
 
     /** Taps the index-th match that can be clicked (a heading with the same words is skipped, like a finger would). */
     protected void tap(String label, boolean exact, int index) {

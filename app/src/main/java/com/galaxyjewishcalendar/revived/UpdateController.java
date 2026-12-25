@@ -28,6 +28,7 @@ final class UpdateController {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String status = "";
     private boolean running;
+    private boolean waiting;
     private Runnable onStatus = () -> { };
 
     UpdateController(Activity a, FrameLayout root, Prefs prefs) { this(a, root, prefs, UpdateCheck::fetchLatest); }
@@ -46,6 +47,9 @@ final class UpdateController {
 
     /** The second line of the settings row. */
     String status() { return status.isEmpty() ? "לחצו כדי לבדוק אם יש עדכון" : status; }
+
+    /** A newer version was found by the last check that got an answer. */
+    boolean waiting() { return waiting; }
 
     /** The button: always answers, even about a version the user chose to stay without. */
     void checkNow() { run(true); }
@@ -76,8 +80,10 @@ final class UpdateController {
         if (failed) {
             if (manual) status = "אי אפשר לבדוק עכשיו. בדקו את החיבור לאינטרנט";
         } else if (latest == null || !UpdateCheck.isNewer(latest, current)) {
+            waiting = false;
             status = "אתם בגרסה האחרונה (" + ltr(current) + ")";
         } else {
+            waiting = true;
             status = "יש גרסה חדשה: " + ltr(latest);
             if (manual || !latest.equals(prefs.skippedVersion())) offer(latest, current);
         }

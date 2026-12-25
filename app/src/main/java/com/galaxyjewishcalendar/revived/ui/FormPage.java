@@ -21,11 +21,11 @@ abstract class FormPage extends LinearLayout {
         super(c);
         ctx = c;
         setOrientation(VERTICAL);
-        setBackgroundColor(Colors.BG);
+        setBackgroundColor(Colors.SURFACE);
         TopBar bar = new TopBar(c, R.drawable.ic_close, "סגירה", this::requestLeave, true);
         heading = bar.title();
         addView(bar, TopBar.size(c));
-        deleteBtn = Widgets.text(c, 16, Widgets.DANGER, Widgets.bold());
+        deleteBtn = Widgets.text(c, Type.TITLE, Colors.DANGER, Widgets.bold());
         deleteBtn.setText("מחק");
         deleteBtn.setGravity(Gravity.CENTER);
         deleteBtn.setCompoundDrawablePadding(Ui.dpi(c, 6));
@@ -43,13 +43,21 @@ abstract class FormPage extends LinearLayout {
         scroll.addView(body, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
         LinearLayout foot = Widgets.column(c);
-        foot.setBackgroundColor(Colors.BG);
+        foot.setBackgroundColor(Colors.SURFACE);
         foot.setPadding(Ui.dpi(c, 16), Ui.dpi(c, 12), Ui.dpi(c, 16), Ui.dpi(c, 20));
         saveBtn = Widgets.primary(c, "שמירה", 56);
-        saveBtn.setTextSize(17);
+        saveBtn.setTextSize(Type.TITLE);
         saveBtn.setOnClickListener(v -> save());
         foot.addView(saveBtn, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dpi(c, 56)));
         addView(foot, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    }
+
+    /** A line of text changes (it settles in, unless it is the first look). */
+    static void set(TextView t, String s, boolean animate) { if (animate) Motion.swap(t, s); else t.setText(s); }
+
+    /** A part of the form appears or goes (the rows below glide); the first look is drawn as it is. */
+    static void show(android.view.View v, boolean on, boolean animate) {
+        if (animate) Motion.reveal(v, on); else v.setVisibility(on ? VISIBLE : GONE);
     }
 
     /** The red "מחק" in the title bar was tapped. */

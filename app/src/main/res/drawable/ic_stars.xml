@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stars of nightfall: one big astroid (four-pointed star) and two small ones beside it, drawn for this app in the style of the Lucide icons (stroke 2, round); close to Lucide sparkles, but with the big star the main shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M9 5C9 8.92 12.08 12 16 12C12.08 12 9 15.08 9 19C9 15.08 5.92 12 2 12C5.92 12 9 8.92 9 5ZM19.3 2C19.3 3.68 20.62 5 22.3 5C20.62 5 19.3 6.32 19.3 8C19.3 6.32 17.98 5 16.3 5C17.98 5 19.3 3.68 19.3 2ZM19.3 16C19.3 17.68 20.62 19 22.3 19C20.62 19 19.3 20.32 19.3 22C19.3 20.32 17.98 19 16.3 19C17.98 19 19.3 17.68 19.3 16Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

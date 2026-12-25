@@ -22,15 +22,15 @@ public final class Snack extends FrameLayout {
         super(c);
         setVisibility(GONE);
         bar = Widgets.row(c);
-        bar.setBackground(Ui.round(c, 0xFF2E3440, 16));
+        bar.setBackground(Ui.round(c, Colors.SURFACE_CONTAINER_HIGHEST, 16));
         bar.setPadding(Ui.dpi(c, 2), Ui.dpi(c, 8), Ui.dpi(c, 20), Ui.dpi(c, 8)); // physical: the screen is right to left, so right = text side, left = close button side
         bar.setMinimumHeight(Ui.dpi(c, 64));
-        message = Widgets.text(c, 16, Colors.WHITE, Typeface.DEFAULT);
+        message = Widgets.text(c, Type.TITLE, Colors.ON_SURFACE, Typeface.DEFAULT);
         message.setMaxLines(3);
         message.setEllipsize(android.text.TextUtils.TruncateAt.END);
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         bar.addView(message, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        undo = Widgets.text(c, 16, Colors.ACCENT, Widgets.bold());
+        undo = Widgets.text(c, Type.TITLE, Colors.PRIMARY, Widgets.bold());
         undo.setText("ביטול");
         undo.setGravity(Gravity.CENTER);
         undo.setMinWidth(Ui.dpi(c, 72));
@@ -38,9 +38,8 @@ public final class Snack extends FrameLayout {
         undo.setClickable(true);
         undo.setOnClickListener(v -> { Runnable r = onUndo; hideNow(); if (r != null) r.run(); });
         bar.addView(undo);
-        close = Widgets.icon(c, R.drawable.ic_close, Colors.WHITE, 24);
+        close = Widgets.symbol(c, R.drawable.ic_close, Colors.ON_SURFACE, 48, 32);
         close.setContentDescription("סגור הודעה");
-        close.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12));
         close.setClickable(true);
         close.setOnClickListener(v -> dismiss());
         bar.addView(close, new LinearLayout.LayoutParams(Ui.dpi(c, 48), Ui.dpi(c, 48)));
@@ -131,7 +130,7 @@ public final class Snack extends FrameLayout {
         if (Motion.enabled(getContext())) { // comes in from the edge it sits on
             bar.setAlpha(0f);
             bar.setTranslationY(shift());
-            bar.animate().alpha(1f).translationY(0f).setDuration(Motion.SNACK_IN).setInterpolator(Motion.LINEAR_OUT_SLOW_IN).start();
+            bar.animate().alpha(1f).translationY(0f).setDuration(Motion.SNACK_IN).setInterpolator(Motion.EMPHASIZED_DECELERATE).start();
         } else {
             bar.setAlpha(1f);
             bar.setTranslationY(0f);
@@ -151,7 +150,7 @@ public final class Snack extends FrameLayout {
         if (!Motion.enabled(getContext())) { hideNow(); return; }
         leaving = true;
         bar.animate().cancel();
-        bar.animate().alpha(0f).translationY(shift()).setDuration(Motion.SNACK_OUT).setInterpolator(Motion.FAST_OUT_LINEAR_IN)
+        bar.animate().alpha(0f).translationY(shift()).setDuration(Motion.SNACK_OUT).setInterpolator(Motion.EMPHASIZED_ACCELERATE)
                 .withEndAction(() -> { if (leaving) hideNow(); }).start(); // a message shown meanwhile clears `leaving`
     }
 

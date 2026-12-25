@@ -28,7 +28,7 @@ public class MidnightTest extends AppDriver {
     }
 
     @Test public void todayMovesOnWhenTheDayChangesWhileAway() {
-        clockAt("2026-12-05T21:50:00Z"); // 23:50 in Jerusalem
+        clockAt("2026-12-05T10:00:00Z"); // noon in Jerusalem
         launch();
         assertEquals(LocalDate.of(2026, 12, 5), home().selectedDate());
         assertTrue(home().isSelectedToday());

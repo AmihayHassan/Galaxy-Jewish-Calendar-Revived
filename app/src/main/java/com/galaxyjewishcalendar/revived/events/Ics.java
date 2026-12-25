@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * Events as standard iCalendar (.ics) text, for export and import. Pure Java (unit tested).
- * Export: daily / weekly / Gregorian monthly and yearly repeats are written as real repeating events; Hebrew repeats have no standard form,
+ * Export: daily / Sunday-to-Thursday / weekly / Gregorian monthly and yearly repeats are written as real repeating events; Hebrew repeats have no standard form,
  * so they become separate dated events for a limited time ({@code hebrewMonths}). Times are written without a time zone ("floating"),
  * which calendars show in the user's own zone.
  */
@@ -78,7 +78,7 @@ public final class Ics {
         StringBuilder sb = new StringBuilder();
         line(sb, "BEGIN:VCALENDAR");
         line(sb, "VERSION:2.0");
-        line(sb, "PRODID:-//Galaxy Jewish Calendar Revived//HE");
+        line(sb, "PRODID:" + PRODID + "HE");
         line(sb, "CALSCALE:GREGORIAN");
         String stamp = LocalDateTime.ofInstant(now, ZoneOffset.UTC).format(UTC_STAMP);
         for (Event e : events) {
@@ -88,16 +88,37 @@ public final class Ics {
                     long lenDays = e.end.toEpochDay() - e.start.toEpochDay();
                     vevent(sb, e, e.id + "-" + (i++), stamp, d, d.plusDays(lenDays), null);
                 }
-            } else vevent(sb, e, String.valueOf(e.id), stamp, e.start, e.end, rrule(e.repeat));
+            } else vevent(sb, e, String.valueOf(e.id), stamp, e.start, e.end, rrule(e));
         }
         line(sb, "END:VCALENDAR");
         return sb.toString();
     }
 
-    private static String rrule(Repeat r) {
-        switch (r) {
+    private static final java.util.List<String> BYDAY = java.util.Arrays.asList("SU", "MO", "TU", "WE", "TH", "FR", "SA");
+    private static final java.util.regex.Pattern BYDAY_LIST = java.util.regex.Pattern.compile("BYDAY=([^;]*)");
+
+    /** The days of a rule's BYDAY as bits (Sunday = bit 0): 0 when it has none, -1 when it names anything but plain days (like 1MO: the first Monday). */
+    private static int byDayMask(String rule) {
+        java.util.regex.Matcher m = BYDAY_LIST.matcher(rule);
+        if (!m.find()) return 0;
+        int mask = 0;
+        for (String d : m.group(1).split(",")) {
+            int i = BYDAY.indexOf(d);
+            if (i < 0) return -1;
+            mask |= 1 << i;
+        }
+        return mask;
+    }
+
+    private static String rrule(Event e) {
+        switch (e.repeat) {
             case DAILY: return "FREQ=DAILY";
             case WEEKLY: return "FREQ=WEEKLY";
+            case DAYS: {
+                StringBuilder days = new StringBuilder();
+                for (int i = 0; i < 7; i++) if ((e.days >> i & 1) != 0) days.append(days.length() == 0 ? "" : ",").append(BYDAY.get(i));
+                return "FREQ=WEEKLY;BYDAY=" + days;
+            }
             case GREG_MONTHLY: return "FREQ=MONTHLY";
             case GREG_YEARLY: return "FREQ=YEARLY";
             default: return null;
@@ -112,6 +133,7 @@ public final class Ics {
         line(sb, "DTEND:" + LocalDateTime.of(to, java.time.LocalTime.of(e.endMin / 60, e.endMin % 60)).format(STAMP));
         line(sb, "SUMMARY:" + escape(e.title));
         if (rrule != null) line(sb, "RRULE:" + rrule);
+        line(sb, "X-GJC-SHABBAT:" + (e.shabbat ? "1" : "0")); // ours: other calendars ignore it. Always written, so a file of ours without it is from before the switch existed
         if (e.reminder > 0 && e.reminder < Event.REMINDER_MINUTES.length) {
             line(sb, "BEGIN:VALARM");
             line(sb, "ACTION:DISPLAY");
@@ -177,7 +199,7 @@ public final class Ics {
         Stamp start, end;
         /** A cancelled event or one changed occurrence of a repeating event: left out (the repeating event itself is imported). */
         boolean skipped;
-        boolean hasExdate;
+        boolean hasExdate, shabbat;
     }
 
     /** A date or date-time value, whether it is a whole day, and the zone the file gave it (null = none, taken as local time). */
@@ -198,14 +220,16 @@ public final class Ics {
         }
     }
 
+    private static final String PRODID = "-//Galaxy Jewish Calendar Revived//";
+
     public static Imported read(String text, ZoneId zone) {
         Imported result = new Imported();
-        boolean in = false, inAlarm = false;
+        boolean in = false, inAlarm = false, ours = false; // ours: a file of this app; its events without the Shabbat line are from before the switch, and rang on Shabbat
         Block b = null;
         for (String raw : unfold(text)) {
             String upper = raw.toUpperCase(java.util.Locale.ROOT);
-            if (upper.equals("BEGIN:VEVENT")) { in = true; inAlarm = false; b = new Block(); continue; }
-            if (!in) continue;
+            if (upper.equals("BEGIN:VEVENT")) { in = true; inAlarm = false; b = new Block(); b.shabbat = ours; continue; }
+            if (!in) { if (upper.startsWith("PRODID:")) ours = raw.substring(7).trim().startsWith(PRODID); continue; }
             if (upper.equals("BEGIN:VALARM")) { inAlarm = true; continue; }
             if (upper.equals("END:VALARM")) { inAlarm = false; continue; }
             if (upper.equals("END:VEVENT")) {
@@ -227,6 +251,7 @@ public final class Ics {
                 case "DTEND": b.end = new Stamp(name, value); break;
                 case "DURATION": b.duration = value; break;
                 case "RRULE": b.rrule = value; break;
+                case "X-GJC-SHABBAT": b.shabbat = value.trim().equals("1"); break;
                 case "EXDATE": b.hasExdate = true; break;
                 case "RECURRENCE-ID": b.skipped = true; break;
                 case "STATUS": if (value.trim().equalsIgnoreCase("CANCELLED")) b.skipped = true; break;
@@ -272,22 +297,40 @@ public final class Ics {
             if (s.getYear() < MIN_YEAR || endDate.getYear() > MAX_YEAR || endDate.getYear() < MIN_YEAR || s.getYear() > MAX_YEAR) return null;
             Repeat rep = Repeat.ONCE;
             boolean simplified = false;
+            int byDay = 0;
             if (b.rrule != null) {
                 String r = b.rrule.toUpperCase(java.util.Locale.ROOT);
-                boolean complex = r.contains("COUNT=") || r.contains("UNTIL=") || r.contains("BYDAY=") || r.contains("BYMONTHDAY=") || r.contains("BYSETPOS=")
+                boolean weekly = r.contains("FREQ=WEEKLY");
+                byDay = weekly ? byDayMask(r) : r.contains("BYDAY=") ? -1 : 0; // days of the week are kept for a weekly rule only
+                boolean complex = r.contains("COUNT=") || r.contains("UNTIL=") || byDay < 0 || r.contains("BYMONTHDAY=") || r.contains("BYSETPOS=")
                         || (r.contains("INTERVAL=") && !r.contains("INTERVAL=1;") && !r.endsWith("INTERVAL=1"));
                 if (r.contains("FREQ=DAILY")) rep = Repeat.DAILY;
-                else if (r.contains("FREQ=WEEKLY")) rep = Repeat.WEEKLY;
+                else if (weekly) {
+                    if (byDay > 0) byDay = turned(byDay, java.time.temporal.ChronoUnit.DAYS.between(dateAsWritten(b.start), s.toLocalDate()));
+                    rep = byDay > 0 && byDay != Event.dayBit(s.toLocalDate()) ? Repeat.DAYS : Repeat.WEEKLY;
+                }
                 else if (r.contains("FREQ=MONTHLY")) rep = Repeat.GREG_MONTHLY;
                 else if (r.contains("FREQ=YEARLY")) rep = Repeat.GREG_YEARLY;
                 simplified = complex || rep == Repeat.ONCE || b.hasExdate; // skipped dates cannot be kept either
                 if (complex || rep == Repeat.ONCE) rep = Repeat.ONCE;
             }
             if (simplified) result.simplifiedRepeats++;
-            return new Event(0, Event.clip(b.summary), s.toLocalDate(), startMin, endDate, endMin, rep, allDay ? 0 : reminderIndex(b.trigger)); // an all-day event's "before" would ring at midnight
+            Event ev = new Event(0, Event.clip(b.summary), s.toLocalDate(), startMin, endDate, endMin, rep, allDay ? 0 : reminderIndex(b.trigger)); // an all-day event's "before" would ring at midnight
+            ev.shabbat = b.shabbat;
+            if (rep == Repeat.DAYS) { ev.days = byDay; ev.alignStart(); }
+            return ev;
         } catch (RuntimeException ex) {
             return null;
         }
+    }
+
+    /** The date as the file writes it, in the file's own time zone: the one its BYDAY days go with. */
+    private static LocalDate dateAsWritten(Stamp st) { return LocalDate.parse(st.value.trim().substring(0, 8), java.time.format.DateTimeFormatter.BASIC_ISO_DATE); }
+
+    /** The days of the week in {@code mask}, moved {@code by} days on: the event's time falls on another date here. */
+    private static int turned(int mask, long by) {
+        int n = (int) Math.floorMod(by, 7L);
+        return ((mask << n) | (mask >> (7 - n))) & ZmanReminder.EVERY_DAY;
     }
 
     private static LocalDateTime parseStamp(Stamp st, ZoneId zone) {

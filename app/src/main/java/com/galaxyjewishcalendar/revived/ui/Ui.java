@@ -40,9 +40,9 @@ public final class Ui {
         v.setOnTouchListener((x, e) -> {
             int a = e.getActionMasked();
             if (a == android.view.MotionEvent.ACTION_DOWN && Motion.enabled(x.getContext())) {
-                x.animate().scaleX(Motion.PRESS_SCALE).scaleY(Motion.PRESS_SCALE).setDuration(Motion.PRESS_IN).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
-            } else if ((a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) && x.getScaleX() != 1f) {
-                x.animate().scaleX(1f).scaleY(1f).setDuration(Motion.PRESS_OUT).setInterpolator(Motion.FAST_OUT_SLOW_IN).start();
+                x.animate().scaleX(Motion.PRESS_SCALE).scaleY(Motion.PRESS_SCALE).setDuration(Motion.PRESS_IN).setInterpolator(Motion.STANDARD).start();
+            } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) { // always: a tap faster than one frame has not dipped yet, but its dip animation is running
+                x.animate().scaleX(1f).scaleY(1f).setDuration(Motion.PRESS_OUT).setInterpolator(Motion.STANDARD).start();
             }
             return false;
         });
@@ -51,7 +51,13 @@ public final class Ui {
     /** Rounded background with the system press ripple on top. */
     public static Drawable ripple(Context c, int color, float radiusDp) {
         GradientDrawable mask = round(c, Color.WHITE, radiusDp);
-        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), round(c, color, radiusDp), mask);
+        return new RippleDrawable(ColorStateList.valueOf(Colors.PRESS), round(c, color, radiusDp), mask);
+    }
+
+    /** Opens a web page in the browser; with no browser installed nothing happens. */
+    public static void openUrl(Context c, String url) {
+        try { c.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (android.content.ActivityNotFoundException e) { /* no browser: nothing to open */ }
     }
 
     /** Mark a view as a heading for TalkBack (API 28+; older phones simply skip it). */

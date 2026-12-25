@@ -19,9 +19,9 @@ public final class VersionPills {
         LinearLayout row = new LinearLayout(c);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         row.setGravity(Gravity.CENTER);
-        row.addView(column(c, "מותקנת", installed, 0x24FFFFFF, Colors.WHITE));
+        row.addView(column(c, "מותקנת", installed, Colors.SURFACE_CONTAINER_HIGHEST, Colors.ON_SURFACE));
         row.addView(arrow(c));
-        row.addView(column(c, "זמינה", available, Colors.ACCENT, Colors.ON_ACCENT));
+        row.addView(column(c, "זמינה", available, Colors.PRIMARY, Colors.ON_PRIMARY));
         row.setContentDescription("מותקנת " + installed + ", זמינה " + available);
         return row;
     }
@@ -33,10 +33,10 @@ public final class VersionPills {
         col.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         col.addView(label(c, "מותקנת", View.INVISIBLE));
         FrameLayout box = new FrameLayout(c);
-        TextView height = pillText(c, "", Colors.WHITE); // same font and padding as a pill: the box is as high as one
+        TextView height = pillText(c, "", Colors.ON_SURFACE); // same font and padding as a pill: the box is as high as one
         height.setVisibility(View.INVISIBLE);
         box.addView(height);
-        ImageView arrow = Widgets.icon(c, R.drawable.ic_arrow_left, Colors.MUTED, 24);
+        ImageView arrow = Widgets.icon(c, R.drawable.ic_arrow_left, Colors.ON_SURFACE_VARIANT, 24);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dpi(c, 24), Ui.dpi(c, 24), Gravity.CENTER);
         lp.setMargins(Ui.dpi(c, 14), 0, Ui.dpi(c, 14), 0);
         box.addView(arrow, lp);
@@ -61,7 +61,7 @@ public final class VersionPills {
 
     /** As wide as its pill, text centered over it. */
     private static TextView label(Context c, String text, int visibility) {
-        TextView l = Widgets.text(c, 12, Colors.MUTED, Typeface.DEFAULT);
+        TextView l = Widgets.text(c, Type.SMALL, Colors.ON_SURFACE_VARIANT, Typeface.DEFAULT);
         l.setText(text);
         l.setGravity(Gravity.CENTER);
         l.setVisibility(visibility);
@@ -70,7 +70,7 @@ public final class VersionPills {
     }
 
     private static TextView pillText(Context c, String version, int ink) {
-        TextView p = Widgets.text(c, 18, ink, Typeface.MONOSPACE);
+        TextView p = Widgets.text(c, Type.HEADING, ink, Typeface.MONOSPACE);
         p.setText(version);
         p.setGravity(Gravity.CENTER);
         p.setTextDirection(View.TEXT_DIRECTION_LTR);
