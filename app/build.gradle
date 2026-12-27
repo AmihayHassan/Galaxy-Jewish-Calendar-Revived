@@ -44,6 +44,9 @@ android {
         }
     }
 
+    // Kotlin's reflection tables come along with the build tools; this app has no Kotlin code, so nothing can read them
+    packaging { resources { excludes += 'kotlin/**' } }
+
     lint {
         abortOnError = true // a real lint error fails the build (an API newer than minSdk would crash old phones)
         // Switched off on purpose, each for the same reason on every hit:

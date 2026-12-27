@@ -38,7 +38,7 @@ public final class Snack extends FrameLayout {
         undo.setClickable(true);
         undo.setOnClickListener(v -> { Runnable r = onUndo; hideNow(); if (r != null) r.run(); });
         bar.addView(undo);
-        close = Widgets.symbol(c, R.drawable.ic_close, Colors.ON_SURFACE, 48, 32);
+        close = Widgets.icon(c, R.drawable.ic_close, Colors.ON_SURFACE, 48);
         close.setContentDescription("סגור הודעה");
         close.setClickable(true);
         close.setOnClickListener(v -> dismiss());

@@ -36,6 +36,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     public static final String ACTION_OMER = "com.galaxyjewishcalendar.revived.OPEN_OMER";
     private static final String STATE_DAY = "day", STATE_SETTINGS = "settings_page", STATE_SCROLL = "settings_scroll";
     private static android.graphics.Bitmap lookGhost; // how the screen looked before a new look was chosen: it fades out over the rebuilt screen
+    private boolean night, lookStale; // the phone's dark mode as the screen was built; a new one is still to be drawn
 
     /** A screen 600 dp wide or more (the usual tablet limit) may rotate; narrower ones stay portrait. */
     public static boolean mayRotate(int smallestWidthDp) { return smallestWidthDp >= 600; }
@@ -43,7 +44,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         prefs = new Prefs(this);
-        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        night = isNight(getResources().getConfiguration());
         Colors.apply(prefs.theme(), prefs.palette(), prefs.highContrast(), night); // before any view: every colour is read when its view is built
         setTheme(Colors.isLight() ? android.R.style.Theme_Material_Light_NoActionBar : android.R.style.Theme_Material_NoActionBar);
         super.onCreate(savedInstanceState);
@@ -130,6 +131,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         });
         setContentView(root);
         FocusRing.install(root);
+        root.getViewTreeObserver().addOnGlobalLayoutListener(this::redrawWhenFree); // whatever closes on top is a layout
         if (fromOmerReminder) openOmer();
         lightBars(Colors.isLight());
         if (lookGhost != null) { Motion.ghost(root, lookGhost, 0, Motion.PREVIEW, true, null); lookGhost = null; } // the old picture covers the rebuilt screen and fades away
@@ -145,6 +147,37 @@ public class MainActivity extends Activity implements HomeScreen.Host {
                 }
             });
         }
+    }
+
+    private static boolean isNight(android.content.res.Configuration c) {
+        return (c.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** The phone switched dark / light (the manifest keeps the screen alive for it): only the automatic theme has to be drawn again. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        lookStale = prefs.theme() == Colors.SYSTEM && isNight(c) != night;
+        redrawWhenFree();
+    }
+
+    /**
+     * A new look waits until only the month or Settings shows (both come back as they were): anything on top of them, a form or
+     * a sheet or the bar with "ביטול", would be lost by building the screen again.
+     */
+    private void redrawWhenFree() {
+        if (!lookStale) return;
+        for (int i = 0; i < root.getChildCount(); i++) {
+            View v = root.getChildAt(i);
+            if (v != home && v != settings && v.getVisibility() == View.VISIBLE) return;
+        }
+        lookStale = false;
+        redraw();
+    }
+
+    /** The whole screen is built again with the new colours: it opens on the same place, under the old picture fading away. */
+    private void redraw() {
+        lookGhost = Motion.snapshot(root);
+        recreate();
     }
 
     /** Dark icons on the status and navigation bars when the screen is light. */
@@ -251,10 +284,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         return new SettingsScreen.Host() {
             @Override public void close() { closeSettings(); }
             @Override public void changed() { home.render(0); com.galaxyjewishcalendar.revived.events.Reminders.scheduleAllZman(MainActivity.this); } // candle minutes move those reminders
-            @Override public void lookChanged() { // the whole screen is built again with the new colours: it opens on the same place, under the old picture fading away
-                lookGhost = Motion.snapshot(root);
-                recreate();
-            }
+            @Override public void lookChanged() { redraw(); }
             @Override public com.galaxyjewishcalendar.revived.ui.Sheet sheet() { return pageSheet; }
             @Override public void openCycles() { MainActivity.this.openCycles(false); }
             @Override public void openReminders() { zmanReminders.openList(); }

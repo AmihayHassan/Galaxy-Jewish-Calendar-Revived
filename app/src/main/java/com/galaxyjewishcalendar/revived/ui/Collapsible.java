@@ -7,7 +7,6 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import com.galaxyjewishcalendar.revived.R;
 import java.util.function.Function;
 
@@ -25,12 +24,8 @@ public final class Collapsible {
 
     /** The chevron for the end of the row. */
     public static ImageView chevron(Context c) {
-        ImageView v = new ImageView(c);
-        v.setImageResource(R.drawable.ic_chev_down);
-        v.setColorFilter(Colors.ON_SURFACE_VARIANT);
-        v.setScaleType(ImageView.ScaleType.FIT_CENTER); // the 24 dp symbol drawn at 32 dp, like the other chevrons
+        ImageView v = Widgets.icon(c, R.drawable.ic_chev_down, Colors.ON_SURFACE_VARIANT, 32);
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        v.setLayoutParams(new LinearLayout.LayoutParams(Ui.dpi(c, 32), Ui.dpi(c, 32)));
         return v;
     }
 

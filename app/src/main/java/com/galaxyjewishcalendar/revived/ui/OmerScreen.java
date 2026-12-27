@@ -109,7 +109,7 @@ public final class OmerScreen {
             bar = new TopBar(ctx, R.drawable.ic_back, "חזרה לזמני היום", back, false);
             bar.setTitle("ספירת העומר");
             bar.setLayoutParams(TopBar.cardSize(ctx));
-            ImageView x = Widgets.symbol(ctx, R.drawable.ic_close, Colors.ON_SURFACE, 48, 32);
+            ImageView x = Widgets.icon(ctx, R.drawable.ic_close, Colors.ON_SURFACE, 48);
             x.setBackground(Ui.ripple(ctx, 0x00000000, 24));
             x.setClickable(true);
             x.setContentDescription("סגירה");

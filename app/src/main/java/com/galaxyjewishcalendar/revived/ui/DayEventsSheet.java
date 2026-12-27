@@ -229,7 +229,7 @@ public final class DayEventsSheet {
         card.addView(texts, xp);
         wrap.addView(card, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
-        ImageView del = Widgets.symbol(ctx, R.drawable.ic_trash, Colors.DANGER, 56, 32);
+        ImageView del = Widgets.icon(ctx, R.drawable.ic_trash, Colors.DANGER, 56);
         del.setBackground(Widgets.ring(ctx, Colors.SURFACE_CONTAINER_HIGH, Colors.OUTLINE, 16));
         del.setContentDescription("מחק את " + title);
         del.setClickable(true);

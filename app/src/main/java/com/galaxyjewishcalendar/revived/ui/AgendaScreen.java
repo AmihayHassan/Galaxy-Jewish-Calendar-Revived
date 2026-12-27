@@ -72,7 +72,7 @@ public final class AgendaScreen extends LinearLayout {
 
         LinearLayout box = Widgets.row(c);
         box.setPadding(Ui.dpi(c, 4), 0, Ui.dpi(c, 16), 0); // right = start: the magnifier's side; the clear button brings its own room
-        box.addView(Widgets.symbol(c, R.drawable.ic_search, Colors.ON_SURFACE_DIM, 24, 24));
+        box.addView(Widgets.icon(c, R.drawable.ic_search, Colors.ON_SURFACE_DIM, 24));
         search = new EditText(c);
         search.setHint("חיפוש חג, פרשה או אירוע");
         search.setHintTextColor(Colors.ON_SURFACE_DIM);
@@ -84,7 +84,7 @@ public final class AgendaScreen extends LinearLayout {
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setPadding(Ui.dpi(c, 12), 0, Ui.dpi(c, 12), 0);
         box.addView(search, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
-        clear = Widgets.symbol(c, R.drawable.ic_close, Colors.ON_SURFACE_DIM, 48, 24);
+        clear = Widgets.icon(c, R.drawable.ic_close, Colors.ON_SURFACE_DIM, 48);
         clear.setContentDescription("ניקוי החיפוש");
         clear.setBackground(Ui.ripple(c, 0x00000000, 24));
         clear.setVisibility(INVISIBLE);

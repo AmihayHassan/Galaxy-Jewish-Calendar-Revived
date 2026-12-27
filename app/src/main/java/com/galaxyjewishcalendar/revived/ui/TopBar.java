@@ -30,8 +30,7 @@ final class TopBar extends LinearLayout {
         ImageView icon = new ImageView(c);
         icon.setImageResource(iconRes);
         icon.setColorFilter(Colors.ON_SURFACE);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        icon.setPadding(Ui.dpi(c, 8), Ui.dpi(c, 8), Ui.dpi(c, 8), Ui.dpi(c, 8)); // a 32 dp symbol in the 48 dp target
+        icon.setScaleType(ImageView.ScaleType.CENTER);
         icon.setContentDescription(iconDescription);
         icon.setBackground(Ui.ripple(c, 0x00000000, 24));
         icon.setClickable(true);

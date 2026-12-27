@@ -235,7 +235,7 @@ public final class TimesScreen {
     private View titleBar() {
         TopBar bar = TopBar.dayCard(ctx, sheet, "זמני היום");
         if (onReminders != null) { // the list of time-of-day reminders slides over this card; going back returns here
-            ImageView b = Widgets.symbol(ctx, R.drawable.ic_bell, Colors.PRIMARY, 48, 32); // the same size as the close button beside it
+            ImageView b = Widgets.icon(ctx, R.drawable.ic_bell, Colors.PRIMARY, 48); // the same size as the close button beside it
             b.setBackground(Ui.ripple(ctx, 0x00000000, 24));
             b.setClickable(true);
             b.setContentDescription("תזכורות לזמני היום");

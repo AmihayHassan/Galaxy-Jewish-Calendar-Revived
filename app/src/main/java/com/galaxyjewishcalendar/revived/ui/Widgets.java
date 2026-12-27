@@ -92,18 +92,7 @@ public final class Widgets {
         parent.addView(new View(c), new LinearLayout.LayoutParams(1, Ui.dpi(c, dp)));
     }
 
-    /** An icon button's picture: the 24 dp symbol drawn at {@code glyphDp}, centred in a {@code boxDp} square. 32 dp in a 48 dp target keeps the thin Material strokes easy to see; {@link #icon} draws at 24 dp. */
-    public static ImageView symbol(Context c, int res, int tint, int boxDp, int glyphDp) {
-        ImageView v = new ImageView(c);
-        v.setImageResource(res);
-        v.setColorFilter(tint);
-        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int pad = Ui.dpi(c, (boxDp - glyphDp) / 2f);
-        v.setPadding(pad, pad, pad, pad);
-        v.setLayoutParams(new LinearLayout.LayoutParams(Ui.dpi(c, boxDp), Ui.dpi(c, boxDp)));
-        return v;
-    }
-
+    /** The symbol at its own 24 dp, centred in a {@code sizeDp} square (a button's 48 dp target stays, only the picture is small). */
     public static ImageView icon(Context c, int res, int tint, int sizeDp) {
         ImageView v = new ImageView(c);
         v.setImageResource(res);
@@ -164,7 +153,7 @@ public final class Widgets {
     }
 
     /** The chevron at the end of a row that opens something. */
-    public static ImageView chevron(Context c) { return symbol(c, R.drawable.ic_chev_left, Colors.ON_SURFACE_VARIANT, 32, 32); }
+    public static ImageView chevron(Context c) { return icon(c, R.drawable.ic_chev_left, Colors.ON_SURFACE_VARIANT, 32); }
 
     /** A card on a page: a column in the card colour with rounded corners (the event form's are rounder than settings' and the reminder's). */
     public static LinearLayout card(Context c, float radiusDp) {

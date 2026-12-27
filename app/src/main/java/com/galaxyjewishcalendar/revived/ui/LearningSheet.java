@@ -142,7 +142,7 @@ public final class LearningSheet {
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         pp.setMarginEnd(Ui.dpi(ctx, 4));
         bar.addView(todayBtn, pp); // next to the button at the end (the title stays in the middle of the card, so the pill cannot stand between them)
-        ImageView g = Widgets.symbol(ctx, R.drawable.ic_checklist, Colors.PRIMARY, 48, 32); // the same size as the close button beside it
+        ImageView g = Widgets.icon(ctx, R.drawable.ic_checklist, Colors.PRIMARY, 48); // the same size as the close button beside it
         g.setBackground(Ui.ripple(ctx, 0x00000000, 24));
         g.setClickable(true);
         g.setContentDescription("בחירת מסלולי לימוד");

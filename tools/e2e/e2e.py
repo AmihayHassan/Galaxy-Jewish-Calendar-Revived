@@ -523,7 +523,8 @@ MIXED = "Meeting עם John בשעה 15:30 ✓ (חשוב!) 😀"
 
 def seed_names():
     lib.seed([(SHORT_HE, 600, 660, 0, 0), (LONG_HE, 700, 760, 0, 0), (NO_SPACES, 800, 860, 0, 0), (MIXED, 900, 960, 0, 1)])
-    start(clear=False)
+    # a fixed morning: after nightfall the app is already on the next day, without these events
+    start(clear=False, extra=f"--es fakeDate {datetime.date.today()}T09:00")
 
 
 def on_screen(label_part=""):
@@ -702,7 +703,7 @@ def t32_time_wheel_drag_and_typing_rules():
     before = int(_field("שעה"))
     w = _wheel("שעות")
     row = (w.box[3] - w.box[1]) // 5
-    swipe(w.cx, w.cy, w.cx, w.cy + 3 * row, 400)           # finger down = earlier hours
+    swipe(w.cx, w.cy, w.cx, w.cy + 7 * row // 2, 400)      # finger down = earlier hours; half a row past 3, so a lost last pixel costs no step
     after = int(_field("שעה"))
     ok((before - after) % 24 in (3, 4, 5), f"hour wheel drag: {before} -> {after}, expected about 3 steps back")
     tap("שעה", exact=True)

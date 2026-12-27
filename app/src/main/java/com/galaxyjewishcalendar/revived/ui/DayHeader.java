@@ -67,7 +67,7 @@ final class DayHeader {
     }
 
     private static View arrow(Context ctx, int res, String description, int dir, IntConsumer step) {
-        ImageView v = Widgets.symbol(ctx, res, Colors.ON_SURFACE, 48, 32);
+        ImageView v = Widgets.icon(ctx, res, Colors.ON_SURFACE, 48);
         v.setContentDescription(description);
         v.setBackground(Ui.ripple(ctx, 0x00000000, 24));
         v.setClickable(true);

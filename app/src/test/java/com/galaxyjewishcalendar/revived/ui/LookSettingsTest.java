@@ -15,6 +15,63 @@ import org.robolectric.RuntimeEnvironment;
 public class LookSettingsTest extends AppDriver {
     private Prefs prefs() { return new Prefs(RuntimeEnvironment.getApplication()); }
 
+    /** The phone itself switches dark / light, as from its quick settings. */
+    private void phoneDark(boolean dark) {
+        org.robolectric.RuntimeEnvironment.setQualifiers(dark ? "+night" : "+notnight");
+        controller.configurationChange();
+        activity = controller.get();
+        idle();
+    }
+
+    private String typedTitle() { return ((android.widget.EditText) byDesc("כותרת")).getText().toString(); }
+
+    @Test public void aPhoneDarkModeSwitchKeepsWhatIsTypedInTheEventForm() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+notnight");
+        launch();
+        tap("אירוע חדש");
+        type("כותרת", "Meeting");
+        phoneDark(true);
+        assertTrue(dump(), has("שמירה"));
+        assertEquals("Meeting", typedTitle());
+    }
+
+    @Test public void theAutomaticThemeWaitsForTheFormToCloseBeforeItFollowsThePhone() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+notnight");
+        prefs().setTheme(Colors.SYSTEM);
+        launch();
+        assertTrue(Colors.isLight());
+        tap("אירוע חדש");
+        type("כותרת", "Meeting");
+        phoneDark(true);
+        assertEquals("Meeting", typedTitle());
+        assertTrue("not redrawn while typing", Colors.isLight());
+        tapExact("שמירה");
+        advance(10_000); // the "saved" bar with its undo goes away first
+        assertFalse(Colors.isLight());
+    }
+
+    @Test public void theAutomaticThemeKeepsAnOpenReminderFormToo() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+notnight");
+        prefs().setTheme(Colors.SYSTEM);
+        launch();
+        tapExact("עוד");
+        tapExact("הגדרות");
+        tap("תזכורות לזמני היום");
+        tapExact("תזכורת חדשה");
+        phoneDark(true);
+        assertTrue("still in the form", Colors.isLight() && has("שמירה"));
+    }
+
+    @Test public void aFixedThemeIgnoresThePhoneSwitch() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+notnight");
+        launch();
+        tapExact("עוד");
+        phoneDark(true);
+        assertTrue("the menu is still open", has("הגדרות"));
+        tapExact("הגדרות");
+        assertTrue(dump(), has("תצוגה"));
+    }
+
     @Test public void theAppIsDarkAndNormalContrastUntilTheUserChoosesOtherwise() {
         assertEquals(Colors.DARK, prefs().theme());
         assertFalse(prefs().highContrast());

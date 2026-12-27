@@ -281,7 +281,7 @@ public final class DatePickerSheet {
     }
 
     private View arrow(int res, String description, int step) {
-        android.widget.ImageView v = Widgets.symbol(ctx, res, Colors.ON_SURFACE_VARIANT, ARROW_DP, 28); // wider than the old 28 dp, with a pressed state; 48 dp does not fit beside the name
+        android.widget.ImageView v = Widgets.icon(ctx, res, Colors.ON_SURFACE_VARIANT, ARROW_DP); // 48 dp does not fit beside the name
         v.setBackground(Ui.ripple(ctx, 0x00000000, 14));
         v.setContentDescription(description);
         v.setClickable(true);

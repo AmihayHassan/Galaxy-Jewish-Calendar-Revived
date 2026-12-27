@@ -46,7 +46,7 @@ public final class HomeScreen extends LinearLayout {
     }
 
     private static final float PILL_OVER_DP = 7.5f; // how far the portion pill reaches above the card's top edge
-    private static final int PLUS_DP = 56; // the "+" button, a 32 dp glyph inside
+    private static final int PLUS_DP = 56; // the "+" button
     private static final int PLUS_R_DP = 52; // its corner circle (see DESIGN.md, Layout): 8 dp more than the sheets' 44, because the portion tab takes the top edge and its foot must clear the button
     private LinearLayout.LayoutParams plusP;
     private OmerBadge omer;
@@ -263,8 +263,7 @@ public final class HomeScreen extends LinearLayout {
         ImageView plus = new ImageView(c);
         plus.setImageResource(R.drawable.ic_plus);
         plus.setColorFilter(Colors.ON_PRIMARY);
-        plus.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        plus.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12)); // a 32 dp plus in the 56 dp button
+        plus.setScaleType(ImageView.ScaleType.CENTER);
         plus.setBackground(Ui.ripple(c, Colors.PRIMARY, 18));
         plus.setContentDescription("אירוע חדש");
         plus.setClickable(true);
@@ -334,8 +333,7 @@ public final class HomeScreen extends LinearLayout {
         ImageView v = new ImageView(ctx);
         v.setImageResource(res);
         v.setColorFilter(tint);
-        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        v.setPadding(Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8), Ui.dpi(ctx, 8)); // a 32 dp symbol in the 48 dp target: the thin Material strokes stay easy to see
+        v.setScaleType(ImageView.ScaleType.CENTER);
         v.setContentDescription(description);
         v.setBackground(Ui.ripple(ctx, 0x00000000, 24));
         v.setClickable(true);
